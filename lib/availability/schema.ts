@@ -4,6 +4,13 @@ import { workDateFor, zonedTimeToUtc } from "@/lib/time/work-date";
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** A real calendar date: round-trips through Date.UTC (rejects 2026-02-31). */
+function utcMs(date: string): number | null {
+  const [y = 0, m = 1, d = 1] = date.split("-").map(Number);
+  const t = Date.UTC(y, m - 1, d);
+  return new Date(t).toISOString().slice(0, 10) === date ? t : null;
+}
+
 const hhmm = z.string().regex(HHMM, "Use HH:mm.");
 
 const windowSchema = z.object({ start: hhmm, end: hhmm });
@@ -24,7 +31,18 @@ export const availabilitySchema = z
   })
   .superRefine((v, ctx) => {
     const bad = (path: (string | number)[], message: string) => ctx.addIssue({ code: "custom", path, message });
-    if (v.periodEnd < v.periodStart) bad(["periodEnd"], "The period must end after it starts.");
+    const a = utcMs(v.periodStart);
+    const b = utcMs(v.periodEnd);
+    if (a === null || b === null) return bad(["periodStart"], "Use real calendar dates.");
+    const len = Math.round((b - a) / 86400000) + 1;
+    if (v.requestId ? len !== 14 : len !== 7 || new Date(a).getUTCDay() !== 1) {
+      return bad(["periodEnd"], v.requestId ? "A requested period is exactly 14 days." : "A period is exactly one week, Monday to Sunday.");
+    }
+    const seen = new Set(v.days.map((d) => d.date));
+    const expected = Array.from({ length: len }, (_, i) => new Date(a + i * 86400000).toISOString().slice(0, 10));
+    if (seen.size !== v.days.length || expected.some((e) => !seen.has(e)) || v.days.some((d) => !expected.includes(d.date))) {
+      return bad(["days"], "Include every date of the period exactly once.");
+    }
     v.days.forEach((d, i) => {
       if (d.date < v.periodStart || d.date > v.periodEnd) bad(["days", i, "date"], `${d.date} is outside the period.`);
       if (d.unavailable && d.windows.length) bad(["days", i, "windows"], `${d.date}: remove the windows or clear "Unavailable".`);

@@ -31,7 +31,8 @@ export async function submitAvailability(input: unknown): Promise<ActionResult> 
     console.error("submit_availability failed", error);
     return { ok: false, error: GENERIC_ERROR };
   }
-  revalidatePath("/availability");
+  revalidatePath("/staff", "layout");
+  revalidatePath("/admin", "layout");
   return { ok: true };
 }
 
@@ -52,7 +53,8 @@ export async function reviewAvailability(input: unknown): Promise<ActionResult> 
     console.error("review_availability failed", error);
     return { ok: false, error: GENERIC_ERROR };
   }
-  revalidatePath("/availability");
+  revalidatePath("/staff", "layout");
+  revalidatePath("/admin", "layout");
   return { ok: true };
 }
 
@@ -76,6 +78,7 @@ export async function requestAvailability(input: unknown): Promise<ActionResult>
     console.error("availability request failed", error);
     return { ok: false, error: GENERIC_ERROR };
   }
-  revalidatePath("/availability");
+  revalidatePath("/staff", "layout");
+  revalidatePath("/admin", "layout");
   return { ok: true };
 }

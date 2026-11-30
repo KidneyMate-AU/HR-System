@@ -1,7 +1,7 @@
 import type { DayView } from "@/lib/availability/queries";
 
 const fmt = (d?: DayView) =>
-  !d ? "—" : d.unavailable || !d.windows.length ? "Unavailable" : d.windows.map((w) => `${w.start}–${w.end}`).join(", ");
+  !d ? "Unavailable" : d.unavailable || !d.windows.length ? "Unavailable" : d.windows.map((w) => `${w.start}–${w.end}`).join(", ");
 const label = (date: string) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
@@ -25,12 +25,12 @@ export function CompareView({ start, end, current, proposed, zoneLabel }: {
       </thead>
       <tbody>
         {dates.map((date) => {
-          const changed = fmt(cur.get(date)) !== fmt(pro.get(date)) && !(fmt(cur.get(date)) === "—" && fmt(pro.get(date)) === "—");
+          const changed = fmt(cur.get(date)) !== fmt(pro.get(date));
           return (
             <tr key={date} className="border-t">
               <td className="py-1 pr-3">{label(date)}</td>
               <td className="py-1 pr-3 text-muted-foreground">{fmt(cur.get(date))}</td>
-              <td className={changed ? "py-1 font-medium" : "py-1"}>{fmt(pro.get(date)) === "—" ? "Unavailable (omitted)" : fmt(pro.get(date))}</td>
+              <td className={changed ? "py-1 font-medium" : "py-1"}>{fmt(pro.get(date))}</td>
             </tr>
           );
         })}
