@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { InvalidLinkNotice } from "@/components/auth/invalid-link-notice";
 import { SetPasswordForm } from "@/components/auth/set-password-form";
 import { activateAccount } from "@/lib/auth/activation-actions";
-import { isActivationLinkUsable } from "@/lib/auth/activation-service";
+import { FINAL_LINK_ERRORS, isActivationLinkUsable } from "@/lib/auth/activation-service";
 import { INVALID_LINK_MESSAGE } from "@/lib/tokens/tokens";
 
 // The token is in the URL: never send it on to another site as a Referer.
@@ -26,6 +26,7 @@ export default async function ActivatePage({
           <SetPasswordForm
             action={activateAccount}
             token={value}
+          finalErrors={FINAL_LINK_ERRORS}
             withUsername
             submitLabel="Activate account"
             pendingLabel="Activating…"

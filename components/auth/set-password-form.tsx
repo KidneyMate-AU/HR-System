@@ -15,15 +15,32 @@ type SetPasswordFormProps = {
   withUsername: boolean;
   submitLabel: string;
   pendingLabel: string;
+  /** Errors after which the link is spent: show the message alone, with no form. */
+  finalErrors: readonly string[];
 };
 
-export function SetPasswordForm({ action, token, withUsername, submitLabel, pendingLabel }: SetPasswordFormProps) {
+export function SetPasswordForm({
+  action,
+  token,
+  withUsername,
+  submitLabel,
+  pendingLabel,
+  finalErrors,
+}: SetPasswordFormProps) {
   const [state, formAction, pending] = useActionState(action, null);
   // Controlled so the username survives the form reset after a failed attempt.
   const [username, setUsername] = useState("");
 
   const fieldErrors = state && !state.ok ? (state.fieldErrors ?? {}) : {};
   const formError = state && !state.ok && Object.keys(fieldErrors).length === 0 ? state.error : null;
+
+  if (formError && finalErrors.includes(formError)) {
+    return (
+      <p role="alert" className="rounded-md border bg-muted px-3 py-2 text-sm text-foreground">
+        {formError}
+      </p>
+    );
+  }
 
   return (
     <form action={formAction} noValidate className="flex flex-col gap-5">

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { InvalidLinkNotice } from "@/components/auth/invalid-link-notice";
 import { SetPasswordForm } from "@/components/auth/set-password-form";
 import { resetPassword } from "@/lib/auth/activation-actions";
-import { isResetLinkUsable } from "@/lib/auth/activation-service";
+import { FINAL_LINK_ERRORS, isResetLinkUsable } from "@/lib/auth/activation-service";
 import { INVALID_LINK_MESSAGE } from "@/lib/tokens/tokens";
 
 // The token is in the URL: never send it on to another site as a Referer.
@@ -24,6 +24,7 @@ export default async function ResetPasswordPage({
         <SetPasswordForm
           action={resetPassword}
           token={value}
+          finalErrors={FINAL_LINK_ERRORS}
           withUsername={false}
           submitLabel="Save password"
           pendingLabel="Saving…"

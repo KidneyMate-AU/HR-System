@@ -3,6 +3,7 @@ import {
   adminIdleDecision,
   isAdminSessionExpired,
   isPublicPath,
+  portalFromHeaders,
   requestHost,
   resolvePortal,
   rewritePath,
@@ -58,6 +59,22 @@ describe("rewritePath", () => {
     expect(rewritePath("staff", "/reset-password")).toEqual({ kind: "rewrite", path: "/staff/reset-password" });
     expect(rewritePath("admin", "/activate")).toEqual({ kind: "not_found" });
     expect(rewritePath("admin", "/reset-password")).toEqual({ kind: "not_found" });
+  });
+});
+
+describe("portalFromHeaders", () => {
+  const headers = (values: Record<string, string>) => new Headers(values);
+  it("resolves the portal the browser asked for", () => {
+    expect(portalFromHeaders(headers({ host: "staff.localhost:3000" }))).toBe("staff");
+    expect(portalFromHeaders(headers({ host: "admin.localhost:3000" }))).toBe("admin");
+    expect(portalFromHeaders(headers({ host: "localhost:3000", "x-forwarded-host": "admin.localhost:3000" }))).toBe(
+      "admin",
+    );
+  });
+  it("ignores a spoofed forwarded host on a real host", () => {
+    expect(
+      portalFromHeaders(headers({ host: "admin.kidneymate.com.au", "x-forwarded-host": "staff.kidneymate.com.au" })),
+    ).toBe("admin");
   });
 });
 

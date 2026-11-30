@@ -35,6 +35,11 @@ export function requestHost(forwardedHost: string | null, host: string | null): 
   return host;
 }
 
+/** The portal a request is for, from its Host (and X-Forwarded-Host, per requestHost). */
+export function portalFromHeaders(headers: { get(name: string): string | null }): Portal {
+  return resolvePortal(requestHost(headers.get("x-forwarded-host"), headers.get("host")));
+}
+
 export type RewriteResult = { kind: "rewrite"; path: string } | { kind: "not_found" };
 
 /** Pages reached from an emailed link: staff portal only, and open to signed-out visitors. */

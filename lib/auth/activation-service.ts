@@ -26,6 +26,11 @@ export const PASSWORDS_DONT_MATCH = "Passwords don't match.";
 export const LINK_SPENT_ERROR = "Something went wrong. Ask your administrator for a new link.";
 export const RESET_SIGN_OUT_ERROR =
   "Your password was changed, but signing out your other devices didn't finish. Ask your administrator for a new link.";
+/** The change is done but this browser isn't signed in; the link can't be used again. */
+export const SIGN_IN_AFTERWARDS_FAILED =
+  "Your password is set, but we couldn't sign you in. Sign in with your username and new password.";
+/** Errors after which the link is spent: the form gives way to the message alone. */
+export const FINAL_LINK_ERRORS: readonly string[] = [LINK_SPENT_ERROR, RESET_SIGN_OUT_ERROR, SIGN_IN_AFTERWARDS_FAILED];
 
 const INVALID: Failure = { ok: false, error: INVALID_LINK_MESSAGE };
 /** Real tokens are 43 characters (32 bytes, base64url); anything far longer is not one. */

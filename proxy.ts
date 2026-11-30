@@ -4,8 +4,7 @@ import {
   ADMIN_ACTIVITY_COOKIE,
   adminIdleDecision,
   isPublicPath,
-  requestHost,
-  resolvePortal,
+  portalFromHeaders,
   rewritePath,
 } from "@/lib/portal";
 import {
@@ -18,9 +17,7 @@ import { applyAuthResponseHeaders } from "@/lib/supabase/response-headers";
 
 export async function proxy(request: NextRequest) {
   const { url, anonKey } = publicSupabaseEnv();
-  const portal = resolvePortal(
-    requestHost(request.headers.get("x-forwarded-host"), request.headers.get("host")),
-  );
+  const portal = portalFromHeaders(request.headers);
   const { pathname } = request.nextUrl;
 
   const rewrite = rewritePath(portal, pathname);

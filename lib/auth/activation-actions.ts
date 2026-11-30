@@ -3,19 +3,22 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ActionResult } from "@/lib/auth/actions";
-import { completeActivation, completePasswordReset, type CompletionResult } from "@/lib/auth/activation-service";
+import {
+  completeActivation,
+  completePasswordReset,
+  SIGN_IN_AFTERWARDS_FAILED,
+  type CompletionResult,
+} from "@/lib/auth/activation-service";
 import { clientIpFrom } from "@/lib/auth/client-ip";
 import { RATE_LIMIT_MESSAGE } from "@/lib/auth/messages";
+import { portalFromHeaders } from "@/lib/portal";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { INVALID_LINK_MESSAGE } from "@/lib/tokens/tokens";
 
 const LIMIT = 10;
 const WINDOW_S = 900;
 const UNAVAILABLE: ActionResult = { ok: false, error: "Something went wrong. Please try again." };
-const SIGN_IN_AFTERWARDS_FAILED: ActionResult = {
-  ok: false,
-  error: "Your password is set, but we couldn't sign you in. Sign in with your username and new password.",
-};
 
 function field(form: FormData, name: string): string {
   const value = form.get(name);
@@ -34,7 +37,10 @@ async function completeAndSignIn(
   complete: () => Promise<CompletionResult>,
 ): Promise<ActionResult | null> {
   try {
-    const ip = clientIpFrom(await headers());
+    const requestHeaders = await headers();
+    // Action ids work on any host; these links exist on the staff portal only.
+    if (portalFromHeaders(requestHeaders) !== "staff") return { ok: false, error: INVALID_LINK_MESSAGE };
+    const ip = clientIpFrom(requestHeaders);
     if (!(await checkRateLimit(`${rateKey}:${ip}`, LIMIT, WINDOW_S))) {
       return { ok: false, error: RATE_LIMIT_MESSAGE };
     }
@@ -46,7 +52,7 @@ async function completeAndSignIn(
     const { error } = await supabase.auth.signInWithPassword({ email: result.email, password });
     if (error) {
       console.error(`${label}: signing in afterwards failed`, error.code ?? error.status);
-      return SIGN_IN_AFTERWARDS_FAILED;
+      return { ok: false, error: SIGN_IN_AFTERWARDS_FAILED };
     }
     return null;
   } catch (err) {

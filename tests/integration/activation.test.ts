@@ -148,8 +148,17 @@ describe("completeActivation", () => {
     });
     expect(mismatch).toMatchObject({ ok: false, fieldErrors: { confirmPassword: PASSWORDS_DONT_MATCH } });
 
+    // Over bcrypt's 72 bytes: refused before the link is spent, never by Supabase after.
+    const long = "a".repeat(80);
+    const tooLong = await completeActivation({ token, username: emp.username, password: long, confirmPassword: long });
+    expect(tooLong).toMatchObject({ ok: false, fieldErrors: { password: "Use no more than 72 characters." } });
+
     expect((await checkToken(token, "activation")).ok).toBe(true);
     expect(await accountOf(emp.id)).toEqual({ status: "invited", self_password_changes_used: 0 });
+    // The same link still works afterwards.
+    expect(
+      await completeActivation({ token, username: emp.username, password: GOOD_PASSWORD, confirmPassword: GOOD_PASSWORD }),
+    ).toEqual({ ok: true, email: emp.email });
   });
 
   it("refuses a tampered, superseded or wrong-kind link", async () => {
@@ -240,6 +249,11 @@ describe("completePasswordReset", () => {
     expect(
       await completePasswordReset({ token, password: "a brand new passphrase", confirmPassword: "different" }),
     ).toMatchObject({ ok: false, fieldErrors: { confirmPassword: PASSWORDS_DONT_MATCH } });
+    const long = "a".repeat(80);
+    expect(await completePasswordReset({ token, password: long, confirmPassword: long })).toMatchObject({
+      ok: false,
+      fieldErrors: { password: "Use no more than 72 characters." },
+    });
     expect((await checkToken(token, "password_reset")).ok).toBe(true);
   });
 

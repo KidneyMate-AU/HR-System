@@ -8,9 +8,12 @@ describe("passwordProblems", () => {
     expect(passwordProblems("a".repeat(12), "JohnSmith")).toEqual([]);
   });
 
-  it("allows at most 128 characters", () => {
-    expect(passwordProblems("a".repeat(128), "JohnSmith")).toEqual([]);
-    expect(passwordProblems("a".repeat(129), "JohnSmith")).toEqual(["Use no more than 128 characters."]);
+  it("allows at most 72 bytes of UTF-8 (the bcrypt limit), checked before anything is spent", () => {
+    expect(passwordProblems("a".repeat(72), "JohnSmith")).toEqual([]);
+    expect(passwordProblems("a".repeat(73), "JohnSmith")).toEqual(["Use no more than 72 characters."]);
+    // 30 three-byte characters are 90 bytes.
+    expect(passwordProblems("€".repeat(30), "JohnSmith")).toEqual(["Use no more than 72 characters."]);
+    expect(passwordProblems("€".repeat(24), "JohnSmith")).toEqual([]);
   });
 
   it("refuses a password containing the username, in any case", () => {
