@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/database.types";
 
 vi.mock("@/lib/tokens/tokens", () => ({
@@ -39,9 +39,13 @@ const input = {
 };
 
 beforeEach(() => {
-  process.env.NEXT_PUBLIC_STAFF_ORIGIN = "http://staff.test";
-  delete process.env.RESEND_API_KEY;
-  delete process.env.RESEND_FROM;
+  vi.stubEnv("NEXT_PUBLIC_STAFF_ORIGIN", "http://staff.test");
+  vi.stubEnv("RESEND_API_KEY", undefined);
+  vi.stubEnv("RESEND_FROM", undefined);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("createEmployeeRecord when the password policy rejects the username", () => {
@@ -73,7 +77,7 @@ describe("createEmployeeRecord when the password policy rejects the username", (
   });
 
   it("fails before creating anything when the staff origin is missing", async () => {
-    delete process.env.NEXT_PUBLIC_STAFF_ORIGIN;
+    vi.stubEnv("NEXT_PUBLIC_STAFF_ORIGIN", undefined);
     const createUser = vi.fn();
     const res = await createEmployeeRecord(fakeClient(createUser), input, "admin");
     expect(res.ok).toBe(false);

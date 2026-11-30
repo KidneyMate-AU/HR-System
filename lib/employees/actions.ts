@@ -5,16 +5,12 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/auth/actions";
 import { requireAdmin } from "@/lib/auth/guards";
 import { createEmployeeRecord, GENERIC_ERROR, type LinkDelivery } from "@/lib/employees/account-service";
-import {
-  employmentDetailsSchema,
-  PERSONAL_DETAIL_COLUMNS,
-  personalDetailsPatch,
-} from "@/lib/employees/schema";
+import { CHECK_FIELDS, updateEmploymentRecord } from "@/lib/employees/details-service";
+import { PERSONAL_DETAIL_COLUMNS, personalDetailsPatch } from "@/lib/employees/schema";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { fieldErrorsOf } from "@/lib/validation";
 
-const CHECK_FIELDS = "Check the highlighted fields.";
 // Server Actions are public endpoints: a bound id arrives as whatever the caller sent.
 const employeeIdSchema = z.uuid();
 
@@ -55,7 +51,7 @@ export async function updateEmploymentDetails(
 ): Promise<ActionResult> {
   await requireAdmin();
   if (!employeeIdSchema.safeParse(employeeId).success) return { ok: false, error: GENERIC_ERROR };
-  const parsed = employmentDetailsSchema.safeParse({
+  const res = await updateEmploymentRecord(await createServerSupabase(), employeeId, {
     jobTitle: text(form, "jobTitle"),
     departmentId: text(form, "departmentId"),
     employmentType: text(form, "employmentType"),
@@ -67,47 +63,8 @@ export async function updateEmploymentDetails(
     compensationPeriod: text(form, "compensationPeriod"),
     probationMonths: text(form, "probationMonths"),
   });
-  if (!parsed.success) return { ok: false, error: CHECK_FIELDS, fieldErrors: fieldErrorsOf(parsed.error) };
-  const v = parsed.data;
-
-  const supabase = await createServerSupabase();
-  // As at creation, an archived department can't be chosen.
-  const { data: department, error: departmentError } = await supabase
-    .from("departments")
-    .select("id")
-    .eq("id", v.departmentId)
-    .is("archived_at", null)
-    .maybeSingle();
-  if (departmentError) return { ok: false, error: GENERIC_ERROR };
-  if (!department) {
-    return { ok: false, error: CHECK_FIELDS, fieldErrors: { departmentId: "Choose a department." } };
-  }
-
-  const { data, error } = await supabase
-    .from("employees")
-    .update({
-      job_title: v.jobTitle,
-      department_id: v.departmentId,
-      employment_type: v.employmentType,
-      start_date: v.startDate,
-      end_date: v.endDate ?? null,
-      weekly_hours: v.weeklyHours,
-      compensation_amount: v.compensationAmount,
-      compensation_currency: v.compensationCurrency,
-      compensation_period: v.compensationPeriod,
-      probation_months: v.probationMonths,
-    })
-    .eq("id", employeeId)
-    .select("id");
-  if (error) {
-    if (error.code === "23503") {
-      return { ok: false, error: CHECK_FIELDS, fieldErrors: { departmentId: "Choose a department." } };
-    }
-    return { ok: false, error: GENERIC_ERROR };
-  }
-  if (!data.length) return { ok: false, error: GENERIC_ERROR };
-  revalidatePath("/admin", "layout");
-  return { ok: true };
+  if (res.ok) revalidatePath("/admin", "layout");
+  return res;
 }
 
 /** The `update_my_profile` whitelist, edited by an admin with their own client (RLS). */

@@ -8,6 +8,7 @@ import {
   sendPasswordResetLink,
   type LinkDelivery,
 } from "@/lib/employees/account-service";
+import { updateEmploymentRecord } from "@/lib/employees/details-service";
 import { checkToken } from "@/lib/tokens/tokens";
 import { localServiceClient } from "../support/local-supabase";
 
@@ -86,6 +87,64 @@ afterAll(async () => {
     await db.from("app_users").delete().eq("id", id);
     await db.auth.admin.deleteUser(id);
   }
+  // Departments made here: un-archive (restore), then remove once no employee uses them.
+  for (const id of createdDepartments) {
+    await db.from("departments").update({ archived_at: null }).eq("id", id);
+    await db.from("departments").delete().eq("id", id);
+  }
+});
+
+const createdDepartments: string[] = [];
+
+async function createDepartment(suffix: string, archived: boolean): Promise<string> {
+  const { data, error } = await db
+    .from("departments")
+    .insert({ name: `ZZEmp-${tag}-${suffix}`, archived_at: archived ? new Date().toISOString() : null })
+    .select("id")
+    .single();
+  if (error) throw error;
+  createdDepartments.push(data.id);
+  return data.id;
+}
+
+describe("updateEmploymentRecord", () => {
+  const details = {
+    jobTitle: "Senior Role",
+    employmentType: "full_time",
+    startDate: "2026-12-01",
+    weeklyHours: "38",
+    compensationAmount: "90000",
+    compensationCurrency: "AUD",
+    compensationPeriod: "annual",
+    probationMonths: "6",
+  };
+
+  it("keeps an employee in their now-archived department, but won't move them into another", async () => {
+    const home = await createDepartment("home", false);
+    const res = await createEmployeeRecord(db, { ...input("Dept Person", "o"), departmentId: home }, adminId);
+    if (!res.ok) throw new Error(res.error);
+    created.add(res.employeeId);
+    await db.from("departments").update({ archived_at: new Date().toISOString() }).eq("id", home);
+
+    expect(await updateEmploymentRecord(db, res.employeeId, { ...details, departmentId: home })).toEqual({
+      ok: true,
+    });
+    const { data: emp } = await db.from("employees").select("job_title, department_id").eq("id", res.employeeId).single();
+    expect(emp).toEqual({ job_title: "Senior Role", department_id: home });
+
+    const other = await createDepartment("other", true);
+    const moved = await updateEmploymentRecord(db, res.employeeId, { ...details, departmentId: other });
+    expect(moved).toMatchObject({ ok: false, fieldErrors: { departmentId: "Choose a department." } });
+    expect((await db.from("employees").select("department_id").eq("id", res.employeeId).single()).data).toEqual({
+      department_id: home,
+    });
+
+    // Restore the department; moving into an active one works.
+    await db.from("departments").update({ archived_at: null }).eq("id", other);
+    expect(await updateEmploymentRecord(db, res.employeeId, { ...details, departmentId: other })).toEqual({
+      ok: true,
+    });
+  });
 });
 
 describe("createEmployeeRecord", () => {
