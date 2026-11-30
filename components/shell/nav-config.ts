@@ -1,4 +1,4 @@
-import { CalendarClockIcon, ClipboardCheckIcon, ClockIcon, HouseIcon, LayoutDashboardIcon, SettingsIcon, UserRoundIcon, UsersIcon, type LucideIcon } from "lucide-react";
+import { CalendarClockIcon, ClipboardCheckIcon, ClipboardListIcon, ClockIcon, HouseIcon, LayoutDashboardIcon, ListTodoIcon, MessageSquareIcon, SettingsIcon, UserRoundIcon, UsersIcon, type LucideIcon } from "lucide-react";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon };
 
@@ -9,6 +9,9 @@ export const ADMIN_NAV: NavItem[] = [
   { href: "/attendance", label: "Attendance", icon: ClockIcon },
   { href: "/availability", label: "Availability", icon: CalendarClockIcon },
   { href: "/approvals", label: "Approvals", icon: ClipboardCheckIcon },
+  { href: "/work-updates", label: "Work Updates", icon: ClipboardListIcon },
+  { href: "/tasks", label: "Tasks", icon: ListTodoIcon },
+  { href: "/requests", label: "Requests", icon: MessageSquareIcon },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
 ];
 
@@ -16,6 +19,9 @@ export const STAFF_NAV: NavItem[] = [
   { href: "/", label: "Home", icon: HouseIcon },
   { href: "/attendance", label: "Attendance", icon: ClockIcon },
   { href: "/availability", label: "Availability", icon: CalendarClockIcon },
+  { href: "/tasks", label: "Tasks", icon: ListTodoIcon },
+  { href: "/work-updates", label: "Work Updates", icon: ClipboardListIcon },
+  { href: "/requests", label: "Requests", icon: MessageSquareIcon },
   { href: "/profile", label: "Profile", icon: UserRoundIcon },
 ];
 

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PunchPanel } from "@/components/attendance/punch-panel";
+import Link from "next/link";
 import { LiveClock } from "@/components/shell/live-clock";
 import { getAttendanceSnapshot } from "@/lib/attendance/queries";
 import { requireEmployee } from "@/lib/auth/guards";
@@ -28,6 +29,19 @@ export default async function StaffHomePage() {
   const awaitingReview = user.status === "onboarding" && !!(await getMyOnboardingState(user.id)).submittedAt;
 
   const snap = await getAttendanceSnapshot(user.id);
+  const { data: org } = await supabase.from("org_settings").select("reporting_tz").maybeSingle();
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: org?.reporting_tz ?? "UTC" }).format(new Date());
+  const { data: wus } = await supabase
+    .from("work_updates")
+    .select("work_date, status")
+    .eq("employee_id", user.id)
+    .or(`status.eq.changes_requested,work_date.eq.${today}`);
+  // Shift-based outstanding days arrive with Phase 3; until then: today's draft and requested changes.
+  const outstanding = [
+    ...(wus ?? []).filter((w) => w.status === "changes_requested").map((w) => ({ date: w.work_date, label: "changes requested" })),
+    ...(wus?.some((w) => w.work_date === today && w.status !== "pending") ? [] : [{ date: today, label: "not submitted" }]),
+  ].filter((o, i, all) => all.findIndex((x) => x.date === o.date) === i);
+
   const now = new Date();
   const hour = Number(formatInZone(now, user.displayTz, "H"));
   const firstName = user.fullName.trim().split(/\s+/)[0] || user.fullName;
@@ -54,6 +68,21 @@ export default async function StaffHomePage() {
         <p role="status" className="rounded-lg border bg-muted/40 px-3 py-2 text-sm">
           Your onboarding details have been submitted and are awaiting review.
         </p>
+      ) : null}
+      {user.status === "active" && outstanding.length ? (
+        <section aria-labelledby="wu-h" className="rounded-lg border p-3 text-sm">
+          <h2 id="wu-h" className="mb-1 font-medium">Work updates to do</h2>
+          <ul>
+            {outstanding.map((o) => (
+              <li key={o.date}>
+                <Link className="underline-offset-4 hover:underline" href={`/work-updates?date=${o.date}`}>
+                  {o.date}
+                </Link>{" "}
+                ({o.label})
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
       {error || !emp ? (
         <p role="alert" className="text-sm text-muted-foreground">
