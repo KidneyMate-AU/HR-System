@@ -1411,6 +1411,10 @@ export type Database = {
       }
     }
     Functions: {
+      approve_attendance_day: {
+        Args: { p_employee: string; p_date: string }
+        Returns: undefined
+      }
       attendance_correct: {
         Args: {
           p_shift_id: string
@@ -1458,6 +1462,10 @@ export type Database = {
         Args: { p_document: string }
         Returns: number
       }
+      flag_missing_clock_offs: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       is_active_user: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -1483,6 +1491,22 @@ export type Database = {
       rate_limit_hit: {
         Args: { p_key: string; p_limit: number; p_window_seconds: number }
         Returns: boolean
+      }
+      record_attendance_evaluation: {
+        Args: {
+          p_employee: string
+          p_date: string
+          p_status: Database["public"]["Enums"]["attendance_day_status"]
+          p_scheduled_min: number
+          p_net_min: number
+          p_break_min: number
+          p_results: Json
+        }
+        Returns: string
+      }
+      reject_attendance_day: {
+        Args: { p_employee: string; p_date: string; p_reason: string }
+        Returns: undefined
       }
       respond_to_offer: {
         Args: { p_offer_id: string; p_version_id: string; p_accept: boolean }
