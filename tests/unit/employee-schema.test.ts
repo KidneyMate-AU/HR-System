@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   employmentDetailsSchema,
   newEmployeeSchema,
+  personalDetailsPatch,
   personalDetailsSchema,
 } from "@/lib/employees/schema";
 import {
@@ -88,6 +89,15 @@ describe("employmentDetailsSchema", () => {
     expect(employmentDetailsSchema.safeParse({ ...details, probationMonths: "25" }).success).toBe(false);
     expect(employmentDetailsSchema.safeParse({ ...details, probationMonths: "1.5" }).success).toBe(false);
   });
+  it("accepts large two-decimal amounts exactly, and numbers as well as strings", () => {
+    const parsed = employmentDetailsSchema.safeParse({ ...details, compensationAmount: "1234567890.12" });
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.compensationAmount).toBe(1234567890.12);
+    expect(employmentDetailsSchema.safeParse({ ...details, compensationAmount: "0.29" }).success).toBe(true);
+    expect(employmentDetailsSchema.safeParse({ ...details, weeklyHours: 37.5 }).success).toBe(true);
+    expect(employmentDetailsSchema.safeParse({ ...details, weeklyHours: "" }).success).toBe(false);
+    expect(employmentDetailsSchema.safeParse({ ...details, weeklyHours: "1e2" }).success).toBe(false);
+  });
   it("rejects unknown employment types and periods", () => {
     expect(employmentDetailsSchema.safeParse({ ...details, employmentType: "temp" }).success).toBe(false);
     expect(employmentDetailsSchema.safeParse({ ...details, compensationPeriod: "weekly" }).success).toBe(false);
@@ -107,6 +117,16 @@ describe("personalDetailsSchema", () => {
       personalDetailsSchema.safeParse({ linkedinUrl: "https://linkedin.com/in/x", country: "AU", dateOfBirth: "1990-02-28" })
         .success,
     ).toBe(true);
+  });
+});
+
+describe("personalDetailsPatch", () => {
+  it("writes only submitted keys; blanks become null, missing keys are left out", () => {
+    const res = personalDetailsPatch({ phone: " 0400 ", city: "", country: undefined, bogus: "x" });
+    expect(res).toEqual({ success: true, patch: { phone: "0400", city: null } });
+  });
+  it("rejects invalid submitted values", () => {
+    expect(personalDetailsPatch({ portfolioUrl: "ftp://x" }).success).toBe(false);
   });
 });
 

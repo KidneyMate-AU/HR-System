@@ -78,6 +78,7 @@ async function deliverLink(
   kind: TokenKind,
   user: { id: string; email: string; fullName: string },
   createdBy: string,
+  origin: string,
 ): Promise<{ ok: true; delivery: LinkDelivery } | { ok: false; reason: "token" | "email" }> {
   const spec = LINKS[kind];
   let token: string;
@@ -87,22 +88,36 @@ async function deliverLink(
     console.error(`Could not issue ${kind} token`, err instanceof Error ? err.message : err);
     return { ok: false, reason: "token" };
   }
-  const link = `${staffOrigin()}${spec.path}?token=${encodeURIComponent(token)}`;
+  const link = `${origin}${spec.path}?token=${encodeURIComponent(token)}`;
   if (!isEmailConfigured()) return { ok: true, delivery: { emailed: false, link } };
 
-  const { orgName } = await getBranding();
-  const email = await renderEmail(spec.template, {
-    employee_name: user.fullName,
-    org_name: orgName,
-    [spec.field]: link,
-    expires_in: spec.expiresIn,
-  });
-  const sent = await sendEmail({ to: user.email, ...email });
-  if (sent.sent) return { ok: true, delivery: { emailed: true } };
-  if (sent.reason === "not_configured") return { ok: true, delivery: { emailed: false, link } };
+  try {
+    const { orgName } = await getBranding();
+    const email = await renderEmail(spec.template, {
+      employee_name: user.fullName,
+      org_name: orgName,
+      [spec.field]: link,
+      expires_in: spec.expiresIn,
+    });
+    const sent = await sendEmail({ to: user.email, ...email });
+    if (sent.sent) return { ok: true, delivery: { emailed: true } };
+    if (sent.reason === "not_configured") return { ok: true, delivery: { emailed: false, link } };
+  } catch {
+    // Reported as an email failure below.
+  }
   // Never log the provider message, address or body.
   console.error(`Sending the ${kind} email failed`);
   return { ok: false, reason: "email" };
+}
+
+/** The staff origin, or null (logged) when it isn't configured. */
+function resolveStaffOrigin(): string | null {
+  try {
+    return staffOrigin();
+  } catch {
+    console.error("NEXT_PUBLIC_STAFF_ORIGIN is not set; links can't be created");
+    return null;
+  }
 }
 
 async function rollBackCreation(client: ServiceClient, userId: string, rows: { employee: boolean; appUser: boolean }) {
@@ -149,20 +164,22 @@ export async function createEmployeeRecord(
   }
   const username = generateUsername(v.fullName, new Set(similar.data.map((r) => r.username.toLowerCase())));
 
-  // The initial password is the username, so the account is banned until activation.
-  const { data: created, error: createError } = await client.auth.admin.createUser({
-    email: v.email,
-    password: username,
-    email_confirm: true,
-    ban_duration: BAN_FOREVER,
-  });
+  // Fail on a misconfiguration before anything is created.
+  const origin = resolveStaffOrigin();
+  if (!origin) return { ok: false, error: GENERIC_ERROR };
+
+  // The initial password is the username (R§4), so the account is banned until activation.
+  const account = { email: v.email, email_confirm: true, ban_duration: BAN_FOREVER };
+  let { data: created, error: createError } = await client.auth.admin.createUser({ ...account, password: username });
+  if (createError?.code === "weak_password") {
+    // Controller ruling (Phase 2 Task 4 review): keep password = username, but when the
+    // project's password policy rejects it, create the account with no password. It
+    // stays banned, and activation sets a password without checking the initial one.
+    ({ data: created, error: createError } = await client.auth.admin.createUser(account));
+  }
   if (createError || !created.user) {
     if (createError?.code === "email_exists" || createError?.code === "user_already_exists") {
       return { ok: false, error: DUPLICATE_EMAIL, fieldErrors: { email: DUPLICATE_EMAIL } };
-    }
-    if (createError?.code === "weak_password") {
-      const msg = "That name is too short to create a username. Enter the employee's full name.";
-      return { ok: false, error: msg, fieldErrors: { fullName: msg } };
     }
     console.error("Creating the auth user failed", createError?.code ?? "no user");
     return { ok: false, error: GENERIC_ERROR };
@@ -199,7 +216,12 @@ export async function createEmployeeRecord(
     return { ok: false, error: GENERIC_ERROR };
   }
 
-  const delivered = await deliverLink("activation", { id: userId, email: v.email, fullName: v.fullName }, createdBy);
+  const delivered = await deliverLink(
+    "activation",
+    { id: userId, email: v.email, fullName: v.fullName },
+    createdBy,
+    origin,
+  );
   if (!delivered.ok) {
     if (delivered.reason === "token") {
       await rollBackCreation(client, userId, { employee: true, appUser: true });
@@ -255,11 +277,18 @@ async function sendLink(
   }
   if (!account) return { ok: false, error: NOT_FOUND };
   if (!allowed.includes(account.status)) return { ok: false, error: wrongStatus };
+  const origin = resolveStaffOrigin();
+  if (!origin) return { ok: false, error: GENERIC_ERROR };
 
   const { data, error } = await client.auth.admin.getUserById(employeeId);
   if (error || !data.user?.email) return { ok: false, error: GENERIC_ERROR };
 
-  const delivered = await deliverLink(kind, { id: account.id, email: data.user.email, fullName: account.fullName }, createdBy);
+  const delivered = await deliverLink(
+    kind,
+    { id: account.id, email: data.user.email, fullName: account.fullName },
+    createdBy,
+    origin,
+  );
   if (!delivered.ok) return { ok: false, error: delivered.reason === "email" ? EMAIL_FAILED : GENERIC_ERROR };
   return { ok: true, delivery: delivered.delivery };
 }
@@ -288,7 +317,10 @@ export function sendPasswordResetLink(client: ServiceClient, employeeId: string,
   );
 }
 
-/** Ban the auth user and end every session. Errors are returned, not thrown. */
+/**
+ * Ban the auth user, end every session and void every unused activation or reset link
+ * (an archived invited employee must not be able to activate). False on any failure.
+ */
 async function blockSignIn(client: ServiceClient, userId: string): Promise<boolean> {
   const { error: banError } = await client.auth.admin.updateUserById(userId, { ban_duration: BAN_FOREVER });
   if (banError) {
@@ -298,6 +330,15 @@ async function blockSignIn(client: ServiceClient, userId: string): Promise<boole
   const { error: revokeError } = await client.rpc("revoke_user_sessions", { p_user: userId });
   if (revokeError) {
     console.error("Revoking sessions failed", userId, revokeError.code);
+    return false;
+  }
+  const { error: tokenError } = await client
+    .from("auth_tokens")
+    .update({ used_at: new Date().toISOString() })
+    .eq("user_id", userId)
+    .is("used_at", null);
+  if (tokenError) {
+    console.error("Voiding outstanding links failed", userId, tokenError.code);
     return false;
   }
   return true;
@@ -376,10 +417,10 @@ export async function changeAccountStatus(
       }
       const saved = await transition({ status: previous, status_before_suspension: null });
       if (!saved.ok) {
-        // Someone else changed it meanwhile: put the ban back unless it is now open.
+        // Someone else changed it meanwhile: block sign-in again unless it is now open.
         const now = await loadEmployeeAccount(client, employeeId).catch(() => null);
         if (!now || (now.status !== "active" && now.status !== "onboarding")) {
-          await client.auth.admin.updateUserById(employeeId, { ban_duration: BAN_FOREVER });
+          if (!(await blockSignIn(client, employeeId))) return { ok: false, error: SIGN_IN_NOT_BLOCKED };
         }
         return saved;
       }

@@ -5,7 +5,11 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/auth/actions";
 import { requireAdmin } from "@/lib/auth/guards";
 import { createEmployeeRecord, GENERIC_ERROR, type LinkDelivery } from "@/lib/employees/account-service";
-import { employmentDetailsSchema, personalDetailsSchema } from "@/lib/employees/schema";
+import {
+  employmentDetailsSchema,
+  PERSONAL_DETAIL_COLUMNS,
+  personalDetailsPatch,
+} from "@/lib/employees/schema";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { fieldErrorsOf } from "@/lib/validation";
@@ -37,8 +41,9 @@ export async function createEmployee(
     },
     admin.id,
   );
+  // A failure with an employeeId means the account exists (only the email failed).
+  if (res.ok || res.employeeId) revalidatePath("/admin", "layout");
   if (!res.ok) return res;
-  revalidatePath("/admin", "layout");
   return { ok: true, employeeId: res.employeeId, delivery: res.delivery };
 }
 
@@ -66,6 +71,18 @@ export async function updateEmploymentDetails(
   const v = parsed.data;
 
   const supabase = await createServerSupabase();
+  // As at creation, an archived department can't be chosen.
+  const { data: department, error: departmentError } = await supabase
+    .from("departments")
+    .select("id")
+    .eq("id", v.departmentId)
+    .is("archived_at", null)
+    .maybeSingle();
+  if (departmentError) return { ok: false, error: GENERIC_ERROR };
+  if (!department) {
+    return { ok: false, error: CHECK_FIELDS, fieldErrors: { departmentId: "Choose a department." } };
+  }
+
   const { data, error } = await supabase
     .from("employees")
     .update({
@@ -101,38 +118,18 @@ export async function updatePersonalDetailsAsAdmin(
 ): Promise<ActionResult> {
   await requireAdmin();
   if (!employeeIdSchema.safeParse(employeeId).success) return { ok: false, error: GENERIC_ERROR };
-  const parsed = personalDetailsSchema.safeParse({
-    preferredName: text(form, "preferredName"),
-    phone: text(form, "phone"),
-    dateOfBirth: text(form, "dateOfBirth"),
-    addressLine1: text(form, "addressLine1"),
-    addressLine2: text(form, "addressLine2"),
-    city: text(form, "city"),
-    stateRegion: text(form, "stateRegion"),
-    postcode: text(form, "postcode"),
-    country: text(form, "country"),
-    linkedinUrl: text(form, "linkedinUrl"),
-    portfolioUrl: text(form, "portfolioUrl"),
-  });
+  // Only the submitted keys are written, so a field missing from the form is never nulled.
+  const submitted = Object.fromEntries(
+    Object.keys(PERSONAL_DETAIL_COLUMNS).map((k) => [k, text(form, k)]),
+  );
+  const parsed = personalDetailsPatch(submitted);
   if (!parsed.success) return { ok: false, error: CHECK_FIELDS, fieldErrors: fieldErrorsOf(parsed.error) };
-  const v = parsed.data;
+  if (Object.keys(parsed.patch).length === 0) return { ok: false, error: GENERIC_ERROR };
 
   const supabase = await createServerSupabase();
   const { data, error } = await supabase
     .from("employees")
-    .update({
-      preferred_name: v.preferredName,
-      phone: v.phone,
-      date_of_birth: v.dateOfBirth,
-      address_line1: v.addressLine1,
-      address_line2: v.addressLine2,
-      city: v.city,
-      state_region: v.stateRegion,
-      postcode: v.postcode,
-      country: v.country,
-      linkedin_url: v.linkedinUrl,
-      portfolio_url: v.portfolioUrl,
-    })
+    .update(parsed.patch)
     .eq("id", employeeId)
     .select("id");
   if (error || !data.length) return { ok: false, error: GENERIC_ERROR };

@@ -235,6 +235,24 @@ describe("changeAccountStatus", () => {
     expect((await statusOf(res.employeeId)).status).toBe("archived");
   });
 
+  it("voids an invited employee's activation link on archive", async () => {
+    const res = await create("Archive Invited", "m");
+    const token = linkToken(res.delivery, "/activate");
+    expect((await checkToken(token, "activation")).ok).toBe(true);
+    expect(await changeAccountStatus(db, res.employeeId, "archived")).toEqual({ ok: true });
+    expect(await checkToken(token, "activation")).toEqual({ ok: false });
+  });
+
+  it("voids an outstanding reset link on suspension", async () => {
+    const res = await create("Suspend Reset", "n");
+    await makeActive(res.employeeId);
+    const reset = await sendPasswordResetLink(db, res.employeeId, adminId);
+    const token = linkToken(reset.ok ? reset.delivery : undefined, "/reset-password");
+    expect((await checkToken(token, "password_reset")).ok).toBe(true);
+    expect(await changeAccountStatus(db, res.employeeId, "suspended")).toEqual({ ok: true });
+    expect(await checkToken(token, "password_reset")).toEqual({ ok: false });
+  });
+
   it("does not activate an invited account, or an onboarding one before submission", async () => {
     const res = await create("Activate Person", "k");
     expect((await changeAccountStatus(db, res.employeeId, "active")).ok).toBe(false);
