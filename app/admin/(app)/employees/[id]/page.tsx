@@ -102,9 +102,9 @@ export default async function EmployeeProfilePage({
       <Tabs defaultValue={tab}>
         <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="personal">Personal</TabsTrigger>
-          <TabsTrigger value="employment">Employment</TabsTrigger>
+          <TabsTrigger value="employment">{terms(employee.engagement_type).engagement}</TabsTrigger>
           <TabsTrigger value="documents">Documents</TabsTrigger>
-          <TabsTrigger value="offers">{terms(employee.engagement_type).offer}s</TabsTrigger>
+          <TabsTrigger value="offers">{terms(employee.engagement_type).offerPlural}</TabsTrigger>
           <TabsTrigger value="account">Account</TabsTrigger>
           {onboarding ? <TabsTrigger value="onboarding">Onboarding</TabsTrigger> : null}
         </TabsList>

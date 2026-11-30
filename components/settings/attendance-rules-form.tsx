@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, type Resolver } from "react-hook-form";
+import { useForm, type Path, type Resolver } from "react-hook-form";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -10,12 +10,14 @@ import { Input } from "@/components/ui/input";
 import type { ActionResult } from "@/lib/auth/actions";
 import { attendanceRulesSchema, type AttendanceRules } from "@/lib/attendance/rules-config";
 
-const FIELDS: { name: keyof AttendanceRules; label: string }[] = [
-  { name: "lateToleranceMinutes", label: "Late tolerance (minutes)" },
-  { name: "earlyLeaveToleranceMinutes", label: "Early-leave tolerance (minutes)" },
-  { name: "minHours", label: "Minimum hours per day" },
-  { name: "maxHours", label: "Maximum hours per day" },
-  { name: "autoCloseAfterHours", label: "Auto-close open sessions after (hours)" },
+type NumberKey = Exclude<keyof AttendanceRules, "absoluteRange">;
+
+const FIELDS: { name: NumberKey; label: string }[] = [
+  { name: "clockOnToleranceMin", label: "Clock-on tolerance (minutes)" },
+  { name: "clockOffToleranceMin", label: "Clock-off tolerance (minutes)" },
+  { name: "durationToleranceMin", label: "Daily duration tolerance (minutes)" },
+  { name: "missingClockOffAfterFinishMin", label: "Flag missing clock-off after scheduled finish (minutes)" },
+  { name: "missingClockOffNoScheduleHours", label: "Flag missing clock-off with no schedule after (hours)" },
 ];
 
 type Props = {
@@ -33,7 +35,10 @@ export function AttendanceRulesForm({ values, action }: Props) {
 
   function onSubmit(data: AttendanceRules) {
     const fd = new FormData();
-    for (const [key, value] of Object.entries(data)) fd.set(key, String(value));
+    for (const { name } of FIELDS) fd.set(name, String(data[name]));
+    fd.set("absoluteEnabled", String(data.absoluteRange.enabled));
+    fd.set("absoluteMinHours", String(data.absoluteRange.minHours));
+    fd.set("absoluteMaxHours", String(data.absoluteRange.maxHours));
     startTransition(async () => {
       const result = await action(null, fd);
       if (result.ok) {
@@ -42,12 +47,13 @@ export function AttendanceRulesForm({ values, action }: Props) {
         return;
       }
       for (const [name, message] of Object.entries(result.fieldErrors ?? {})) {
-        if (name in values) form.setError(name as keyof AttendanceRules, { message });
+        form.setError((name === "absoluteRange" ? "absoluteRange.minHours" : name) as Path<AttendanceRules>, { message });
       }
       toast.error(result.error);
     });
   }
 
+  const range = errors.absoluteRange;
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="max-w-2xl">
       <FieldGroup>
@@ -66,6 +72,27 @@ export function AttendanceRulesForm({ values, action }: Props) {
             <FieldError errors={[errors[name]]} />
           </Field>
         ))}
+        <fieldset className="flex flex-col gap-3">
+          <legend className="text-sm font-medium">Absolute daily hours rule</legend>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" disabled={pending} {...form.register("absoluteRange.enabled")} />
+            Enabled
+          </label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field data-invalid={!!range?.minHours}>
+              <FieldLabel htmlFor="att-absMin">Minimum hours</FieldLabel>
+              <Input id="att-absMin" type="number" step="any" disabled={pending} aria-invalid={!!range?.minHours}
+                {...form.register("absoluteRange.minHours", { valueAsNumber: true })} />
+              <FieldError errors={[range?.minHours]} />
+            </Field>
+            <Field data-invalid={!!range?.maxHours}>
+              <FieldLabel htmlFor="att-absMax">Maximum hours</FieldLabel>
+              <Input id="att-absMax" type="number" step="any" disabled={pending} aria-invalid={!!range?.maxHours}
+                {...form.register("absoluteRange.maxHours", { valueAsNumber: true })} />
+              <FieldError errors={[range?.maxHours]} />
+            </Field>
+          </div>
+        </fieldset>
         <div>
           <Button type="submit" disabled={pending}>
             {pending ? "Saving…" : "Save changes"}

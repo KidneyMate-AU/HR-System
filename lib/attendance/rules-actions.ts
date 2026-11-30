@@ -7,16 +7,29 @@ import { attendanceRulesSchema } from "@/lib/attendance/rules-config";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { fieldErrorsOf } from "@/lib/validation";
 
-const KEYS = ["lateToleranceMinutes", "earlyLeaveToleranceMinutes", "minHours", "maxHours", "autoCloseAfterHours"];
+const NUMBERS = [
+  "clockOnToleranceMin",
+  "clockOffToleranceMin",
+  "durationToleranceMin",
+  "missingClockOffAfterFinishMin",
+  "missingClockOffNoScheduleHours",
+];
+
+const num = (form: FormData, key: string) => {
+  const v = form.get(key);
+  return typeof v === "string" && v.trim() !== "" ? Number(v) : undefined;
+};
 
 export async function updateAttendanceRules(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   await requireAdmin();
-  const raw = Object.fromEntries(
-    KEYS.map((k) => {
-      const v = form.get(k);
-      return [k, typeof v === "string" && v.trim() !== "" ? Number(v) : undefined];
-    }),
-  );
+  const raw = {
+    ...Object.fromEntries(NUMBERS.map((k) => [k, num(form, k)])),
+    absoluteRange: {
+      enabled: form.get("absoluteEnabled") === "true",
+      minHours: num(form, "absoluteMinHours"),
+      maxHours: num(form, "absoluteMaxHours"),
+    },
+  };
   const parsed = attendanceRulesSchema.safeParse(raw);
   if (!parsed.success) {
     return { ok: false, error: "Check the highlighted fields.", fieldErrors: fieldErrorsOf(parsed.error) };
