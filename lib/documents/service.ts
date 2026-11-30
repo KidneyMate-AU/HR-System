@@ -58,7 +58,7 @@ const isEmployeeUploadType = (type: string | undefined): boolean =>
 async function authorise(
   db: Db,
   actor: Actor,
-  target: { kind: "document" | "avatar" | "logo"; employeeId: string; type?: DocumentType; documentId?: string },
+  target: { kind: PendingUpload["kind"]; employeeId: string; type?: DocumentType; documentId?: string },
 ): Promise<string | null> {
   if (target.kind === "logo") return actor.role === "admin" && actor.status === "active" ? null : NOT_ALLOWED;
   if (actor.role === "employee") {

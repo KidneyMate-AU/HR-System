@@ -156,6 +156,132 @@ export type Database = {
           },
         ]
       }
+      availability_requests: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          message: string | null
+          period_end: string
+          period_start: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          message?: string | null
+          period_end: string
+          period_start: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          message?: string | null
+          period_end?: string
+          period_start?: string
+        }
+        Relationships: []
+      }
+      availability_submissions: {
+        Row: {
+          created_at: string
+          employee_id: string
+          entry_tz: string
+          id: string
+          period_end: string
+          period_start: string
+          request_id: string | null
+          review_reason: string | null
+          reviewed_at: string | null
+          reviewer_id: string | null
+          status: Database["public"]["Enums"]["availability_status"]
+        }
+        Insert: {
+          created_at?: string
+          employee_id: string
+          entry_tz: string
+          id?: string
+          period_end: string
+          period_start: string
+          request_id?: string | null
+          review_reason?: string | null
+          reviewed_at?: string | null
+          reviewer_id?: string | null
+          status?: Database["public"]["Enums"]["availability_status"]
+        }
+        Update: {
+          created_at?: string
+          employee_id?: string
+          entry_tz?: string
+          id?: string
+          period_end?: string
+          period_start?: string
+          request_id?: string | null
+          review_reason?: string | null
+          reviewed_at?: string | null
+          reviewer_id?: string | null
+          status?: Database["public"]["Enums"]["availability_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "availability_submissions_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "availability_submissions_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "availability_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      availability_windows: {
+        Row: {
+          ends_at: string | null
+          id: string
+          starts_at: string | null
+          submission_id: string
+          unavailable: boolean
+          work_date: string
+        }
+        Insert: {
+          ends_at?: string | null
+          id?: string
+          starts_at?: string | null
+          submission_id: string
+          unavailable?: boolean
+          work_date: string
+        }
+        Update: {
+          ends_at?: string | null
+          id?: string
+          starts_at?: string | null
+          submission_id?: string
+          unavailable?: boolean
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "availability_windows_submission_id_fkey"
+            columns: ["submission_id"]
+            isOneToOne: false
+            referencedRelation: "availability_submissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "availability_windows_submission_id_fkey"
+            columns: ["submission_id"]
+            isOneToOne: false
+            referencedRelation: "effective_availability"
+            referencedColumns: ["submission_id"]
+          },
+        ]
+      }
       departments: {
         Row: {
           archived_at: string | null
@@ -795,6 +921,160 @@ export type Database = {
         }
         Relationships: []
       }
+      task_attachments: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          file_name: string
+          id: string
+          mime_type: string
+          size_bytes: number
+          storage_path: string
+          task_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          file_name: string
+          id?: string
+          mime_type: string
+          size_bytes: number
+          storage_path: string
+          task_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          file_name?: string
+          id?: string
+          mime_type?: string
+          size_bytes?: number
+          storage_path?: string
+          task_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_attachments_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_attachments_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_comments: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          id: string
+          task_id: string
+        }
+        Insert: {
+          author_id: string
+          body: string
+          created_at?: string
+          id?: string
+          task_id: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          created_at?: string
+          id?: string
+          task_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_comments_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_comments_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tasks: {
+        Row: {
+          assignee_department_id: string | null
+          assignee_employee_id: string | null
+          created_at: string
+          created_by: string | null
+          description: string
+          due_date: string | null
+          id: string
+          priority: Database["public"]["Enums"]["task_priority"]
+          start_date: string | null
+          status: Database["public"]["Enums"]["task_status"]
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          assignee_department_id?: string | null
+          assignee_employee_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          due_date?: string | null
+          id?: string
+          priority?: Database["public"]["Enums"]["task_priority"]
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["task_status"]
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          assignee_department_id?: string | null
+          assignee_employee_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          due_date?: string | null
+          id?: string
+          priority?: Database["public"]["Enums"]["task_priority"]
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["task_status"]
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tasks_assignee_department_id_fkey"
+            columns: ["assignee_department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_assignee_employee_id_fkey"
+            columns: ["assignee_employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       work_update_attachments: {
         Row: {
           created_at: string
@@ -906,6 +1186,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "work_update_tasks_task_fk"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "work_update_tasks_work_update_id_fkey"
             columns: ["work_update_id"]
             isOneToOne: false
@@ -985,9 +1272,30 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      effective_availability: {
+        Row: {
+          employee_id: string | null
+          ends_at: string | null
+          starts_at: string | null
+          submission_id: string | null
+          work_date: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "availability_submissions_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
+      add_task_comment: {
+        Args: { p_task: string; p_body: string }
+        Returns: string
+      }
       auth_email_for_username: {
         Args: { p_username: string }
         Returns: {
@@ -996,6 +1304,10 @@ export type Database = {
           role: Database["public"]["Enums"]["user_role"]
           status: Database["public"]["Enums"]["account_status"]
         }[]
+      }
+      can_see_task: {
+        Args: { p_task: string }
+        Returns: boolean
       }
       current_app_user_status: {
         Args: Record<PropertyKey, never>
@@ -1013,6 +1325,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      my_department_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       notify: {
         Args: {
           p_user: string
@@ -1029,6 +1345,14 @@ export type Database = {
       }
       respond_to_offer: {
         Args: { p_offer_id: string; p_version_id: string; p_accept: boolean }
+        Returns: undefined
+      }
+      review_availability: {
+        Args: {
+          p_submission_id: string
+          p_decision: Database["public"]["Enums"]["availability_status"]
+          p_reason: string
+        }
         Returns: undefined
       }
       review_work_update: {
@@ -1057,9 +1381,31 @@ export type Database = {
         Args: { p_tz: string }
         Returns: undefined
       }
+      set_task_status: {
+        Args: {
+          p_task: string
+          p_status: Database["public"]["Enums"]["task_status"]
+          p_comment?: string
+        }
+        Returns: undefined
+      }
+      submit_availability: {
+        Args: {
+          p_period_start: string
+          p_period_end: string
+          p_entry_tz: string
+          p_windows: Json
+          p_request_id: string
+        }
+        Returns: string
+      }
       submit_onboarding: {
         Args: Record<PropertyKey, never>
         Returns: undefined
+      }
+      task_reminders: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       update_my_profile: {
         Args: { p: Json }
@@ -1073,6 +1419,11 @@ export type Database = {
         | "active"
         | "suspended"
         | "archived"
+      availability_status:
+        | "pending"
+        | "approved"
+        | "rejected"
+        | "changes_requested"
       compensation_period: "hourly" | "monthly" | "annual"
       document_type:
         | "resume"
@@ -1091,6 +1442,14 @@ export type Database = {
         | "intern"
       engagement_type: "employee" | "contractor"
       offer_status: "draft" | "issued" | "accepted" | "declined"
+      task_priority: "low" | "normal" | "high"
+      task_status:
+        | "upcoming"
+        | "todo"
+        | "in_progress"
+        | "blocked"
+        | "submitted"
+        | "completed"
       token_kind: "activation" | "password_reset"
       user_role: "admin" | "employee"
       work_update_status:
@@ -1223,6 +1582,12 @@ export const Constants = {
         "suspended",
         "archived",
       ],
+      availability_status: [
+        "pending",
+        "approved",
+        "rejected",
+        "changes_requested",
+      ],
       compensation_period: ["hourly", "monthly", "annual"],
       document_type: [
         "resume",
@@ -1243,6 +1608,15 @@ export const Constants = {
       ],
       engagement_type: ["employee", "contractor"],
       offer_status: ["draft", "issued", "accepted", "declined"],
+      task_priority: ["low", "normal", "high"],
+      task_status: [
+        "upcoming",
+        "todo",
+        "in_progress",
+        "blocked",
+        "submitted",
+        "completed",
+      ],
       token_kind: ["activation", "password_reset"],
       user_role: ["admin", "employee"],
       work_update_status: [
