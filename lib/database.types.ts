@@ -281,11 +281,11 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "employee_documents_current_version_id_fkey"
-            columns: ["current_version_id"]
+            foreignKeyName: "employee_documents_current_version_fkey"
+            columns: ["id", "current_version_id"]
             isOneToOne: false
             referencedRelation: "employee_document_versions"
-            referencedColumns: ["id"]
+            referencedColumns: ["document_id", "id"]
           },
           {
             foreignKeyName: "employee_documents_employee_id_fkey"
@@ -417,6 +417,35 @@ export type Database = {
           },
         ]
       }
+      offer_letter_drafts: {
+        Row: {
+          body_md: string
+          offer_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          body_md: string
+          offer_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          body_md?: string
+          offer_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "offer_letter_drafts_offer_id_fkey"
+            columns: ["offer_id"]
+            isOneToOne: true
+            referencedRelation: "offer_letters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       offer_letter_templates: {
         Row: {
           body_md: string
@@ -494,7 +523,6 @@ export type Database = {
           created_at: string
           created_by: string
           current_version_id: string | null
-          draft_body_md: string
           employee_id: string
           id: string
           responded_at: string | null
@@ -506,7 +534,6 @@ export type Database = {
           created_at?: string
           created_by: string
           current_version_id?: string | null
-          draft_body_md: string
           employee_id: string
           id?: string
           responded_at?: string | null
@@ -518,7 +545,6 @@ export type Database = {
           created_at?: string
           created_by?: string
           current_version_id?: string | null
-          draft_body_md?: string
           employee_id?: string
           id?: string
           responded_at?: string | null
@@ -528,11 +554,11 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "offer_letters_current_version_id_fkey"
-            columns: ["current_version_id"]
+            foreignKeyName: "offer_letters_current_version_fkey"
+            columns: ["id", "current_version_id"]
             isOneToOne: false
             referencedRelation: "offer_letter_versions"
-            referencedColumns: ["id"]
+            referencedColumns: ["offer_id", "id"]
           },
           {
             foreignKeyName: "offer_letters_employee_id_fkey"
@@ -542,11 +568,11 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "offer_letters_responded_version_id_fkey"
-            columns: ["responded_version_id"]
+            foreignKeyName: "offer_letters_responded_version_fkey"
+            columns: ["id", "responded_version_id"]
             isOneToOne: false
             referencedRelation: "offer_letter_versions"
-            referencedColumns: ["id"]
+            referencedColumns: ["offer_id", "id"]
           },
         ]
       }

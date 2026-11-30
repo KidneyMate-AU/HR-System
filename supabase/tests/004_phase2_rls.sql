@@ -42,9 +42,9 @@ values ('00000000-0000-4000-a000-0000000000a2', '00000000-0000-4000-a000-0000000
        ('00000000-0000-4000-a000-0000000000b2', '00000000-0000-4000-a000-00000000d0b2', 1, 'b/offer/v1.pdf', 'application/pdf', 2000, :'adm');
 
 -- A's offer starts as a draft; B's offer is issued.
-insert into public.offer_letters (id, employee_id, status, draft_body_md, created_by)
-values ('00000000-0000-4000-a000-0000000000fa', :'a', 'draft', '# Offer A', :'adm'),
-       ('00000000-0000-4000-a000-0000000000fb', :'b', 'draft', '# Offer B', :'adm');
+insert into public.offer_letters (id, employee_id, status, created_by)
+values ('00000000-0000-4000-a000-0000000000fa', :'a', 'draft', :'adm'),
+       ('00000000-0000-4000-a000-0000000000fb', :'b', 'draft', :'adm');
 insert into public.offer_letter_versions (id, offer_id, version_no, body_md, document_version_id, issued_by)
 values ('00000000-0000-4000-a000-0000000001b1', '00000000-0000-4000-a000-0000000000fb', 1, '# Offer B',
         '00000000-0000-4000-a000-0000000000b2', :'adm');
