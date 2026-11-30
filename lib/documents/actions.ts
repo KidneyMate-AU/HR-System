@@ -25,7 +25,7 @@ const fileFields = {
 const documentSchema = z.object({
   ...fileFields,
   documentId: z.uuid().optional(),
-  type: z.enum(["resume", "offer_letter", "employment_agreement", "contractor_agreement", "nda", "identification", "other"]),
+  type: z.enum(["resume", "employment_agreement", "contractor_agreement", "nda", "identification", "other"]),
   title: z.string().max(120),
 });
 const avatarSchema = z.object(fileFields);

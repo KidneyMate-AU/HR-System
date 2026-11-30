@@ -137,7 +137,6 @@ export function OfferEditor({
         toast.success("Offer issued");
         setIssuedLink(res.delivery?.link ?? null);
         setIssuedReason(res.delivery?.reason);
-        if (res.delivery?.reason === "failed") setError("The offer was issued, but the email couldn't be sent.");
       }
     });
   }

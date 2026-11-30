@@ -20,7 +20,8 @@ import { finalizeDocumentUpload, prepareDocumentUpload } from "@/lib/documents/a
 import { validateUpload } from "@/lib/documents/rules";
 import { DOCUMENT_TYPE_LABELS } from "@/lib/employees/labels";
 
-type DocumentType = keyof typeof DOCUMENT_TYPE_LABELS;
+// Offer letters are created only by issuing an offer, never uploaded by hand.
+type DocumentType = Exclude<keyof typeof DOCUMENT_TYPE_LABELS, "offer_letter">;
 
 type Props = {
   employeeId: string;
@@ -42,7 +43,7 @@ export function UploadDialog({
   allowedTypes,
 }: Props) {
   const typeOptions = (Object.keys(DOCUMENT_TYPE_LABELS) as DocumentType[]).filter(
-    (t) => !allowedTypes || allowedTypes.includes(t),
+    (t) => (t as string) !== "offer_letter" && (!allowedTypes || allowedTypes.includes(t)),
   );
   const initialType = existing?.type ?? typeOptions[0] ?? "resume";
   const router = useRouter();

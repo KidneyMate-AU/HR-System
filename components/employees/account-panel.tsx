@@ -29,8 +29,6 @@ type Props = {
   statusBeforeSuspension: AccountStatus | null;
   onboardingSubmitted: boolean;
   discordLinked: boolean;
-  /** Shown above the actions, e.g. when the account was created but the email failed. */
-  initialError?: string | null;
   setStatusAction: typeof setAccountStatus;
   resendActivationAction: typeof resendActivation;
   sendPasswordResetAction: typeof sendPasswordReset;
@@ -50,13 +48,11 @@ export function AccountPanel({
   statusBeforeSuspension,
   onboardingSubmitted,
   discordLinked,
-  initialError = null,
   setStatusAction,
   resendActivationAction,
   sendPasswordResetAction,
 }: Props) {
   const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(initialError);
   const [link, setLink] = useState<{ link: string; reason?: "not_configured" | "failed" } | null>(null);
   // The kind outlives `open` so the dialog's text doesn't change while it closes.
   const [dialog, setDialog] = useState<{ open: boolean; kind: "suspended" | "archived" }>({
@@ -70,7 +66,6 @@ export function AccountPanel({
       const result = await setStatusAction(employeeId, next);
       if (result.ok) {
         toast.success(STATUS_SUCCESS[next]);
-        setError(null);
         setLink(null);
       } else {
         toast.error(result.error);
@@ -85,14 +80,6 @@ export function AccountPanel({
       if (!result.ok) {
         toast.error(result.error);
         return;
-      }
-      if (error) {
-        setError(null);
-        // Drop ?notice= so a reload doesn't bring the resolved error back.
-        const url = new URL(window.location.href);
-        url.searchParams.delete("notice");
-        url.searchParams.set("tab", "account");
-        window.history.replaceState(null, "", url);
       }
       const what = kind === "activation" ? "activation link" : "password reset link";
       if (result.delivery && !result.delivery.emailed) {
@@ -114,12 +101,6 @@ export function AccountPanel({
 
   return (
     <div className="flex max-w-2xl flex-col gap-6">
-      {error ? (
-        <p role="alert" className="rounded-lg border border-destructive/30 px-3 py-2 text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
-
       <dl className="grid grid-cols-[max-content_1fr] items-center gap-x-6 gap-y-2 text-sm">
         <dt className="text-muted-foreground">Status</dt>
         <dd>

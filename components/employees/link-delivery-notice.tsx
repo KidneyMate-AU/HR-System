@@ -28,7 +28,7 @@ export function LinkDeliveryNotice({ link, reason }: { link: string; reason?: "n
 
   return (
     <div role="status" className="flex flex-col gap-2 rounded-lg border bg-muted/40 p-3">
-      <p className="text-sm font-medium">{reason === "failed" ? LINK_EMAIL_FAILED_LABEL : LINK_NOT_EMAILED_LABEL}</p>
+      <p className="text-sm font-medium">{reason === "not_configured" || reason === undefined ? LINK_NOT_EMAILED_LABEL : LINK_EMAIL_FAILED_LABEL}</p>
       <div className="flex items-center gap-2">
         <Input
           readOnly

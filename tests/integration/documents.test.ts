@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/database.types";
 import { createEmployeeRecord } from "@/lib/employees/account-service";
 import { listDocumentsWith } from "@/lib/documents/queries";
@@ -160,6 +160,20 @@ describe("document upload lifecycle", () => {
     // And hidden again once the admin switches it off.
     await setVisibility(db, documentId, false);
     expect(await resolveDownload(v1, a.client)).toBeNull();
+  });
+});
+
+describe("offer letter uploads", () => {
+  it("prepareDocumentUpload refuses the offer_letter type", async () => {
+    vi.resetModules();
+    const me = { id: adminId, role: "admin", status: "active" };
+    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn() }));
+    vi.doMock("@/lib/auth/guards", () => ({ getCurrentAppUser: async () => me, requireAdmin: async () => me, requireEmployee: vi.fn() }));
+    const { prepareDocumentUpload } = await import("@/lib/documents/actions");
+    const res = await prepareDocumentUpload(docInput(a.id, { type: "offer_letter", title: "Offer" }) as never);
+    expect(res.ok).toBe(false);
+    vi.doUnmock("@/lib/auth/guards");
+    vi.doUnmock("next/cache");
   });
 });
 
