@@ -12,6 +12,7 @@ import {
   type LinkDelivery,
 } from "@/lib/employees/account-service";
 import { createAdminSupabase } from "@/lib/supabase/admin";
+import { createServerSupabase } from "@/lib/supabase/server";
 
 // Server Actions are public endpoints: arguments arrive as whatever the caller sent.
 const employeeIdSchema = z.uuid();
@@ -42,7 +43,7 @@ export async function setAccountStatus(
   if (!employeeIdSchema.safeParse(employeeId).success || !parsedNext.success) {
     return { ok: false, error: GENERIC_ERROR };
   }
-  const res = await changeAccountStatus(createAdminSupabase(), employeeId, parsedNext.data);
+  const res = await changeAccountStatus(createAdminSupabase(), employeeId, parsedNext.data, await createServerSupabase());
   revalidatePath("/admin", "layout");
   return res.ok ? { ok: true } : { ok: false, error: res.error };
 }

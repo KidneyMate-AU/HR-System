@@ -10,9 +10,9 @@ describe("passwordProblems", () => {
 
   it("allows at most 72 bytes of UTF-8 (the bcrypt limit), checked before anything is spent", () => {
     expect(passwordProblems("a".repeat(72), "JohnSmith")).toEqual([]);
-    expect(passwordProblems("a".repeat(73), "JohnSmith")).toEqual(["Use no more than 72 characters."]);
+    expect(passwordProblems("a".repeat(73), "JohnSmith")).toEqual(["Use a shorter password."]);
     // 30 three-byte characters are 90 bytes.
-    expect(passwordProblems("€".repeat(30), "JohnSmith")).toEqual(["Use no more than 72 characters."]);
+    expect(passwordProblems("€".repeat(30), "JohnSmith")).toEqual(["Use a shorter password."]);
     expect(passwordProblems("€".repeat(24), "JohnSmith")).toEqual([]);
   });
 

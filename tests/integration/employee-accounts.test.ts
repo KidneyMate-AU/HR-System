@@ -10,9 +10,11 @@ import {
 } from "@/lib/employees/account-service";
 import { updateEmploymentRecord } from "@/lib/employees/details-service";
 import { checkToken } from "@/lib/tokens/tokens";
+import { seededAdminClient } from "../support/admin-client";
 import { localServiceClient } from "../support/local-supabase";
 
 const db = localServiceClient();
+let adminUser: Awaited<ReturnType<typeof seededAdminClient>>;
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const tag = randomUUID().slice(0, 8);
@@ -75,9 +77,8 @@ beforeAll(async () => {
   const { data: dept, error } = await db.from("departments").select("id").is("archived_at", null).limit(1).single();
   if (error) throw error;
   departmentId = dept.id;
-  const { data: admin, error: e2 } = await db.from("app_users").select("id").eq("role", "admin").limit(1).single();
-  if (e2) throw e2;
-  adminId = admin.id;
+  adminUser = await seededAdminClient();
+  adminId = adminUser.id;
 });
 
 afterAll(async () => {
@@ -255,14 +256,14 @@ describe("changeAccountStatus", () => {
     const { error: signInError } = await staff.auth.signInWithPassword(creds);
     expect(signInError).toBeNull();
 
-    expect(await changeAccountStatus(db, res.employeeId, "suspended")).toEqual({ ok: true });
+    expect(await changeAccountStatus(db, res.employeeId, "suspended", adminUser.client)).toEqual({ ok: true });
     expect(await statusOf(res.employeeId)).toEqual({ status: "suspended", status_before_suspension: "active" });
 
     const refreshed = await staff.auth.refreshSession();
     expect(refreshed.error).not.toBeNull();
     expect((await anonClient().auth.signInWithPassword(creds)).error).not.toBeNull();
 
-    expect(await changeAccountStatus(db, res.employeeId, "restore")).toEqual({ ok: true });
+    expect(await changeAccountStatus(db, res.employeeId, "restore", adminUser.client)).toEqual({ ok: true });
     expect(await statusOf(res.employeeId)).toEqual({ status: "active", status_before_suspension: null });
     const again = await anonClient().auth.signInWithPassword(creds);
     expect(again.error).toBeNull();
@@ -273,24 +274,50 @@ describe("changeAccountStatus", () => {
     const res = await create("Onboard Suspend", "i");
     await makeActive(res.employeeId);
     await db.from("app_users").update({ status: "onboarding" }).eq("id", res.employeeId);
-    expect(await changeAccountStatus(db, res.employeeId, "suspended")).toEqual({ ok: true });
-    expect(await changeAccountStatus(db, res.employeeId, "restore")).toEqual({ ok: true });
+    expect(await changeAccountStatus(db, res.employeeId, "suspended", adminUser.client)).toEqual({ ok: true });
+    expect(await changeAccountStatus(db, res.employeeId, "restore", adminUser.client)).toEqual({ ok: true });
     expect((await statusOf(res.employeeId)).status).toBe("onboarding");
+  });
+
+  it("records the admin as the actor of a status change and of token issue", async () => {
+    const res = await create("Audit Actor", "q");
+    await makeActive(res.employeeId);
+    const reset = await sendPasswordResetLink(db, res.employeeId, adminId);
+    const token = linkToken(reset.ok ? reset.delivery : undefined, "/reset-password");
+    expect(await changeAccountStatus(db, res.employeeId, "suspended", adminUser.client)).toEqual({ ok: true });
+    const { data: changes } = await db
+      .from("audit_log")
+      .select("actor_id, changes")
+      .eq("entity_type", "app_users")
+      .eq("entity_id", res.employeeId)
+      .eq("action", "UPDATE");
+    expect(changes?.some((r) => r.actor_id === adminId && (r.changes as { new?: { status?: string } }).new?.status === "suspended")).toBe(true);
+
+    const { data: issued } = await db
+      .from("audit_log")
+      .select("actor_id, changes")
+      .eq("entity_type", "auth_tokens")
+      .eq("entity_id", res.employeeId)
+      .eq("action", "token_issued");
+    expect(issued?.length).toBeGreaterThanOrEqual(2); // the activation link at creation, then the reset
+    expect(issued?.every((r) => r.actor_id === adminId)).toBe(true);
+    expect(issued?.some((r) => (r.changes as { kind?: string }).kind === "password_reset")).toBe(true);
+    expect(JSON.stringify(issued)).not.toContain(token);
   });
 
   it("archives an account for good", async () => {
     const res = await create("Archive Person", "j");
     const creds = await makeActive(res.employeeId);
-    expect(await changeAccountStatus(db, res.employeeId, "archived")).toEqual({ ok: true });
+    expect(await changeAccountStatus(db, res.employeeId, "archived", adminUser.client)).toEqual({ ok: true });
     expect((await statusOf(res.employeeId)).status).toBe("archived");
     expect((await anonClient().auth.signInWithPassword(creds)).error).not.toBeNull();
 
-    expect(await changeAccountStatus(db, res.employeeId, "restore")).toEqual({
+    expect(await changeAccountStatus(db, res.employeeId, "restore", adminUser.client)).toEqual({
       ok: false,
       error: "Archived accounts can't be restored.",
     });
-    expect((await changeAccountStatus(db, res.employeeId, "suspended")).ok).toBe(false);
-    expect((await changeAccountStatus(db, res.employeeId, "active")).ok).toBe(false);
+    expect((await changeAccountStatus(db, res.employeeId, "suspended", adminUser.client)).ok).toBe(false);
+    expect((await changeAccountStatus(db, res.employeeId, "active", adminUser.client)).ok).toBe(false);
     expect((await statusOf(res.employeeId)).status).toBe("archived");
   });
 
@@ -298,7 +325,7 @@ describe("changeAccountStatus", () => {
     const res = await create("Archive Invited", "m");
     const token = linkToken(res.delivery, "/activate");
     expect((await checkToken(token, "activation")).ok).toBe(true);
-    expect(await changeAccountStatus(db, res.employeeId, "archived")).toEqual({ ok: true });
+    expect(await changeAccountStatus(db, res.employeeId, "archived", adminUser.client)).toEqual({ ok: true });
     expect(await checkToken(token, "activation")).toEqual({ ok: false });
   });
 
@@ -308,27 +335,27 @@ describe("changeAccountStatus", () => {
     const reset = await sendPasswordResetLink(db, res.employeeId, adminId);
     const token = linkToken(reset.ok ? reset.delivery : undefined, "/reset-password");
     expect((await checkToken(token, "password_reset")).ok).toBe(true);
-    expect(await changeAccountStatus(db, res.employeeId, "suspended")).toEqual({ ok: true });
+    expect(await changeAccountStatus(db, res.employeeId, "suspended", adminUser.client)).toEqual({ ok: true });
     expect(await checkToken(token, "password_reset")).toEqual({ ok: false });
   });
 
   it("does not activate an invited account, or an onboarding one before submission", async () => {
     const res = await create("Activate Person", "k");
-    expect((await changeAccountStatus(db, res.employeeId, "active")).ok).toBe(false);
+    expect((await changeAccountStatus(db, res.employeeId, "active", adminUser.client)).ok).toBe(false);
     expect((await statusOf(res.employeeId)).status).toBe("invited");
-    expect((await changeAccountStatus(db, res.employeeId, "suspended")).ok).toBe(false);
-    expect((await changeAccountStatus(db, res.employeeId, "restore")).ok).toBe(false);
+    expect((await changeAccountStatus(db, res.employeeId, "suspended", adminUser.client)).ok).toBe(false);
+    expect((await changeAccountStatus(db, res.employeeId, "restore", adminUser.client)).ok).toBe(false);
 
     await db.from("app_users").update({ status: "onboarding" }).eq("id", res.employeeId);
-    expect((await changeAccountStatus(db, res.employeeId, "active")).ok).toBe(false);
+    expect((await changeAccountStatus(db, res.employeeId, "active", adminUser.client)).ok).toBe(false);
 
     await db.from("employees").update({ onboarding_submitted_at: new Date().toISOString() }).eq("id", res.employeeId);
-    expect(await changeAccountStatus(db, res.employeeId, "active")).toEqual({ ok: true });
+    expect(await changeAccountStatus(db, res.employeeId, "active", adminUser.client)).toEqual({ ok: true });
     expect((await statusOf(res.employeeId)).status).toBe("active");
   });
 
   it("never touches an admin account", async () => {
-    expect((await changeAccountStatus(db, adminId, "suspended")).ok).toBe(false);
+    expect((await changeAccountStatus(db, adminId, "suspended", adminUser.client)).ok).toBe(false);
     expect((await statusOf(adminId)).status).toBe("active");
   });
 });

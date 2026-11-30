@@ -17,7 +17,7 @@ function utf8Bytes(value: string): number {
 export function passwordProblems(password: string, username: string): string[] {
   const problems: string[] = [];
   if (password.length < PASSWORD_MIN_LENGTH) problems.push(`Use at least ${PASSWORD_MIN_LENGTH} characters.`);
-  if (utf8Bytes(password) > PASSWORD_MAX_BYTES) problems.push(`Use no more than ${PASSWORD_MAX_BYTES} characters.`);
+  if (utf8Bytes(password) > PASSWORD_MAX_BYTES) problems.push("Use a shorter password.");
   const name = username.trim().toLowerCase();
   if (name && password.toLowerCase().includes(name)) problems.push("Don't include your username.");
   return problems;

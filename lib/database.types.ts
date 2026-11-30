@@ -669,6 +669,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["account_status"]
       }
+      document_current_version_no: {
+        Args: { p_document: string }
+        Returns: number
+      }
       is_active_user: {
         Args: Record<PropertyKey, never>
         Returns: boolean

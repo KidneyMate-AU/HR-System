@@ -10,9 +10,11 @@ import {
 } from "@/lib/auth/activation-service";
 import { changeAccountStatus, createEmployeeRecord } from "@/lib/employees/account-service";
 import { checkToken, INVALID_LINK_MESSAGE, issueToken } from "@/lib/tokens/tokens";
+import { seededAdminClient } from "../support/admin-client";
 import { localServiceClient } from "../support/local-supabase";
 
 const db = localServiceClient();
+let adminUser: Awaited<ReturnType<typeof seededAdminClient>>;
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const tag = randomUUID().slice(0, 8);
@@ -77,9 +79,8 @@ beforeAll(async () => {
   const { data: dept, error } = await db.from("departments").select("id").is("archived_at", null).limit(1).single();
   if (error) throw error;
   departmentId = dept.id;
-  const { data: admin, error: e2 } = await db.from("app_users").select("id").eq("role", "admin").limit(1).single();
-  if (e2) throw e2;
-  adminId = admin.id;
+  adminUser = await seededAdminClient();
+  adminId = adminUser.id;
 });
 
 afterAll(async () => {
@@ -151,7 +152,7 @@ describe("completeActivation", () => {
     // Over bcrypt's 72 bytes: refused before the link is spent, never by Supabase after.
     const long = "a".repeat(80);
     const tooLong = await completeActivation({ token, username: emp.username, password: long, confirmPassword: long });
-    expect(tooLong).toMatchObject({ ok: false, fieldErrors: { password: "Use no more than 72 characters." } });
+    expect(tooLong).toMatchObject({ ok: false, fieldErrors: { password: "Use a shorter password." } });
 
     expect((await checkToken(token, "activation")).ok).toBe(true);
     expect(await accountOf(emp.id)).toEqual({ status: "invited", self_password_changes_used: 0 });
@@ -182,7 +183,7 @@ describe("completeActivation", () => {
 
   it("never activates an archived account, even with a live link", async () => {
     const emp = await createInvited("Arch Ived", "e");
-    expect(await changeAccountStatus(db, emp.id, "archived")).toEqual({ ok: true });
+    expect(await changeAccountStatus(db, emp.id, "archived", adminUser.client)).toEqual({ ok: true });
     // Archiving voids outstanding links; issue one afterwards to prove the status guard.
     const { token } = await issueToken(emp.id, "activation", adminId);
     expect(await isActivationLinkUsable(token)).toBe(false);
@@ -252,7 +253,7 @@ describe("completePasswordReset", () => {
     const long = "a".repeat(80);
     expect(await completePasswordReset({ token, password: long, confirmPassword: long })).toMatchObject({
       ok: false,
-      fieldErrors: { password: "Use no more than 72 characters." },
+      fieldErrors: { password: "Use a shorter password." },
     });
     expect((await checkToken(token, "password_reset")).ok).toBe(true);
   });
@@ -273,7 +274,7 @@ describe("completePasswordReset", () => {
 
     const suspended = await createInvited("Reset Suspended", "j");
     await activate(suspended);
-    expect(await changeAccountStatus(db, suspended.id, "suspended")).toEqual({ ok: true });
+    expect(await changeAccountStatus(db, suspended.id, "suspended", adminUser.client)).toEqual({ ok: true });
     const { token: forSuspended } = await issueToken(suspended.id, "password_reset", adminId);
     const next = "a brand new passphrase";
     expect(await completePasswordReset({ token: forSuspended, password: next, confirmPassword: next })).toEqual(INVALID);
