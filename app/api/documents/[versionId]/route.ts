@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentAppUser } from "@/lib/auth/guards";
+import { requireApiUser } from "@/lib/auth/api-guard";
 import { DOCUMENT_BUCKET } from "@/lib/documents/rules";
 import { resolveDownload } from "@/lib/documents/service";
 import { createAdminSupabase } from "@/lib/supabase/admin";
@@ -14,8 +14,8 @@ const notFound = () => new NextResponse("Not found", { status: 404, headers: NO_
 export async function GET(request: Request, { params }: { params: Promise<{ versionId: string }> }) {
   const { versionId } = await params;
   if (!UUID.test(versionId)) return notFound();
-  const user = await getCurrentAppUser();
-  if (!user) return new NextResponse("Unauthorized", { status: 401, headers: NO_STORE });
+  const user = await requireApiUser();
+  if (!user) return notFound();
 
   // The version is read as the signed-in user: RLS hides anything they may not see.
   const resolved = await resolveDownload(versionId, await createServerSupabase());

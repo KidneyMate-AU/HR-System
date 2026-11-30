@@ -104,12 +104,17 @@ export async function prepareUpload(
     if (documentId) {
       const { data: doc, error } = await db
         .from("employee_documents")
-        .select("id, employee_id, type")
+        .select("id, employee_id, type, visible_to_employee, created_by")
         .eq("id", documentId)
         .maybeSingle();
       if (error) return { ok: false, error: GENERIC_ERROR };
       if (!doc || doc.employee_id !== input.employeeId) return { ok: false, error: NOT_ALLOWED };
-      if (actor.role === "employee" && doc.type !== "resume") return { ok: false, error: NOT_ALLOWED };
+      if (
+        actor.role === "employee" &&
+        (doc.type !== "resume" || !(doc.visible_to_employee || doc.created_by === actor.id))
+      ) {
+        return { ok: false, error: NOT_ALLOWED };
+      }
       type = doc.type;
       const { data: last, error: vError } = await db
         .from("employee_document_versions")

@@ -185,6 +185,16 @@ describe("prepare and finalize guards", () => {
     expect(data!.visible_to_employee).toBe(true);
   });
 
+  it("refuses an employee adding a version to a hidden admin-created resume", async () => {
+    const p = await upload(admin, docInput(a.id, { title: "Hidden resume" }));
+    const f = await finalizeUpload(db, admin, p.pendingId!);
+    expect(f.ok).toBe(true);
+    const res = await prepareUpload(db, a.actor, docInput(a.id, { documentId: f.documentId }));
+    expect(res.ok).toBe(false);
+    await setVisibility(db, f.documentId!, true);
+    expect((await prepareUpload(db, a.actor, docInput(a.id, { documentId: f.documentId }))).ok).toBe(true);
+  });
+
   it("rejects a tampered, foreign or replayed pendingId", async () => {
     const p = await upload(admin, docInput(a.id, { title: "Tamper" }));
     const [body, sig] = p.pendingId!.split(".");

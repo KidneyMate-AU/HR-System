@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentAppUser } from "@/lib/auth/guards";
+import { requireApiUser } from "@/lib/auth/api-guard";
 import { AVATAR_BUCKET } from "@/lib/documents/rules";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -12,8 +12,8 @@ const notFound = () => new NextResponse("Not found", { status: 404, headers: NO_
 export async function GET(_request: Request, { params }: { params: Promise<{ employeeId: string }> }) {
   const { employeeId } = await params;
   if (!UUID.test(employeeId)) return notFound();
-  const user = await getCurrentAppUser();
-  if (!user) return new NextResponse("Unauthorized", { status: 401, headers: NO_STORE });
+  const user = await requireApiUser();
+  if (!user) return notFound();
   // Admins may see anyone's photo; everyone else only their own.
   if (user.role !== "admin" && user.id !== employeeId) return notFound();
 
