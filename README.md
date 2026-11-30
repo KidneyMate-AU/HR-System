@@ -113,9 +113,11 @@ Email is optional. To turn it on:
 2. Verify your sending domain in Resend.
 3. Set `RESEND_FROM` to an address on that domain, for example `KidneyMate <hr@yourdomain>`.
 
-Also set `APP_ENCRYPTION_KEY` (32 bytes, base64). Settings → Integrations shows whether email is configured.
+Settings → Integrations shows whether email is configured.
 
-**When Resend isn't configured** (or a send fails), nothing is lost: the activation, password reset and offer links are shown to the admin in a "copy this link and send it privately" notice instead of being emailed. The end-to-end tests run this way.
+Separately from email, `APP_ENCRYPTION_KEY` is **required** (see [Environment](#environment-variables-hosted)).
+
+**When Resend isn't configured**, nothing is lost: the activation, password reset and offer links are shown to the admin in a "copy this link and send it privately" notice instead of being emailed. The same happens when the send **fails** after the link was issued (the notice then says "The email couldn't be sent"), so a link is never lost. The end-to-end tests run without Resend.
 
 ### Storage buckets
 
@@ -133,6 +135,13 @@ npm run admin:create
 
 The script asks for an email, full name and password (14 characters or more, not containing the name), then creates the auth user and the admin profile through the service-role key from `.env.local`. The new admin enrols an authenticator app the first time they sign in (the `/mfa` page shows a QR code and setup key).
 
+## Environment variables (hosted)
+
+See `.env.example` for the full list. Two need care:
+
+- **`APP_ENCRYPTION_KEY` is required.** Use a random secret of at least 32 characters, for example `openssl rand -base64 48`. It is the HMAC key that signs upload and offer-issue requests; without it, uploads and offer issue fail. Rotating it invalidates uploads in progress (they expire after 15 minutes anyway).
+- **`RESEND_API_KEY` / `RESEND_FROM`** are optional (see "Email with Resend").
+
 ## Hosted Supabase settings (production)
 
 `supabase/config.toml` only configures the local stack. On the hosted project, set these in the Supabase dashboard before anyone signs in:
@@ -140,13 +149,19 @@ The script asks for an email, full name and password (14 characters or more, not
 - **Authentication → Sign In / Providers:** turn off **Allow new users to sign up**. Keep the **Email** provider enabled: password sign-in needs it. Accounts are created already confirmed by the service-role key (`email_confirm: true`), so no confirmation email is involved.
 - **Authentication → Sessions / JWT:** JWT expiry **600** seconds.
 - **Authentication → Multi-Factor:** **TOTP (app authenticator)** enabled.
-- **Authentication → Passwords:** minimum password length **12**. `npm run admin:create` enforces 14 for administrators on top of this.
+- **Authentication → Passwords:** minimum password length **12**. `npm run admin:create` enforces 14 for administrators on top of this. Passwords are at most **72 bytes** (the bcrypt limit); the app refuses longer ones with "Use a shorter password." before a link is spent. **Password requirements** (required character types) must stay **none**, and **leaked-password protection** must stay **off**. Otherwise Supabase can reject a password after the activation or reset link has been consumed, which burns the link.
+- **Initial passwords:** a new employee's account is created with their username as the password, banned until activation. If the project rejects that (`weak_password`), the account is created with **no password** and stays banned; activation then sets the password without checking the initial one. Verify this on the first hosted deploy by creating a test employee and activating it.
+- **Session revocation:** the `revoke_user_sessions` function (used by suspend and archive) deletes rows from `auth.sessions` and `auth.refresh_tokens`, so the `postgres` role needs DELETE on both. Check on the first deploy: suspend a test employee who is signed in, and confirm their next request is refused.
 - **Authentication → URL Configuration:** Site URL `https://staff.<your domain>`; redirect URLs `https://admin.<your domain>/**` and `https://staff.<your domain>/**`.
 
 Never against the hosted project:
 
 - **`supabase/seed.sql` must never run there.** It creates accounts with published development passwords and a published TOTP secret. Apply migrations with `supabase db push`, which does not seed; never `supabase db reset --linked`.
 - **`supabase test db` must never target it** (no `--linked`, no `--db-url` pointing at it). The pgTAP files create and delete users and rows. The same goes for `npm run test:integration` and `npm run test:e2e`, which refuse a non-local `NEXT_PUBLIC_SUPABASE_URL`.
+
+### Runbook: "already exists" after a failed create
+
+If creating an employee fails part-way, an orphan auth user can be left behind, and creating that employee again reports that an account with that email already exists. Remove the orphan in the Supabase dashboard under **Authentication → Users**, then create the employee again.
 
 ### Recovering an administrator's lost authenticator
 
