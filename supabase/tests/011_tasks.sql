@@ -58,8 +58,8 @@ insert into public.tasks (title, assignee_employee_id, created_by, due_date) val
 select is(public.task_reminders(), 2, 'first run creates exactly the due and overdue reminders');
 select is(public.task_reminders(), 0, 'second run creates nothing');
 select is((select array_agg(dedupe_key order by dedupe_key) from public.notifications where user_id = :'b' and kind like 'task\_%' and kind <> 'task_assigned'),
-  array[(select 'task:' || id || ':due' from public.tasks where title = 'Due soon'),
-        (select 'task:' || id || ':overdue:' || :'today' from public.tasks where title = 'Late')] ::text[]
+  array(select k from unnest(array[(select 'task:' || id || ':due' from public.tasks where title = 'Due soon'),
+        (select 'task:' || id || ':overdue:' || :'today' from public.tasks where title = 'Late')]::text[]) k order by k)
   , 'dedupe keys are task:<id>:due and task:<id>:overdue:<date>');
 select is((select count(*)::int from public.notifications where user_id = :'a'), 0,
   'submitted tasks and moved members get no reminder');
