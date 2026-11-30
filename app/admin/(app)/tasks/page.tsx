@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { z } from "zod";
 import { TaskDetail } from "@/components/tasks/task-detail";
 import { TaskFormDialog } from "@/components/tasks/task-form";
 import { requireAdmin } from "@/lib/auth/guards";
@@ -26,10 +27,11 @@ export default async function AdminTasksPage({ searchParams }: { searchParams: P
   ]);
   const employees = (emps.data ?? []).map((e) => ({ id: e.id, name: e.full_name }));
   const departments = (depts.data ?? []).map((d) => ({ id: d.id, name: d.name }));
-  const today = new Date().toISOString().slice(0, 10);
+  const { data: org } = await db.from("org_settings").select("reporting_tz").eq("id", true).maybeSingle();
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: org?.reporting_tz ?? "UTC" }).format(new Date());
   const rows = first(p.overdue) ? tasks.filter((t) => t.dueDate && t.dueDate < today && t.status !== "completed") : tasks;
   const selectedId = first(p.id);
-  const selected = selectedId ? await getTask(selectedId) : null;
+  const selected = selectedId && z.uuid().safeParse(selectedId).success ? await getTask(selectedId) : null;
   const thread = selected ? await getTaskThread(selected.id) : null;
 
   return (

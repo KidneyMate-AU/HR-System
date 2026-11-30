@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { z } from "zod";
 import { TaskDetail } from "@/components/tasks/task-detail";
 import { requireEmployee } from "@/lib/auth/guards";
 import { getTask, getTaskThread, listTasks } from "@/lib/tasks/queries";
@@ -18,7 +19,7 @@ export default async function StaffTasksPage({ searchParams }: { searchParams: P
   const { id } = await searchParams;
   const tasks = await listTasks();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: user.displayTz }).format(new Date());
-  const selected = typeof id === "string" ? await getTask(id) : null;
+  const selected = typeof id === "string" && z.uuid().safeParse(id).success ? await getTask(id) : null;
   const thread = selected ? await getTaskThread(selected.id) : null;
 
   return (

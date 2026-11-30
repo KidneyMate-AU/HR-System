@@ -1,5 +1,5 @@
 begin;
-select plan(12);
+select plan(15);
 
 select tests.create_user('p4ta@t.test', 'employee', 'active', 'TkAlpha') as a \gset
 select tests.create_user('p4tb@t.test', 'employee', 'active', 'TkBeta') as b \gset
@@ -51,9 +51,17 @@ select lives_ok($$select public.save_work_update(current_date, 'x', '[]', array[
   'can link a department task');
 select tests.clear_authentication();
 
-select public.task_reminders();
-select public.task_reminders();
-select is((select count(*)::int from public.notifications where kind = 'task_due'), 0,
-  'submitted tasks get no reminder, and re-runs add nothing');
+select (now() at time zone reporting_tz)::date as today from public.org_settings \gset
+insert into public.tasks (title, assignee_employee_id, created_by, due_date) values
+  ('Due soon', :'b', :'adm', :'today'::date + 1),
+  ('Late', :'b', :'adm', :'today'::date - 2);
+select is(public.task_reminders(), 2, 'first run creates exactly the due and overdue reminders');
+select is(public.task_reminders(), 0, 'second run creates nothing');
+select is((select array_agg(dedupe_key order by dedupe_key) from public.notifications where user_id = :'b' and kind like 'task\_%' and kind <> 'task_assigned'),
+  array[(select 'task:' || id || ':due' from public.tasks where title = 'Due soon'),
+        (select 'task:' || id || ':overdue:' || :'today' from public.tasks where title = 'Late')] ::text[]
+  , 'dedupe keys are task:<id>:due and task:<id>:overdue:<date>');
+select is((select count(*)::int from public.notifications where user_id = :'a'), 0,
+  'submitted tasks and moved members get no reminder');
 select * from finish();
 rollback;

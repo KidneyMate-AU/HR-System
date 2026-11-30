@@ -37,7 +37,11 @@ async function notifyAssignees(taskId: string, title: string, row: { employee: s
     let ids: string[] = [];
     if (row.employee) ids = [row.employee];
     else if (row.department) {
-      const { data } = await db.from("employees").select("id").eq("department_id", row.department);
+      const { data } = await db
+        .from("employees")
+        .select("id, app_users!inner(status)")
+        .eq("department_id", row.department)
+        .eq("app_users.status", "active");
       ids = (data ?? []).map((e) => e.id);
     }
     const key = row.employee ?? row.department;
