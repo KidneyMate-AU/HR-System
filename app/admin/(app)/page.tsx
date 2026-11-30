@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CheckCircle2Icon, CircleDashedIcon, ClockIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { isEmailConfigured } from "@/lib/email/send";
 import { requireAdmin } from "@/lib/auth/guards";
 import { createServerSupabase } from "@/lib/supabase/server";
 
@@ -34,11 +35,11 @@ export default async function AdminOverviewPage() {
       detail: deptCount > 0 ? `${deptCount} active` : "Add at least one department",
       state: deptCount > 0 ? "done" : "todo",
     },
-    ...["Google Drive", "Resend", "Discord"].map<Row>((label) => ({
-      label,
-      detail: "Awaiting configuration",
-      state: "waiting",
-    })),
+    ...["Google Drive", "Resend", "Discord"].map<Row>((label) =>
+      label === "Resend" && isEmailConfigured()
+        ? { label, href: "/settings?tab=integrations", detail: "Configured", state: "done" }
+        : { label, detail: "Awaiting configuration", state: "waiting" },
+    ),
   ];
 
   return (
