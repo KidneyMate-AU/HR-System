@@ -1,0 +1,80 @@
+import { createServerClient } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+import {
+  ADMIN_ACTIVITY_COOKIE,
+  isAdminSessionExpired,
+  resolvePortal,
+  rewritePath,
+} from "@/lib/portal";
+import {
+  ADMIN_ACTIVITY_COOKIE_OPTIONS,
+  applySessionCookieOptions,
+  publicSupabaseEnv,
+  SESSION_COOKIE_OPTIONS,
+} from "@/lib/supabase/env";
+
+export async function proxy(request: NextRequest) {
+  const { url, anonKey } = publicSupabaseEnv();
+  const portal = resolvePortal(request.headers.get("host"));
+  const { pathname } = request.nextUrl;
+
+  const rewrite = rewritePath(portal, pathname);
+  const target = request.nextUrl.clone();
+  target.pathname = rewrite.kind === "rewrite" ? rewrite.path : `/${portal}/__not_found`;
+
+  let response = NextResponse.rewrite(target, { request });
+
+  const supabase = createServerClient(url, anonKey, {
+    cookieOptions: SESSION_COOKIE_OPTIONS,
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet) {
+        for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
+        response = NextResponse.rewrite(target, { request });
+        for (const { name, value, options } of cookiesToSet) {
+          response.cookies.set(name, value, applySessionCookieOptions(options));
+        }
+      },
+    },
+  });
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const redirectTo = (path: string) => {
+    const redirectUrl = request.nextUrl.clone();
+    const [p = "/", query] = path.split("?");
+    redirectUrl.pathname = p;
+    redirectUrl.search = query ? `?${query}` : "";
+    const redirect = NextResponse.redirect(redirectUrl);
+    // Carry over any refreshed/cleared auth cookies.
+    for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
+    return redirect;
+  };
+
+  if (portal === "admin" && user) {
+    const raw = request.cookies.get(ADMIN_ACTIVITY_COOKIE)?.value;
+    const parsed = raw ? Number(raw) : null;
+    const lastSeen = parsed !== null && Number.isFinite(parsed) ? parsed : null;
+    const now = Date.now();
+    if (isAdminSessionExpired(lastSeen, now)) {
+      await supabase.auth.signOut({ scope: "local" });
+      const redirect = redirectTo("/login?reason=timeout");
+      redirect.cookies.delete(ADMIN_ACTIVITY_COOKIE);
+      return redirect;
+    }
+    response.cookies.set(ADMIN_ACTIVITY_COOKIE, String(now), ADMIN_ACTIVITY_COOKIE_OPTIONS);
+  }
+
+  const isPublic = pathname === "/login" || (portal === "admin" && pathname === "/mfa");
+  if (!user && !isPublic) return redirectTo("/login");
+
+  return response;
+}
+
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/).*)"],
+};
