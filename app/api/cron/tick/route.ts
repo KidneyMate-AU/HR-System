@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
+import { runAttendanceSweep } from "@/lib/attendance/sweep";
 import { drainDriveJobs } from "@/lib/drive/sync";
 import { drainOutbox } from "@/lib/outbox/drain";
 
@@ -13,11 +14,11 @@ function authorised(req: NextRequest): boolean {
   return got.length === want.length && timingSafeEqual(got, want);
 }
 
-// Phase 3's attendance evaluation joins when it merges.
 async function tick(req: NextRequest) {
   if (!authorised(req)) return new NextResponse("Unauthorized", { status: 401 });
   let outbox: unknown = { error: true };
   let drive: unknown = { error: true };
+  let attendance: unknown = { error: true };
   try {
     outbox = await drainOutbox();
   } catch (e) {
@@ -28,7 +29,12 @@ async function tick(req: NextRequest) {
   } catch (e) {
     console.error("Drive drain failed:", (e as Error).message);
   }
-  return NextResponse.json({ outbox, drive });
+  try {
+    attendance = await runAttendanceSweep();
+  } catch (e) {
+    console.error("Attendance sweep failed:", (e as Error).message);
+  }
+  return NextResponse.json({ outbox, drive, attendance });
 }
 
 export const GET = tick;
