@@ -7,7 +7,7 @@ One Next.js 16 codebase that serves two portals, backed by Supabase (Postgres, A
 
 `proxy.ts` maps `admin.*` to `/admin/*` and everything else to `/staff/*`. A path from the other portal answers 404.
 
-Phase 1 (foundation) and Phase 2 (HR management) are built. See [docs/checklist.md](docs/checklist.md) for what is verified and what is still to come.
+Phases 1 (foundation), 2 (HR management) and 3 (availability and attendance) are built. See [docs/checklist.md](docs/checklist.md) for what is verified and what is still to come.
 
 ## Prerequisites
 
@@ -126,6 +126,20 @@ Migrations create two private buckets, so there is nothing to set up by hand: `h
 ### Database types
 
 After changing a migration, regenerate the typed client with `npm run db:types` (it runs `supabase gen types` against the local database and rewrites `lib/database.types.ts`).
+
+## Phase 3: availability and attendance
+
+Staff submit availability windows on **Availability**; an admin approves, rejects or asks for changes under **Approvals**. Staff clock on, break and clock off on **Attendance**; the open shift lives in the database, so any device shows the same state.
+
+### Attendance rules
+
+Set under Settings (Attendance rules). Defaults: clock-on and clock-off within 30 minutes of the approved window, net duration within 60 minutes of the scheduled time, an optional absolute range (off by default), and a missing clock-off flagged 120 minutes after the window ends (14 hours when there is no window). Outside the clock-on or clock-off tolerance the person is asked for a reason. After a clock-off, the day is evaluated: a day inside every rule is **auto-approved**; any other day goes to the admin's **Approvals** queue. Corrections keep the original punch and require a reason.
+
+### Cron secret and scheduled jobs
+
+`POST` (or `GET`) `/api/cron/attendance` re-evaluates every day flagged for evaluation. It needs `Authorization: Bearer <CRON_SECRET>` and answers 401 otherwise or when `CRON_SECRET` is not set. Set `CRON_SECRET` to a random string (for example `openssl rand -base64 32`) and have your host's scheduler call the endpoint, for example every 10 minutes.
+
+The migration `20261202000400_phase3_jobs.sql` also schedules `flag_missing_clock_offs()` every 10 minutes with **pg_cron**. pg_cron is enabled by the migration on the local stack; on a hosted Supabase project, enable the **pg_cron** extension (Database, Extensions) before `supabase db push`. The end-to-end run sets its own `CRON_SECRET` through the Playwright web server.
 
 ## Creating an administrator
 

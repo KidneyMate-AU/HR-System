@@ -45,7 +45,7 @@ select tests.authenticate_as(:'a'::uuid);
 select is(public.attendance_punch('start_break', 'a-k3') ->> 'state', 'on_break', 'start break -> on_break');
 select throws_ok($q$select public.attendance_punch('start_break', 'a-k4')$q$, '55000', null, 'a second break is refused');
 select tests.clear_authentication();
-update public.breaks set start_at = now() - interval '1 hour';
+update public.breaks set start_at = now() - interval '1 hour' where shift_id in (select id from public.shifts where employee_id = :'a');
 select tests.authenticate_as(:'a'::uuid);
 select is(public.attendance_punch('end_break', 'a-k5') ->> 'state', 'working', 'end break -> working');
 select is(public.attendance_punch('clock_off', 'a-k6') ->> 'state', 'off', 'clock off -> off');

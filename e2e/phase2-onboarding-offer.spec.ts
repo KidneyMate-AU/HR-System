@@ -75,7 +75,7 @@ test("an admin creates an employee, who activates from the copied link", async (
   await adminPage.getByLabel("Start date").fill("2026-12-01");
   await adminPage.getByRole("combobox", { name: "Department" }).click();
   await adminPage.getByRole("option").first().click();
-  await adminPage.getByRole("button", { name: "Create employee" }).click();
+  await adminPage.getByRole("button", { name: "Create person" }).click();
 
   const linkInput = adminPage.getByLabel("One-time link");
   await expect(linkInput).toHaveValue(/\/activate\?token=/, { timeout: 20_000 });

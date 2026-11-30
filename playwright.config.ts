@@ -33,6 +33,8 @@ export default defineConfig({
     url: staffOrigin,
     reuseExistingServer: false,
     timeout: 180_000,
+    // Lets the Phase 3 spec call the evaluation endpoint.
+    env: { CRON_SECRET: "e2e-cron-secret" },
     stdout: "ignore",
     stderr: "pipe",
   },
