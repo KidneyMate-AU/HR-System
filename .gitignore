@@ -1,2 +1,31 @@
 .superpowers/
 .DS_Store
+
+# next / node (from create-next-app)
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+/coverage
+/.next/
+/out/
+/build
+*.pem
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+.vercel
+*.tsbuildinfo
+next-env.d.ts
+
+# env (keep the example)
+.env*
+!.env.example
+
+# test artifacts
+/playwright-report
+/test-results
+
+# supabase
+supabase/.temp
