@@ -6,12 +6,15 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { uploadToSignedUrlWithProgress } from "@/components/documents/upload-file";
 import { LinkDeliveryNotice } from "@/components/employees/link-delivery-notice";
+import { CorrectionDialog, type CorrectableShift } from "@/components/attendance/correction-dialog";
 import { Button } from "@/components/ui/button";
 import {
   approveResetRequest, finalizeRequestAttachment, getRequestAttachmentUrl, prepareRequestAttachment, replyToRequest, resolveRequest,
 } from "@/lib/requests/actions";
 import type { RequestAttachment, RequestMessage, RequestRow } from "@/lib/requests/queries";
 import { REQUEST_STATUS_LABELS, TYPE_LABELS } from "@/lib/requests/schema";
+import type { SupportedTimeZone } from "@/lib/time/zones";
+import { formatInZone } from "@/lib/time/zones";
 import { validateTaskFile } from "@/lib/tasks/schema";
 import type { LinkDelivery } from "@/lib/employees/account-service";
 
@@ -19,13 +22,18 @@ const ACCEPT = ".pdf,.png,.jpg,.jpeg,.docx,.txt,.csv";
 const when = (v: string) => new Date(v).toLocaleString("en-AU");
 
 export function RequestThread({
-  request, messages, attachments, isAdmin,
-}: { request: RequestRow; messages: RequestMessage[]; attachments: RequestAttachment[]; isAdmin: boolean }) {
+  request, messages, attachments, isAdmin, recorded,
+}: {
+  request: RequestRow; messages: RequestMessage[]; attachments: RequestAttachment[]; isAdmin: boolean;
+  /** Admin only, attendance corrections: the shifts recorded for the request's work date. */
+  recorded?: { shifts: CorrectableShift[]; tz: SupportedTimeZone };
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [body, setBody] = useState("");
   const [delivery, setDelivery] = useState<LinkDelivery | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [corrected, setCorrected] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const closed = request.status === "resolved" || request.status === "rejected";
 
@@ -82,6 +90,20 @@ export function RequestThread({
             <dt className="text-muted-foreground">Claimed minutes</dt><dd>{request.claimedMinutes ?? "—"}</dd>
           </dl>
         ) : null}
+        {request.type === "attendance_correction" && recorded ? (
+          <div className="mt-2 text-sm">
+            <h3 className="text-muted-foreground">Recorded for {request.workDate} ({recorded.tz === "Asia/Dhaka" ? "Dhaka" : "Melbourne"} time)</h3>
+            {recorded.shifts.length === 0 ? <p>No shifts recorded.</p> : (
+              <ul>
+                {recorded.shifts.map((s) => (
+                  <li key={s.id}>
+                    {formatInZone(new Date(s.clockOn), recorded.tz, "HH:mm")} to {s.clockOff ? formatInZone(new Date(s.clockOff), recorded.tz, "HH:mm") : "still open"}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : null}
         {request.type === "availability_change" ? (
           <p className="mt-2 text-sm"><Link href="/availability" className="underline underline-offset-2">Go to Availability</Link></p>
         ) : null}
@@ -91,6 +113,23 @@ export function RequestThread({
         <Button size="sm" className="self-start" disabled={pending} onClick={() => run(() => approveResetRequest(request.id))}>
           Approve and send reset link
         </Button>
+      ) : null}
+      {isAdmin && request.type === "attendance_correction" && recorded && !closed ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {recorded.shifts.length ? (
+            <CorrectionDialog shifts={recorded.shifts} tz={recorded.tz} label="Apply correction"
+              prefill={{ start: request.requestedStart, end: request.requestedEnd }} onApplied={() => { setCorrected(true); router.refresh(); }} />
+          ) : null}
+          {corrected ? (
+            <>
+              <span className="text-sm text-muted-foreground">Correction applied.</span>
+              <Button size="sm" disabled={pending}
+                onClick={() => run(() => resolveRequest(request.id, "resolved", body.trim() || "Your attendance has been corrected."), () => setBody(""))}>
+                Resolve request
+              </Button>
+            </>
+          ) : null}
+        </div>
       ) : null}
       {delivery && !delivery.emailed ? <LinkDeliveryNotice link={delivery.link} reason={delivery.reason} /> : null}
 

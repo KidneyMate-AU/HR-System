@@ -30,8 +30,24 @@ function targets(shifts: CorrectableShift[], tz: SupportedTimeZone): Target[] {
   });
 }
 
-export function CorrectionDialog({ shifts, tz }: { shifts: CorrectableShift[]; tz: SupportedTimeZone }) {
+/** Claimed clock times (ISO) from a request: the dialog walks through the ones that differ from the record. */
+export type Prefill = { start: string | null; end: string | null };
+type Step = { key: string; at: string };
+
+function steps(p: Prefill, shifts: CorrectableShift[]): Step[] {
+  const first = shifts[0];
+  const last = shifts[shifts.length - 1];
+  return [
+    ...(p.start && first && Date.parse(p.start) !== Date.parse(first.clockOn) ? [{ key: `${first.id}:on`, at: p.start }] : []),
+    ...(p.end && last && (!last.clockOff || Date.parse(p.end) !== Date.parse(last.clockOff)) ? [{ key: `${last.id}:off`, at: p.end }] : []),
+  ];
+}
+
+export function CorrectionDialog({ shifts, tz, prefill, label = "Correct a punch", onApplied }: {
+  shifts: CorrectableShift[]; tz: SupportedTimeZone; prefill?: Prefill; label?: string; onApplied?: () => void;
+}) {
   const all = targets(shifts, tz);
+  const [queue, setQueue] = useState<Step[]>([]);
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState(all[0]?.key ?? "");
   const target = all.find((x) => x.key === key);
@@ -40,11 +56,11 @@ export function CorrectionDialog({ shifts, tz }: { shifts: CorrectableShift[]; t
   const [reason, setReason] = useState("");
   const [pending, startTransition] = useTransition();
 
-  function choose(k: string) {
+  function choose(k: string, at?: string) {
     setKey(k);
     const x = all.find((a) => a.key === k);
     // An open end has no current value: start from now.
-    const base = new Date(x?.current ?? new Date().toISOString());
+    const base = new Date(at ?? x?.current ?? new Date().toISOString());
     setDate(formatInZone(base, tz, "yyyy-MM-dd"));
     setTime(formatInZone(base, tz, "HH:mm"));
   }
@@ -57,15 +73,27 @@ export function CorrectionDialog({ shifts, tz }: { shifts: CorrectableShift[]; t
         kind: target.kind, id: target.id, field: target.field, reason,
         value: zonedTimeToUtc(date, time, tz).toISOString(),
       });
-      if (result.ok) { toast.success("Correction recorded"); setOpen(false); setReason(""); }
-      else toast.error(result.error);
+      if (!result.ok) return void toast.error(result.error);
+      toast.success("Correction recorded");
+      const [, next] = queue;
+      setQueue(queue.slice(1));
+      if (next) return choose(next.key, next.at);
+      setOpen(false);
+      setReason("");
+      onApplied?.();
     });
   }
 
   if (!all.length) return null;
   return (
-    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) choose(key); }}>
-      <DialogTrigger render={<Button type="button" variant="outline" />}>Correct a punch</DialogTrigger>
+    <Dialog open={open} onOpenChange={(o) => {
+      setOpen(o);
+      if (!o) return;
+      const q = prefill ? steps(prefill, shifts) : [];
+      setQueue(q);
+      if (q[0]) choose(q[0].key, q[0].at); else choose(key);
+    }}>
+      <DialogTrigger render={<Button type="button" variant="outline" />}>{label}</DialogTrigger>
       <DialogContent>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <DialogHeader>

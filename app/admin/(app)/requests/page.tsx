@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { z } from "zod";
 import { RequestThread } from "@/components/requests/request-thread";
+import { getDayDetail } from "@/lib/attendance/admin-queries";
 import { requireAdmin } from "@/lib/auth/guards";
 import { getRequest, getRequestThread, listRequests } from "@/lib/requests/queries";
 import { REQUEST_STATUS_LABELS, REQUEST_STATUSES, TYPE_LABELS } from "@/lib/requests/schema";
@@ -11,13 +12,17 @@ type SP = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
 
 export default async function AdminRequestsPage({ searchParams }: { searchParams: Promise<SP> }) {
-  await requireAdmin();
+  const user = await requireAdmin();
   const p = await searchParams;
   const status = REQUEST_STATUSES.find((s) => s === first(p.status));
   const requests = await listRequests({ status });
   const id = first(p.id);
   const selected = id && z.uuid().safeParse(id).success ? await getRequest(id) : null;
   const thread = selected ? await getRequestThread(selected.id) : null;
+
+  const day = selected?.type === "attendance_correction" && selected.workDate
+    ? await getDayDetail(selected.employeeId, selected.workDate, user.displayTz) : null;
+  const recorded = selected?.type === "attendance_correction" ? { shifts: day?.shifts ?? [], tz: user.displayTz } : undefined;
 
   return (
     <div className="flex flex-col gap-4">
@@ -39,7 +44,7 @@ export default async function AdminRequestsPage({ searchParams }: { searchParams
           ))}
         </ul>
       )}
-      {selected && thread ? <RequestThread request={selected} {...thread} isAdmin /> : null}
+      {selected && thread ? <RequestThread request={selected} {...thread} isAdmin recorded={recorded} /> : null}
     </div>
   );
 }
