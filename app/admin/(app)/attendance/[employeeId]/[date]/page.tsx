@@ -10,7 +10,9 @@ export const metadata: Metadata = { title: "Attendance day" };
 export default async function AttendanceDayPage({ params }: { params: Promise<{ employeeId: string; date: string }> }) {
   const user = await requireAdmin();
   const { employeeId, date } = await params;
-  if (!/^[0-9a-f-]{36}$/.test(employeeId) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) notFound();
+  const [y, m, d] = date.split("-").map(Number);
+  const real = /^\d{4}-\d{2}-\d{2}$/.test(date) && new Date(Date.UTC(y!, m! - 1, d!)).toISOString().slice(0, 10) === date;
+  if (!real || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(employeeId)) notFound();
   const day = await getDayDetail(employeeId, date, user.displayTz);
   if (!day) notFound();
   return (

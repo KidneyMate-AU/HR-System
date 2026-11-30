@@ -14,7 +14,7 @@ const STATE: Record<LiveRow["state"], string> = { working: "Working", on_break: 
 export function LiveTable({ rows }: { rows: LiveRow[] }) {
   const router = useRouter();
   useEffect(() => {
-    const t = setInterval(() => router.refresh(), 30_000);
+    const t = setInterval(() => { if (!document.hidden) router.refresh(); }, 30_000);
     return () => clearInterval(t);
   }, [router]);
   if (!rows.length) return <p className="text-sm text-muted-foreground">No active people yet.</p>;

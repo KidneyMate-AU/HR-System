@@ -32,7 +32,7 @@ export function DayDetail({ day, tz }: { day: DayDetailData; tz: SupportedTimeZo
       {day.results.length > 0 ? (
         <ul className="flex flex-col gap-0.5" aria-label="Rule results">
           {day.results.map((r, i) => (
-            <li key={i} className={r.passed ? "text-muted-foreground" : "text-destructive"}>
+            <li key={i} className={r.passed || day.status === "approved" || day.status === "rejected" ? "text-muted-foreground" : "text-destructive"}>
               {r.passed ? "Passed" : "Failed"}: {r.detail}
             </li>
           ))}

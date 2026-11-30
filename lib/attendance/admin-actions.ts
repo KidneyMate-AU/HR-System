@@ -8,10 +8,11 @@ import { createServerSupabase } from "@/lib/supabase/server";
 
 const GENERIC_ERROR = "Something went wrong. Please try again.";
 // Codes whose RPC message is written for the admin (future time, short reason, already decided, overlap).
-const SHOWN = new Set(["22023", "55000", "P0001", "23514", "P0002"]);
+const SHOWN = new Set(["22023", "55000", "P0001", "P0002"]);
 
 function fail(what: string, error: { code?: string; message: string }): ActionResult {
   console.error(`${what} failed`, error);
+  if (error.code === "23514") return { ok: false, error: "That change isn't valid for this shift." };
   if (error.code === "23P01") return { ok: false, error: "That time overlaps another punch." };
   return { ok: false, error: error.code && SHOWN.has(error.code) ? error.message : GENERIC_ERROR };
 }
