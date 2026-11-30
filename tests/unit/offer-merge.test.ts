@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseOfferMarkdown } from "@/lib/offers/markdown";
-import { offerMergeValues, renderOfferBody, type OrgSettingsRow } from "@/lib/offers/merge-values";
+import { mergeDraftBody, offerMergeValues, renderOfferBody, type OrgSettingsRow } from "@/lib/offers/merge-values";
 
 const org = {
   org_name: "KidneyMate",
@@ -74,5 +74,12 @@ describe("offerMergeValues", () => {
 
   it("reports unknown fields", () => {
     expect(renderOfferBody("{{nope}} {{job_title}}", offerMergeValues(base, org, today)).unknownFields).toEqual(["nope"]);
+  });
+
+  it("leaves {{offer_date}} unmerged in a new draft but fills everything else", () => {
+    const v = offerMergeValues(base, org, today);
+    const text = mergeDraftBody("{{offer_date}}\n\nDear {{employee_name}}", v);
+    expect(text).toBe("{{offer_date}}\n\nDear Jane Citizen");
+    expect(renderOfferBody(text, v).text).toBe("30 November 2026\n\nDear Jane Citizen");
   });
 });

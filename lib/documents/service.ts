@@ -222,6 +222,7 @@ export async function finalizeUpload(
   actor: Actor,
   pendingId: string,
   now: number = Date.now(),
+  options: { deferPointer?: boolean } = {},
 ): Promise<FinalizeResult> {
   const pending = verifyPending(pendingId, now);
   if (!pending || pending.uploaderId !== actor.id) return { ok: false, error: "This upload has expired. Please try again." };
@@ -286,6 +287,8 @@ export async function finalizeUpload(
     return { ok: false, error: GENERIC_ERROR };
   }
 
+  // The caller moves the pointer itself (offer letters do, once their own record exists).
+  if (options.deferPointer) return { ok: true, documentId: pending.documentId, versionId: version.id };
   const { error: pError } = await db
     .from("employee_documents")
     .update({ current_version_id: version.id })

@@ -109,7 +109,17 @@ export function offerMergeValues(profile: OfferProfile, org: OrgSettingsRow, tod
   };
 }
 
+/** Escapes markdown, and also breaks up `{{` so a merged value can't be merged again at issue. */
+export const escapeOfferValue = (s: string) => escapeMarkdown(s).replace(/\{/g, "\\{");
+
 /** Fills a template with markdown-escaped values; unknown fields render empty and are returned. */
 export function renderOfferBody(template: string, values: Record<string, string>) {
-  return renderMergeFields(template, values, escapeMarkdown);
+  return renderMergeFields(template, values, escapeOfferValue);
+}
+
+const DATE_SENTINEL = "\u0000OFFERDATE\u0000";
+
+/** Merges a new draft: everything is filled in except `{{offer_date}}`, which stays until the offer is issued. */
+export function mergeDraftBody(template: string, values: Record<string, string>): string {
+  return renderOfferBody(template, { ...values, offer_date: DATE_SENTINEL }).text.split(DATE_SENTINEL).join("{{offer_date}}");
 }

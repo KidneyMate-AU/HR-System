@@ -2,17 +2,19 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ActionResult } from "@/lib/auth/actions";
 import type { Database } from "@/lib/database.types";
 import { DOCUMENT_BUCKET } from "@/lib/documents/rules";
-import { finalizeUpload, prepareUpload, setVisibility, type Actor } from "@/lib/documents/service";
-import { escapeMarkdown, renderMergeFields } from "@/lib/email/merge";
+import { finalizeUpload, prepareUpload, type Actor } from "@/lib/documents/service";
+import { renderMergeFields } from "@/lib/email/merge";
 import { renderEmail } from "@/lib/email/templates";
 import { sendEmail } from "@/lib/email/send";
 import { getLogoDataUrlWith } from "@/lib/settings/logo-service";
 import { parseOfferMarkdown, type OfferBlock } from "./markdown";
 import {
   companyDetailsLines,
+  mergeDraftBody,
   OFFER_MERGE_FIELDS,
   offerMergeValues,
   type OfferProfile,
+  renderOfferBody,
   type OrgSettingsRow,
 } from "./merge-values";
 import { renderOfferPdf } from "./pdf";
@@ -33,11 +35,8 @@ export type OfferDeps = {
   origin: string;
 };
 
-/** Escapes markdown, and also breaks up `{{` so a merged value can't be merged again at issue. */
-const escapeValue = (s: string) => escapeMarkdown(s).replace(/\{/g, "\\{");
-
 function mergeBody(template: string, values: Record<string, string>) {
-  return renderMergeFields(template, values, escapeValue);
+  return renderOfferBody(template, values);
 }
 
 /** Preview data for the editor: parsed blocks plus any merge field the offer doesn't know. */
@@ -101,7 +100,7 @@ export async function createOfferDraftWith(
   }
   if (!tpl) return { ok: false, error: "There's no offer template to start from. Add one in Settings." };
 
-  const body = mergeBody(tpl.body_md, offerMergeValues(ctx.profile, ctx.org, today)).text;
+  const body = mergeDraftBody(tpl.body_md, offerMergeValues(ctx.profile, ctx.org, today));
   if (body.length > MAX_OFFER_CHARS) return { ok: false, error: TOO_LONG };
 
   const { data: offer, error } = await user
@@ -262,7 +261,7 @@ export async function issueOfferWith(deps: OfferDeps, actor: Actor, offerId: str
     console.error("Could not upload the offer PDF:", upError);
     return { ok: false, error: GENERIC_ERROR };
   }
-  const fin = await finalizeUpload(service, actor, prep.pendingId);
+  const fin = await finalizeUpload(service, actor, prep.pendingId, Date.now(), { deferPointer: true });
   if (!fin.ok || !fin.documentId || !fin.versionId) {
     await service.storage.from(DOCUMENT_BUCKET).remove([prep.path]);
     return { ok: false, error: fin.ok ? GENERIC_ERROR : fin.error };
@@ -293,7 +292,19 @@ export async function issueOfferWith(deps: OfferDeps, actor: Actor, offerId: str
     return { ok: false, error: insError?.code === "23505" ? "Someone else just issued this offer. Reload and try again." : GENERIC_ERROR };
   }
 
-  // 3. Point the offer at it. The database refuses this once the offer has been answered.
+  // 3. Now that the offer version exists, move the document to the new PDF and show it to the employee.
+  const { error: ptrError } = await service
+    .from("employee_documents")
+    .update({ current_version_id: stored.documentVersionId, visible_to_employee: true })
+    .eq("id", stored.documentId);
+  if (ptrError) {
+    console.error("Could not publish the offer document:", ptrError);
+    await service.from("offer_letter_versions").delete().eq("id", version.id);
+    await discardStoredPdf(service, stored);
+    return { ok: false, error: GENERIC_ERROR };
+  }
+
+  // 4. Point the offer at it. The database refuses this once the offer has been answered.
   const { data: updated, error: upError2 } = await user
     .from("offer_letters")
     .update({ status: "issued", current_version_id: version.id })
@@ -304,12 +315,6 @@ export async function issueOfferWith(deps: OfferDeps, actor: Actor, offerId: str
     await service.from("offer_letter_versions").delete().eq("id", version.id);
     await discardStoredPdf(service, stored);
     return { ok: false, error: isAnswered(upError2) ? ANSWERED : GENERIC_ERROR };
-  }
-
-  // 4. The employee may now see the document.
-  if (stored.newDocument) {
-    const shown = await setVisibility(service, stored.documentId, true);
-    if (!shown.ok) console.error("The offer document couldn't be made visible to the employee.");
   }
 
   // 5. Email it.

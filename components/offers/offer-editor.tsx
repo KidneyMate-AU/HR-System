@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { LinkDeliveryNotice } from "@/components/employees/link-delivery-notice";
 import { OfferPreview } from "@/components/offers/offer-preview";
 import { OfferStatusBadge } from "@/components/offers/offer-status-badge";
+import { formatDate } from "@/components/documents/format";
 import { formatDateTime } from "@/components/offers/format";
 import {
   AlertDialog,
@@ -170,6 +171,12 @@ export function OfferEditor({
         ) : null}
       </div>
 
+      {!answered ? (
+        <p className="text-sm text-muted-foreground">
+          Details were filled in from the employee&apos;s profile on {formatDate(offer.createdAt, displayTz)}. Edit the text if
+          anything has changed.
+        </p>
+      ) : null}
       {unknown.length > 0 ? (
         <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
           Unknown merge {unknown.length === 1 ? "field" : "fields"}: {unknown.map((f) => `{{${f}}}`).join(", ")}. They will

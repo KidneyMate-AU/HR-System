@@ -13,6 +13,7 @@ import {
   saveOfferTemplateWith,
   setDefaultOfferTemplateWith,
 } from "@/lib/offers/service";
+import { resolveDownload } from "@/lib/documents/service";
 import { listOffersWith } from "@/lib/offers/queries";
 import { localServiceClient } from "../support/local-supabase";
 
@@ -123,7 +124,8 @@ describe("offer letter lifecycle", () => {
     const { data: draft } = await db.from("offer_letter_drafts").select("body_md").eq("offer_id", offerId).single();
     expect(draft!.body_md).toContain("Offer Tester a");
     expect(draft!.body_md).toContain("Nurse");
-    expect(draft!.body_md).not.toContain("{{");
+    expect(draft!.body_md).toContain("{{offer_date}}");
+    expect(draft!.body_md.replace("{{offer_date}}", "")).not.toContain("{{");
   });
 
   it("keeps drafts away from employees, even once issued", async () => {
@@ -165,6 +167,11 @@ describe("offer letter lifecycle", () => {
       employee_id: a.id,
       current_version_id: dv!.id,
     });
+    // The employee can open the PDF the moment issue returns.
+    const mine = await resolveDownload(dv!.id, a.client);
+    expect(mine).toMatchObject({ mimeType: "application/pdf" });
+    const { data: draftsAfter } = await a.client.from("offer_letter_drafts").select("offer_id");
+    expect(draftsAfter).toEqual([]);
     const { data: file, error } = await db.storage.from("hr-documents").download(dv!.storage_path);
     expect(error).toBeNull();
     const bytes = Buffer.from(await file!.arrayBuffer());
@@ -293,10 +300,12 @@ describe("offer templates", () => {
     expect((await saveOfferTemplateWith(db, row!.id, name, "# Updated")).ok).toBe(true);
 
     const { data: before } = await db.from("offer_letter_templates").select("id").eq("is_default", true).single();
-    expect((await setDefaultOfferTemplateWith(db, row!.id)).ok).toBe(true);
-    const { data: defaults } = await db.from("offer_letter_templates").select("id").eq("is_default", true);
-    expect(defaults!.map((d) => d.id)).toEqual([row!.id]);
-    // restore the seeded default
-    expect((await setDefaultOfferTemplateWith(db, before!.id)).ok).toBe(true);
+    try {
+      expect((await setDefaultOfferTemplateWith(db, row!.id)).ok).toBe(true);
+      const { data: defaults } = await db.from("offer_letter_templates").select("id").eq("is_default", true);
+      expect(defaults!.map((d) => d.id)).toEqual([row!.id]);
+    } finally {
+      await setDefaultOfferTemplateWith(db, before!.id);
+    }
   });
 });
