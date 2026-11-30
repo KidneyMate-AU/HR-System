@@ -92,6 +92,9 @@ export function evaluateDay({ shifts, windows, rules, now }: DayInput): DayEvalu
   const ruleResults: RuleResult[] = [
     { rule: "validity", passed: validityIssues.length === 0, detail: validityIssues.join("; ") || "Records are complete and valid" },
   ];
+  if (day.some((s) => s.explanationOutstanding)) {
+    ruleResults.push({ rule: "validity", passed: false, detail: "explanation outstanding" });
+  }
   const result = (status: DayEvaluation["status"]): DayEvaluation => ({ status, scheduledMin, netMin, breakMin, ruleResults });
 
   if (openShift) {
@@ -113,6 +116,8 @@ export function evaluateDay({ shifts, windows, rules, now }: DayInput): DayEvalu
   const onFails: string[] = [];
   const offFails: string[] = [];
   const coverFails: string[] = [];
+  const firstOf = new Map<Span, number[]>();
+  const lastOf = new Map<Span, number[]>();
   day.forEach((s, i) => {
     const n = `Shift ${i + 1}`;
     const assoc = blocks.filter((b) => s.work.some((w) => overlaps(w, b)));
@@ -122,15 +127,23 @@ export function evaluateDay({ shifts, windows, rules, now }: DayInput): DayEvalu
       coverFails.push(`${n} is outside every approved window`);
       return;
     }
-    // Rules 1 and 2: the first and last associated window.
-    const onDelta = s.on - first[0];
-    if (Math.abs(onDelta) > onTol) onFails.push(`${n} clocked on ${Math.abs(onDelta)} min ${onDelta > 0 ? "late" : "early"}`);
-    const offDelta = s.end - last[1];
-    if (Math.abs(offDelta) > offTol) offFails.push(`${n} clocked off ${Math.abs(offDelta)} min ${offDelta > 0 ? "late" : "early"}`);
+    firstOf.set(first, [...(firstOf.get(first) ?? []), s.on]);
+    lastOf.set(last, [...(lastOf.get(last) ?? []), s.end]);
     // Rule 5: each working interval inside one window block widened by the tolerances.
     if (!s.work.every((w) => blocks.some((b) => w[0] >= b[0] - onTol && w[1] <= b[1] + offTol))) {
       coverFails.push(`${n} has working time outside approved availability`);
     }
+  });
+  // Rules 1 and 2 are per window: earliest clock-on and latest clock-off of the shifts that start or end there,
+  // so a clock-off and clock-on inside one window (or a break across a gap) is not checked.
+  blocks.forEach((b, i) => {
+    const w = blocks.length > 1 ? `Window ${i + 1}: ` : "";
+    const ons = firstOf.get(b);
+    const offs = lastOf.get(b);
+    const onDelta = ons ? Math.min(...ons) - b[0] : 0;
+    const offDelta = offs ? Math.max(...offs) - b[1] : 0;
+    if (Math.abs(onDelta) > onTol) onFails.push(`${w}clocked on ${Math.abs(onDelta)} min ${onDelta > 0 ? "late" : "early"}`);
+    if (Math.abs(offDelta) > offTol) offFails.push(`${w}clocked off ${Math.abs(offDelta)} min ${offDelta > 0 ? "late" : "early"}`);
   });
 
   const durDelta = netMin - scheduledMin;
@@ -145,6 +158,5 @@ export function evaluateDay({ shifts, windows, rules, now }: DayInput): DayEvalu
     { rule: "coverage", passed: !coverFails.length, detail: coverFails.join("; ") || "Working time is within approved availability" },
   );
 
-  const approved = ruleResults.every((r) => r.passed) && !day.some((s) => s.explanationOutstanding);
-  return result(approved ? "approved" : "pending_review");
+  return result(ruleResults.every((r) => r.passed) ? "approved" : "pending_review");
 }

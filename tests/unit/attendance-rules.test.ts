@@ -91,6 +91,13 @@ describe("evaluateDay (R§24)", () => {
     expect(e).toMatchObject({ status: "approved", netMin: 420, scheduledMin: 420 });
   });
 
+  it("rules 1 and 2 are per window: shifts 09-12 and 13-17 inside one 09-17 window are approved", () => {
+    const e = evaluate([shift("09:00", "12:00"), shift("13:00", "17:00")]);
+    expect(e).toMatchObject({ status: "approved", netMin: 420 });
+    expect(rule(evaluate([shift("09:31", "12:00"), shift("13:00", "17:00")]), "clock_on")?.passed).toBe(false);
+    expect(rule(evaluate([shift("09:00", "12:00"), shift("13:00", "17:31")]), "clock_off")?.passed).toBe(false);
+  });
+
   it("a break spanning a gap passes; working inside the gap fails coverage", () => {
     const windows = [win("09:00", "12:00"), win("13:00", "17:00")];
     const spanning = evaluate([shift("09:00", "17:00", [["12:00", "13:00"]])], windows);
@@ -113,7 +120,9 @@ describe("evaluateDay (R§24)", () => {
 
   it("an outstanding explanation blocks auto-approval", () => {
     const s = { ...shift("09:00", "17:00"), explanationOutstanding: true };
-    expect(evaluate([s]).status).toBe("pending_review");
+    const e = evaluate([s]);
+    expect(e.status).toBe("pending_review");
+    expect(e.ruleResults).toContainEqual({ rule: "validity", passed: false, detail: "explanation outstanding" });
   });
 });
 
