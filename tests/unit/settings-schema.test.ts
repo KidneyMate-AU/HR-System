@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { departmentNameSchema, organisationSchema } from "@/lib/settings/schema";
+import {
+  departmentArchivedSchema,
+  departmentIdSchema,
+  departmentNameSchema,
+  organisationSchema,
+} from "@/lib/settings/schema";
+import { fieldErrorsOf } from "@/lib/validation";
 
 const base = { orgName: "KidneyMate", brandAccent: "#0F6E7A", reportingTz: "Asia/Dhaka" };
 
@@ -36,5 +42,30 @@ describe("departmentNameSchema", () => {
     expect(departmentNameSchema.safeParse("").success).toBe(false);
     expect(departmentNameSchema.safeParse("   ").success).toBe(false);
     expect(departmentNameSchema.safeParse("x".repeat(61)).success).toBe(false);
+  });
+});
+
+describe("department action arguments", () => {
+  it("accepts a uuid id and a boolean archived flag", () => {
+    expect(departmentIdSchema.safeParse("3f2b8a4e-5c1d-4e7a-9b6f-0a1c2d3e4f50").success).toBe(true);
+    expect(departmentArchivedSchema.safeParse(true).success).toBe(true);
+    expect(departmentArchivedSchema.safeParse(false).success).toBe(true);
+  });
+  it.each([["not-a-uuid"], [""], [42], [null], ["' or 1=1 --"]])("rejects id %j", (id) => {
+    expect(departmentIdSchema.safeParse(id).success).toBe(false);
+  });
+  it.each([["true"], [1], [null], [undefined]])("rejects archived %j", (archived) => {
+    expect(departmentArchivedSchema.safeParse(archived).success).toBe(false);
+  });
+});
+
+describe("fieldErrorsOf", () => {
+  it("keeps the first message per top-level field", () => {
+    const result = organisationSchema.safeParse({ orgName: "", brandAccent: "nope", reportingTz: "UTC" });
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    const errors = fieldErrorsOf(result.error);
+    expect(Object.keys(errors).sort()).toEqual(["brandAccent", "orgName", "reportingTz"]);
+    expect(errors.orgName).toBe("Enter the organisation name.");
   });
 });

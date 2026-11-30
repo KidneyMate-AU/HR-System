@@ -1,11 +1,10 @@
 import "server-only";
 import { cache } from "react";
 import { createAdminSupabase } from "@/lib/supabase/admin";
+import { HEX_COLOUR } from "@/lib/validation";
 
 export const DEFAULT_BRAND_ACCENT = "#0F6E7A";
 export const DEFAULT_ORG_NAME = "KidneyMate";
-
-const HEX_COLOUR = /^#[0-9A-Fa-f]{6}$/;
 
 export type Branding = { orgName: string; brandAccent: string };
 

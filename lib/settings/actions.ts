@@ -1,24 +1,20 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { z } from "zod";
 import type { ActionResult } from "@/lib/auth/actions";
 import { getCurrentAppUser, requireAdmin } from "@/lib/auth/guards";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { isSupportedTimeZone } from "@/lib/time/zones";
-import { departmentNameSchema, organisationSchema } from "@/lib/settings/schema";
+import {
+  departmentArchivedSchema,
+  departmentIdSchema,
+  departmentNameSchema,
+  organisationSchema,
+} from "@/lib/settings/schema";
+import { fieldErrorsOf } from "@/lib/validation";
 
 const DUPLICATE_DEPARTMENT = "A department with that name already exists.";
 const GENERIC_ERROR = "Something went wrong. Please try again.";
-
-function fieldErrorsOf(error: z.ZodError): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = String(issue.path[0] ?? "form");
-    out[key] ??= issue.message;
-  }
-  return out;
-}
 
 function text(form: FormData, key: string): string | undefined {
   const v = form.get(key);
@@ -98,6 +94,8 @@ export async function createDepartment(
 
 export async function renameDepartment(id: string, name: string): Promise<ActionResult> {
   await requireAdmin();
+  // Server Actions are public endpoints: arguments arrive as whatever the caller sent.
+  if (!departmentIdSchema.safeParse(id).success) return { ok: false, error: GENERIC_ERROR };
   const parsed = departmentNameSchema.safeParse(name);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Enter a department name." };
@@ -118,6 +116,9 @@ export async function renameDepartment(id: string, name: string): Promise<Action
 
 export async function setDepartmentArchived(id: string, archived: boolean): Promise<ActionResult> {
   await requireAdmin();
+  if (!departmentIdSchema.safeParse(id).success || !departmentArchivedSchema.safeParse(archived).success) {
+    return { ok: false, error: GENERIC_ERROR };
+  }
   const supabase = await createServerSupabase();
   const { data, error } = await supabase
     .from("departments")

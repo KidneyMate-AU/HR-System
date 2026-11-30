@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { SUPPORTED_TIMEZONES } from "@/lib/time/zones";
+import { HEX_COLOUR } from "@/lib/validation";
 
 const TZ_IDS = SUPPORTED_TIMEZONES.map((z) => z.id) as [string, ...string[]];
 
@@ -37,7 +38,7 @@ export const organisationSchema = z.object({
         }, "Enter a valid web address, including https://"),
     ])
     .optional(),
-  brandAccent: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Use a hex colour such as #0F6E7A."),
+  brandAccent: z.string().regex(HEX_COLOUR, "Use a hex colour such as #0F6E7A."),
   reportingTz: z.enum(TZ_IDS, "Choose a supported time zone."),
 });
 
@@ -48,3 +49,7 @@ export const departmentNameSchema = z
   .trim()
   .min(1, "Enter a department name.")
   .max(60, "Must be 60 characters or fewer.");
+
+/** Arguments of the department rename/archive actions, which are called with plain values. */
+export const departmentIdSchema = z.uuid();
+export const departmentArchivedSchema = z.boolean();
