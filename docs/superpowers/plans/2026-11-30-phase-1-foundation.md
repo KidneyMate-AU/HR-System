@@ -25,7 +25,7 @@
 - **Secrets:**
   - No secrets in git. `.env.local` is gitignored, and `.env.example` lists names only.
   - Never log passwords, tokens or personal data.
-- **No public registration:** Supabase `enable_signup = false` for email and all OAuth providers (`R§4`).
+- **No public registration:** Supabase top-level `[auth] enable_signup = false`, which blocks sign-up for every provider (`R§4`). `[auth.email] enable_signup` stays `true`: in the CLI config it enables the email provider itself, which password sign-in needs. On the hosted project, "Allow new users to sign up" is off and the Email provider is on (see README, "Hosted Supabase settings").
 - **Time zones:** `Asia/Dhaka` and `Australia/Melbourne` are the only supported zones. The reporting zone defaults to `Asia/Dhaka` (`R§16`).
 - **Account statuses** (exact values): `invited`, `onboarding`, `active`, `suspended`, `archived` (`R§6`).
 - **Initial departments** (exact names): `Development`, `UX Design`, `Customer Experience`, `Operations`, `Management` (`R§6`).
@@ -156,7 +156,7 @@ README.md  docs/checklist.md  .env.example
 - [ ] **Step 1: Start Docker.** Check with `docker info`; if it fails, run `open -a Docker` and wait until `docker info` succeeds. Then run `supabase init`.
 - [ ] **Step 2: Edit `supabase/config.toml`.**
   - Under `[auth]`: `site_url = "http://staff.localhost:3000"`, `additional_redirect_urls = ["http://admin.localhost:3000/**","http://staff.localhost:3000/**"]`, `jwt_expiry = 600`, `enable_signup = false`.
-  - `[auth.email] enable_signup = false`, `enable_confirmations = false`.
+  - `[auth.email] enable_signup = true` (it enables the email provider; registration is blocked by the top-level flag), `enable_confirmations = false`.
   - `[auth.mfa] max_enrolled_factors = 10`, `[auth.mfa.totp] enroll_enabled = true`, `verify_enabled = true`.
   - Run `supabase start`. If it fails because the CLI is too old (installed 2.23.1, current 3.4.0), stop and ask the user before running `brew upgrade supabase`.
 - [ ] **Step 3: Write `supabase/tests/000_helpers.sql`** (pgTAP; runs first). It defines schema `tests` with:
