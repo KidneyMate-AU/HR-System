@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { retryDriveSync, reviewWorkUpdate } from "@/lib/work-updates/actions";
@@ -9,6 +10,7 @@ import { StatusBadge, SyncBadge } from "./history";
 
 export type AdminDetailData = {
   id: string;
+  employeeId: string;
   person: string;
   workDate: string;
   status: string;
@@ -49,6 +51,7 @@ export function AdminDetail({ d }: { d: AdminDetailData }) {
             Retry
           </Button>
         ) : null}
+        <Link className="underline-offset-4 hover:underline" href={`/attendance/${d.employeeId}/${d.workDate}`}>Attendance for this day</Link>
         {d.driveFolderUrl ? (
           <a className="underline-offset-4 hover:underline" href={d.driveFolderUrl} target="_blank" rel="noopener noreferrer">
             Open in Drive

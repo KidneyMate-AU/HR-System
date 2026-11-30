@@ -35,7 +35,7 @@ export default async function AdminWorkUpdatesPage({ searchParams }: { searchPar
       ? supabase
           .from("work_updates")
           .select(
-            "id, work_date, status, drive_status, summary, links, review_note, drive_folder_id, employees(app_users(full_name)), work_update_attachments(id, file_name, drive_file_id), work_update_revisions(id, summary, created_at)",
+            "id, employee_id, work_date, status, drive_status, summary, links, review_note, drive_folder_id, employees(app_users(full_name)), work_update_attachments(id, file_name, drive_file_id), work_update_revisions(id, summary, created_at)",
           )
           .eq("id", q.id)
           .maybeSingle()
@@ -87,6 +87,7 @@ export default async function AdminWorkUpdatesPage({ searchParams }: { searchPar
             key={d.id}
             d={{
               id: d.id,
+              employeeId: d.employee_id,
               person: one(one(d.employees)?.app_users)?.full_name ?? "Unknown",
               workDate: d.work_date,
               status: d.status,

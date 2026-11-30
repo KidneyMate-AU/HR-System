@@ -31,6 +31,19 @@ function must(r: { error: { message: string } | null }): void {
 
 const one = <T>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? (v[0] ?? null) : (v ?? null));
 
+export type RecordedHours = { minutes: number; approved: boolean };
+
+/** The latest approved version's minutes if there is one, else the latest version's (versions newest first). */
+export function pickRecordedHours(versions: { net_min: number | null; approved_at: string | null }[]): RecordedHours | null {
+  const approved = versions.find((v) => v.approved_at && v.net_min !== null);
+  const v = approved ?? versions.find((x) => x.net_min !== null);
+  return v ? { minutes: v.net_min!, approved: !!approved } : null;
+}
+
+export function hoursLine(h: RecordedHours): string {
+  return `- Recorded hours: ${Math.floor(h.minutes / 60)}h ${String(h.minutes % 60).padStart(2, "0")}m (${h.approved ? "approved" : "pending"})`;
+}
+
 /** Only name, department, date, summary and links go to Drive (never HR or attendance records). */
 export function summaryMarkdown(u: {
   fullName: string;
@@ -39,6 +52,7 @@ export function summaryMarkdown(u: {
   status: string;
   summary: string;
   links: string[];
+  hours?: RecordedHours | null;
 }): string {
   return [
     `# Work update: ${u.workDate}`,
@@ -47,6 +61,7 @@ export function summaryMarkdown(u: {
     `- Department: ${u.department}`,
     `- Work date: ${u.workDate}`,
     `- Status: ${u.status}`,
+    ...(u.hours ? [hoursLine(u.hours)] : []),
     "",
     "## Summary",
     "",
@@ -87,7 +102,7 @@ export async function syncWorkUpdate(id: string, deps: SyncDeps = {}): Promise<S
       const { data: u, error: readError } = await db
         .from("work_updates")
         .select(
-          "id, work_date, status, summary, links, drive_summary_file_id, employees(employee_code, app_users(full_name), departments(name)), work_update_attachments(id, storage_path, file_name, mime_type, drive_file_id)",
+          "id, employee_id, work_date, status, summary, links, drive_summary_file_id, employees(employee_code, app_users(full_name), departments(name)), work_update_attachments(id, storage_path, file_name, mime_type, drive_file_id)",
         )
         .eq("id", id)
         .maybeSingle();
@@ -105,7 +120,11 @@ export async function syncWorkUpdate(id: string, deps: SyncDeps = {}): Promise<S
         ctx.rootFolderId,
         buildFolderSegments({ workDate: u.work_date, department, fullName, code: emp?.employee_code ?? "Unknown" }),
       );
+      const { data: versions, error: vErr } = await db.from("attendance_day_versions").select("net_min, approved_at")
+        .eq("employee_id", u.employee_id).eq("work_date", u.work_date).order("evaluated_at", { ascending: false });
+      if (vErr) throw vErr;
       const md = summaryMarkdown({
+        hours: pickRecordedHours(versions ?? []),
         fullName,
         department,
         workDate: u.work_date,
