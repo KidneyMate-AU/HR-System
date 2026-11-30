@@ -8,6 +8,7 @@ import { getMyOnboardingState } from "@/lib/onboarding/queries";
 import { embeddedDepartmentName } from "@/lib/settings/department-name";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { formatInZone } from "@/lib/time/zones";
+import { LOOKBACK_DAYS, minusDays, outstandingWorkDates } from "@/lib/work-updates/outstanding";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -29,18 +30,18 @@ export default async function StaffHomePage() {
   const awaitingReview = user.status === "onboarding" && !!(await getMyOnboardingState(user.id)).submittedAt;
 
   const snap = await getAttendanceSnapshot(user.id);
-  const { data: org } = await supabase.from("org_settings").select("reporting_tz").maybeSingle();
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: org?.reporting_tz ?? "UTC" }).format(new Date());
-  const { data: wus } = await supabase
-    .from("work_updates")
-    .select("work_date, status")
-    .eq("employee_id", user.id)
-    .or(`status.eq.changes_requested,work_date.eq.${today}`);
-  // Shift-based outstanding days arrive with Phase 3; until then: today's draft and requested changes.
-  const outstanding = [
-    ...(wus ?? []).filter((w) => w.status === "changes_requested").map((w) => ({ date: w.work_date, label: "changes requested" })),
-    ...(wus?.some((w) => w.work_date === today && w.status !== "pending") ? [] : [{ date: today, label: "not submitted" }]),
-  ].filter((o, i, all) => all.findIndex((x) => x.date === o.date) === i);
+  const from = minusDays(snap.today, LOOKBACK_DAYS);
+  const [shifts, days, wus] = await Promise.all([
+    supabase.from("shifts").select("work_date").eq("employee_id", user.id).not("clock_off_at", "is", null).gte("work_date", from),
+    supabase.from("attendance_days").select("work_date").eq("employee_id", user.id).eq("status", "approved").gte("work_date", from),
+    supabase.from("work_updates").select("work_date, status").eq("employee_id", user.id).gte("work_date", from),
+  ]);
+  const outstanding = outstandingWorkDates({
+    today: snap.today,
+    workedDates: (shifts.data ?? []).map((r) => r.work_date),
+    approvedDates: (days.data ?? []).map((r) => r.work_date),
+    updates: (wus.data ?? []).map((r) => ({ workDate: r.work_date, status: r.status })),
+  });
 
   const now = new Date();
   const hour = Number(formatInZone(now, user.displayTz, "H"));
