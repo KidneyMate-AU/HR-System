@@ -15,6 +15,7 @@ import {
   SidebarProvider,
 } from "@/components/ui/sidebar";
 import { isNavItemActive, STAFF_NAV } from "@/components/shell/nav-config";
+import { NotificationBell } from "@/components/shell/notification-bell";
 import { UserMenu } from "@/components/shell/user-menu";
 
 type StaffShellProps = {
@@ -64,7 +65,8 @@ export function StaffShell({ orgName, user, children }: StaffShellProps) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b bg-background px-4 md:px-6">
           <span className="min-w-0 truncate text-sm font-semibold md:hidden">{orgName}</span>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-1">
+            <NotificationBell />
             <UserMenu name={user.name} email={user.email} />
           </div>
         </header>
