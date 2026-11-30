@@ -1,0 +1,30 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { LoginForm } from "@/components/auth/login-form";
+import { noticeForReason } from "@/components/auth/auth-layout";
+import { signInStaff } from "@/lib/auth/actions";
+import { getCurrentAppUser } from "@/lib/auth/guards";
+
+export const metadata: Metadata = { title: "Sign in" };
+
+export default async function StaffLoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  // Already signed in as staff: skip the form. Anyone else (including a user with no
+  // allowed app row) sees it, so this cannot loop with the guards.
+  const user = await getCurrentAppUser();
+  if (user && user.role === "employee" && (user.status === "active" || user.status === "onboarding")) {
+    redirect("/");
+  }
+
+  const { reason } = await searchParams;
+
+  return (
+    <>
+      <h1 className="mb-5 text-lg">Sign in</h1>
+      <LoginForm variant="staff" action={signInStaff} notice={noticeForReason(reason)} />
+    </>
+  );
+}
