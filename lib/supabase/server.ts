@@ -12,6 +12,12 @@ export async function createServerSupabase(): Promise<SupabaseClient> {
       getAll() {
         return cookieStore.getAll();
       },
+      // The second argument (Cache-Control no-store, Expires, Pragma) is not applied here:
+      // next/headers offers no way to set response headers from a Server Component or
+      // Server Action, only cookies. That is acceptable because every response that can
+      // reach this path is dynamic: Next sends Server Action and dynamic RSC responses with
+      // `Cache-Control: private, no-cache, no-store`, and the proxy, which handles most
+      // session refreshes, does apply these headers.
       setAll(cookiesToSet) {
         try {
           for (const { name, value, options } of cookiesToSet) {

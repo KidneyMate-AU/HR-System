@@ -13,6 +13,7 @@ import {
   publicSupabaseEnv,
   SESSION_COOKIE_OPTIONS,
 } from "@/lib/supabase/env";
+import { applyAuthResponseHeaders } from "@/lib/supabase/response-headers";
 
 export async function proxy(request: NextRequest) {
   const { url, anonKey } = publicSupabaseEnv();
@@ -26,6 +27,9 @@ export async function proxy(request: NextRequest) {
   target.pathname = rewrite.kind === "rewrite" ? rewrite.path : `/${portal}/__not_found`;
 
   let response = NextResponse.rewrite(target, { request });
+  // @supabase/ssr passes its anti-cache headers with the first cookie write only, and
+  // `response` is rebuilt on every write, so keep them and re-apply each time.
+  const authHeaders: Record<string, string> = {};
 
   const supabase = createServerClient(url, anonKey, {
     cookieOptions: SESSION_COOKIE_OPTIONS,
@@ -33,12 +37,14 @@ export async function proxy(request: NextRequest) {
       getAll() {
         return request.cookies.getAll();
       },
-      setAll(cookiesToSet) {
+      setAll(cookiesToSet, headers) {
+        Object.assign(authHeaders, headers);
         for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
         response = NextResponse.rewrite(target, { request });
         for (const { name, value, options } of cookiesToSet) {
           response.cookies.set(name, value, applySessionCookieOptions(options));
         }
+        applyAuthResponseHeaders(response.headers, authHeaders);
       },
     },
   });
@@ -53,8 +59,9 @@ export async function proxy(request: NextRequest) {
     redirectUrl.pathname = p;
     redirectUrl.search = query ? `?${query}` : "";
     const redirect = NextResponse.redirect(redirectUrl);
-    // Carry over any refreshed/cleared auth cookies.
+    // Carry over any refreshed/cleared auth cookies, and the headers that keep them uncached.
     for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
+    applyAuthResponseHeaders(redirect.headers, authHeaders);
     return redirect;
   };
 
