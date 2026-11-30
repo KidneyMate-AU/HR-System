@@ -101,9 +101,15 @@ test.describe("admin sign-in and MFA", () => {
         url: ADMIN_ORIGIN,
       },
     ]);
-    await page.goto(`${ADMIN_ORIGIN}/`);
+    const response = await page.goto(`${ADMIN_ORIGIN}/`);
     await expect(page).toHaveURL(/\/login\?reason=timeout$/);
     await expect(page.getByText(TIMEOUT_NOTICE)).toBeVisible();
+
+    // The proxy's redirect clears the auth cookies, so it carries @supabase/ssr's no-store headers.
+    const redirect = await response?.request().redirectedFrom()?.response();
+    expect(redirect?.status()).toBe(307);
+    expect(redirect?.headers()["cache-control"]).toContain("no-store");
+    expect(redirect?.headers()["pragma"]).toBe("no-cache");
   });
 
   test("a missing activity cookie on a password-only admin session also times out", async ({
