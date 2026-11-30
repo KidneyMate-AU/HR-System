@@ -7,7 +7,7 @@ import { createServerSupabase } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Overview" };
 
-type Row = { label: string; href: string; detail: string; state: "done" | "todo" | "waiting" };
+type Row = { label: string; href?: string; detail: string; state: "done" | "todo" | "waiting" };
 
 export default async function AdminOverviewPage() {
   await requireAdmin();
@@ -36,7 +36,6 @@ export default async function AdminOverviewPage() {
     },
     ...["Google Drive", "Resend", "Discord"].map<Row>((label) => ({
       label,
-      href: "/settings",
       detail: "Awaiting configuration",
       state: "waiting",
     })),
@@ -55,12 +54,9 @@ export default async function AdminOverviewPage() {
           </p>
         ) : (
           <ul className="divide-y rounded-lg border">
-            {rows.map((row) => (
-              <li key={row.label}>
-                <Link
-                  href={row.href}
-                  className="flex items-center gap-3 px-3 py-2.5 text-sm outline-none hover:bg-muted/50 focus-visible:bg-muted/50"
-                >
+            {rows.map((row) => {
+              const content = (
+                <>
                   {row.state === "done" ? (
                     <CheckCircle2Icon aria-hidden className="size-4 text-primary" />
                   ) : row.state === "todo" ? (
@@ -73,9 +69,23 @@ export default async function AdminOverviewPage() {
                     {row.detail}
                     {row.state === "done" ? <Badge variant="secondary">Done</Badge> : null}
                   </span>
-                </Link>
-              </li>
-            ))}
+                </>
+              );
+              return (
+                <li key={row.label}>
+                  {row.href ? (
+                    <Link
+                      href={row.href}
+                      className="flex items-center gap-3 px-3 py-2.5 text-sm outline-none hover:bg-muted/50 focus-visible:bg-muted/50"
+                    >
+                      {content}
+                    </Link>
+                  ) : (
+                    <div className="flex items-center gap-3 px-3 py-2.5 text-sm">{content}</div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

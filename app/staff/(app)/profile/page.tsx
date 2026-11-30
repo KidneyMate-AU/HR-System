@@ -4,7 +4,6 @@ import { TimezoneSelect } from "@/components/shell/timezone-select";
 import { requireEmployee } from "@/lib/auth/guards";
 import { embeddedDepartmentName } from "@/lib/settings/department-name";
 import { createServerSupabase } from "@/lib/supabase/server";
-import { formatInZone } from "@/lib/time/zones";
 
 export const metadata: Metadata = { title: "Profile" };
 
@@ -18,7 +17,12 @@ export default async function StaffProfilePage() {
     .maybeSingle();
 
   const startDate = emp?.start_date
-    ? formatInZone(new Date(`${emp.start_date}T00:00:00Z`), "Asia/Dhaka", "d MMMM yyyy")
+    ? new Date(`${emp.start_date}T00:00:00Z`).toLocaleDateString("en-AU", {
+        timeZone: "UTC",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
     : null;
 
   return (
