@@ -5,7 +5,7 @@ import type { Database } from "@/lib/database.types";
 export const PENDING_TTL_MS = 15 * 60 * 1000;
 
 export type PendingUpload = {
-  kind: "document" | "avatar" | "logo" | "work_update";
+  kind: "document" | "avatar" | "logo" | "work_update" | "task";
   path: string;
   employeeId: string;
   /** Empty for avatars. */

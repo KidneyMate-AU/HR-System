@@ -58,7 +58,7 @@ const isEmployeeUploadType = (type: string | undefined): boolean =>
 async function authorise(
   db: Db,
   actor: Actor,
-  target: { kind: "document" | "avatar" | "logo"; employeeId: string; type?: DocumentType; documentId?: string },
+  target: { kind: PendingUpload["kind"]; employeeId: string; type?: DocumentType; documentId?: string },
 ): Promise<string | null> {
   if (target.kind === "logo") return actor.role === "admin" && actor.status === "active" ? null : NOT_ALLOWED;
   if (actor.role === "employee") {
@@ -226,7 +226,7 @@ export async function finalizeUpload(
   options: { deferPointer?: boolean } = {},
 ): Promise<FinalizeResult> {
   const pending = verifyPending(pendingId, now);
-  if (!pending || pending.kind === "work_update" || pending.uploaderId !== actor.id) return { ok: false, error: "This upload has expired. Please try again." };
+  if (!pending || pending.kind === "work_update" || pending.kind === "task" || pending.uploaderId !== actor.id) return { ok: false, error: "This upload has expired. Please try again." };
 
   const denied = await authorise(db, actor, pending as typeof pending & { kind: "document" | "avatar" | "logo" });
   if (denied) return { ok: false, error: denied };
