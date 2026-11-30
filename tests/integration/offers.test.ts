@@ -285,6 +285,9 @@ describe("offer templates", () => {
     templateIds.push(row!.id);
 
     expect((await saveOfferTemplateWith(db, null, name, "x")).ok).toBe(false);
+    expect((await saveOfferTemplateWith(db, null, "   ", "x")).ok).toBe(false);
+    expect((await saveOfferTemplateWith(db, null, "n".repeat(121), "x")).ok).toBe(false);
+    expect((await saveOfferTemplateWith(db, null, `Big ${tag}`, "x".repeat(20001))).ok).toBe(false);
     const unknown = await saveOfferTemplateWith(db, row!.id, name, "{{nope}}");
     expect(!unknown.ok && unknown.error).toContain("{{nope}}");
     expect((await saveOfferTemplateWith(db, row!.id, name, "# Updated")).ok).toBe(true);

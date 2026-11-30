@@ -15,6 +15,8 @@ import {
   updateOrganisation,
 } from "@/lib/settings/actions";
 import { resetEmailTemplate, sendTestEmail, updateEmailTemplate } from "@/lib/settings/template-actions";
+import { OFFER_MERGE_FIELDS } from "@/lib/offers/merge-values";
+import { previewOffer, saveOfferTemplate, setDefaultOfferTemplate } from "@/lib/offers/actions";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -33,10 +35,11 @@ export default async function AdminSettingsPage({
   await requireAdmin();
   const { tab } = await searchParams;
   const supabase = await createServerSupabase();
-  const [org, depts, templateRows] = await Promise.all([
+  const [org, depts, templateRows, offerRows] = await Promise.all([
     supabase.from("org_settings").select("*").maybeSingle(),
     supabase.from("departments").select("id, name, archived_at").order("name"),
     supabase.from("email_templates").select("key, subject, body_md"),
+    supabase.from("offer_letter_templates").select("id, name, body_md, is_default").order("name"),
   ]);
   const stored = new Map((templateRows.data ?? []).map((r) => [r.key, r]));
   const templates: EmailTemplateView[] = (Object.keys(TEMPLATE_META) as EmailTemplateKey[]).map((key) => ({
@@ -103,12 +106,23 @@ export default async function AdminSettingsPage({
           )}
         </TabsContent>
         <TabsContent value="templates" className="pt-2">
-          {templateRows.error ? (
+          {templateRows.error || offerRows.error ? (
             <p role="alert" className="text-sm text-destructive">
               Couldn&apos;t load templates. Refresh to try again.
             </p>
           ) : (
-            <TemplatesTab templates={templates} updateAction={updateEmailTemplate} resetAction={resetEmailTemplate} />
+            <TemplatesTab
+              templates={templates}
+              updateAction={updateEmailTemplate}
+              resetAction={resetEmailTemplate}
+              offer={{
+                templates: (offerRows.data ?? []).map((r) => ({ id: r.id, name: r.name, bodyMd: r.body_md, isDefault: r.is_default })),
+                fields: OFFER_MERGE_FIELDS,
+                saveAction: saveOfferTemplate,
+                setDefaultAction: setDefaultOfferTemplate,
+                previewAction: previewOffer,
+              }}
+            />
           )}
         </TabsContent>
         <TabsContent value="integrations" className="pt-2">

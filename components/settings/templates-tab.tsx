@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { OfferTemplatesSection, type OfferTemplateView } from "@/components/settings/offer-templates-section";
 
 export type EmailTemplateKey = "account_activation" | "password_reset" | "offer_letter_issued";
 
@@ -23,9 +24,16 @@ type Props = {
   templates: EmailTemplateView[];
   updateAction: (key: EmailTemplateKey, subject: string, bodyMd: string) => Promise<ActionResult>;
   resetAction: (key: EmailTemplateKey) => Promise<ActionResult>;
+  offer: {
+    templates: OfferTemplateView[];
+    fields: readonly string[];
+    saveAction: (id: string | null, name: string, bodyMd: string) => Promise<ActionResult>;
+    setDefaultAction: (id: string) => Promise<ActionResult>;
+    previewAction: React.ComponentProps<typeof OfferTemplatesSection>["previewAction"];
+  };
 };
 
-function TemplateCard({ template, updateAction, resetAction }: { template: EmailTemplateView } & Omit<Props, "templates">) {
+function TemplateCard({ template, updateAction, resetAction }: { template: EmailTemplateView } & Pick<Props, "updateAction" | "resetAction">) {
   const [subject, setSubject] = useState(template.subject);
   const [body, setBody] = useState(template.bodyMd);
   const [error, setError] = useState<string | null>(null);
@@ -98,9 +106,10 @@ function TemplateCard({ template, updateAction, resetAction }: { template: Email
   );
 }
 
-export function TemplatesTab({ templates, updateAction, resetAction }: Props) {
+export function TemplatesTab({ templates, updateAction, resetAction, offer }: Props) {
   return (
     <div className="flex max-w-2xl flex-col gap-4">
+      <OfferTemplatesSection {...offer} />
       <h2 className="text-sm font-medium text-muted-foreground">Email templates</h2>
       {templates.map((t) => (
         // Remounts with fresh values after a save or reset revalidates the page.
