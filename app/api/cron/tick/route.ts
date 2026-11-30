@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
+import { drainDriveJobs } from "@/lib/drive/sync";
 import { drainOutbox } from "@/lib/outbox/drain";
 
 export const dynamic = "force-dynamic";
@@ -12,10 +13,11 @@ function authorised(req: NextRequest): boolean {
   return got.length === want.length && timingSafeEqual(got, want);
 }
 
-// Phase 4 Task 3 adds Drive jobs here; Phase 3's attendance evaluation joins when it merges.
+// Phase 3's attendance evaluation joins when it merges.
 async function tick(req: NextRequest) {
   if (!authorised(req)) return new NextResponse("Unauthorized", { status: 401 });
-  return NextResponse.json({ outbox: await drainOutbox() });
+  const outbox = await drainOutbox();
+  return NextResponse.json({ outbox, drive: await drainDriveJobs(10) });
 }
 
 export const GET = tick;

@@ -5,6 +5,7 @@ import { LogoUpload } from "@/components/settings/logo-upload";
 import { OrganisationForm } from "@/components/settings/organisation-form";
 import { TemplatesTab, type EmailTemplateView } from "@/components/settings/templates-tab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { connectionStatus } from "@/lib/drive/connect";
 import { requireAdmin } from "@/lib/auth/guards";
 import { DEFAULT_EMAIL_TEMPLATES, EMAIL_TEMPLATE_FIELDS, type EmailTemplateKey } from "@/lib/email/templates";
 import { isEmailConfigured } from "@/lib/email/send";
@@ -30,10 +31,11 @@ const TEMPLATE_META: Record<EmailTemplateKey, { title: string; description: stri
 export default async function AdminSettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; drive?: string }>;
 }) {
   await requireAdmin();
-  const { tab } = await searchParams;
+  const { tab, drive } = await searchParams;
+  const driveStatus = await connectionStatus().catch(() => ({ configured: false, connected: false, folderId: "" }));
   const supabase = await createServerSupabase();
   const [org, depts, templateRows, offerRows] = await Promise.all([
     supabase.from("org_settings").select("*").maybeSingle(),
@@ -126,7 +128,21 @@ export default async function AdminSettingsPage({
           )}
         </TabsContent>
         <TabsContent value="integrations" className="pt-2">
-          <IntegrationsTab emailConfigured={isEmailConfigured()} sendTestAction={sendTestEmail} />
+          <IntegrationsTab
+            emailConfigured={isEmailConfigured()}
+            sendTestAction={sendTestEmail}
+            drive={{
+              ...driveStatus,
+              notice:
+                drive === "connected"
+                  ? "Google Drive connected."
+                  : drive === "no_refresh_token"
+                    ? "Google did not return a refresh token. Remove the app's access in your Google account and connect again."
+                    : drive === "error"
+                      ? "Google Drive could not be connected."
+                      : undefined,
+            }}
+          />
         </TabsContent>
       </Tabs>
     </div>

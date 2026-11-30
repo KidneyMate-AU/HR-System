@@ -226,9 +226,9 @@ export async function finalizeUpload(
   options: { deferPointer?: boolean } = {},
 ): Promise<FinalizeResult> {
   const pending = verifyPending(pendingId, now);
-  if (!pending || pending.uploaderId !== actor.id) return { ok: false, error: "This upload has expired. Please try again." };
+  if (!pending || pending.kind === "work_update" || pending.uploaderId !== actor.id) return { ok: false, error: "This upload has expired. Please try again." };
 
-  const denied = await authorise(db, actor, pending);
+  const denied = await authorise(db, actor, pending as typeof pending & { kind: "document" | "avatar" | "logo" });
   if (denied) return { ok: false, error: denied };
 
   if (pending.kind === "document") {

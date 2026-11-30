@@ -5,13 +5,15 @@ import { toast } from "sonner";
 import type { ActionResult } from "@/lib/auth/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { GoogleDriveCard, type DriveCardProps } from "./google-drive-card";
 
 type Props = {
   emailConfigured: boolean;
   sendTestAction: () => Promise<ActionResult>;
+  drive: DriveCardProps;
 };
 
-export function IntegrationsTab({ emailConfigured, sendTestAction }: Props) {
+export function IntegrationsTab({ emailConfigured, sendTestAction, drive }: Props) {
   const [pending, startTransition] = useTransition();
 
   function sendTest() {
@@ -38,12 +40,7 @@ export function IntegrationsTab({ emailConfigured, sendTestAction }: Props) {
           ) : null}
         </span>
       </li>
-      <li className="flex flex-wrap items-center gap-3 px-3 py-3 text-sm">
-        <span className="font-medium">Google Drive</span>
-        <span className="ml-auto flex items-center gap-2 text-muted-foreground">
-          Phase 4 <Badge variant="outline">Awaiting configuration</Badge>
-        </span>
-      </li>
+      <GoogleDriveCard {...drive} />
       <li className="flex flex-wrap items-center gap-3 px-3 py-3 text-sm">
         <span className="font-medium">Discord</span>
         <span className="ml-auto flex items-center gap-2 text-muted-foreground">
