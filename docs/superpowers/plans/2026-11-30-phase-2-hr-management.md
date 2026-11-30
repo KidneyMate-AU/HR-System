@@ -147,7 +147,7 @@ Tables:
   - FK `employee_documents.current_version_id` references `employee_document_versions(id)`, deferrable.
 - `offer_letter_templates (id uuid pk, name text not null unique, body_md text not null, is_default boolean not null default false, created_at, updated_at)`
   - Partial unique index on `(is_default) where is_default`.
-- `offer_letters (id uuid pk, employee_id uuid not null references employees(id), status offer_status not null default 'draft', draft_body_md text not null, current_version_id uuid null, responded_version_id uuid null, responded_at timestamptz, created_by uuid not null, created_at, updated_at)`
+- `offer_letters (id uuid pk, employee_id uuid not null references employees(id), status offer_status not null default 'draft', current_version_id uuid null, responded_version_id uuid null, responded_at timestamptz, created_by uuid not null, created_at, updated_at)`
 - `offer_letter_versions (id uuid pk, offer_id uuid not null references offer_letters(id), version_no int not null, body_md text not null, document_version_id uuid not null references employee_document_versions(id), issued_by uuid not null, issued_at timestamptz not null default now(), unique (offer_id, version_no))`
 - `email_templates (key text pk check (key in ('account_activation','password_reset','offer_letter_issued')), subject text not null, body_md text not null, updated_at, updated_by uuid)`
 
@@ -594,11 +594,11 @@ Audit trigger `audit_row_change` goes on `employee_documents`, `employee_documen
     {{company_name}}
     ```
   - Actions (admin unless noted):
-    - `createOfferDraft(employeeId: string, templateId?: string): Promise<ActionResult & { offerId?: string }>`. Merges the values with `escapeMarkdown` into `draft_body_md`.
+    - `createOfferDraft(employeeId: string, templateId?: string): Promise<ActionResult & { offerId?: string }>`. Merges the values with `escapeMarkdown` into `offer_letter_drafts.body_md` (admin-only table, ruling after Task 1 review).
     - `saveOfferDraft(offerId: string, bodyMd: string): Promise<ActionResult>`. Body is at most 20 000 chars. Allowed while `draft`, or while `issued`; editing an issued offer prepares the next version.
     - `previewOffer(bodyMd: string): Promise<{ blocks: OfferBlock[]; unknownFields: string[] }>`
     - `issueOffer(offerId: string): Promise<ActionResult & { delivery?: { emailed: boolean } }>`
-      1. Render the PDF from `draft_body_md`.
+      1. Render the PDF from `offer_letter_drafts.body_md`.
       2. Store it as a new `employee_documents` version of type `offer_letter`, titled `Offer letter`, `visible_to_employee = true`. One document per offer, reused for later versions.
       3. Insert an `offer_letter_versions` row; set `status = 'issued'` and `current_version_id`.
       4. Email the `offer_letter_issued` template with the PDF attached and `offer_link = ${STAFF_ORIGIN}/profile#offer`.
