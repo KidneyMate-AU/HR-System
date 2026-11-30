@@ -8,6 +8,8 @@ const staffOrigin = process.env.NEXT_PUBLIC_STAFF_ORIGIN ?? "http://staff.localh
 
 export default defineConfig({
   testDir: "./e2e",
+  // Maps `server-only` to the test stub so specs can set up data with the server modules.
+  tsconfig: "./e2e/tsconfig.json",
   // The tests mutate shared database state (org name, departments, rate limits).
   workers: 1,
   fullyParallel: false,

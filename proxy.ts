@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   ADMIN_ACTIVITY_COOKIE,
   adminIdleDecision,
+  isPublicPath,
   requestHost,
   resolvePortal,
   rewritePath,
@@ -88,10 +89,7 @@ export async function proxy(request: NextRequest) {
   }
 
   // Cross-portal paths answer 404 for everyone; there is nothing behind them to protect.
-  const isPublic =
-    rewrite.kind === "not_found" ||
-    pathname === "/login" ||
-    (portal === "admin" && pathname === "/mfa");
+  const isPublic = rewrite.kind === "not_found" || isPublicPath(portal, pathname);
   if (!user && !isPublic) return redirectTo("/login");
 
   return response;

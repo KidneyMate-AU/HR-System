@@ -1,0 +1,11 @@
+// Playwright only (see playwright.config.ts): e2e setup calls server modules, so map
+// their server-only marker to the test stub, as vitest.config.ts does.
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["../*"],
+      "server-only": ["../tests/stubs/server-only.ts"]
+    }
+  }
+}

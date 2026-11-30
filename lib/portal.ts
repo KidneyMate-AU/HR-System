@@ -37,9 +37,21 @@ export function requestHost(forwardedHost: string | null, host: string | null): 
 
 export type RewriteResult = { kind: "rewrite"; path: string } | { kind: "not_found" };
 
+/** Pages reached from an emailed link: staff portal only, and open to signed-out visitors. */
+const STAFF_LINK_PATHS = new Set(["/activate", "/reset-password"]);
+
 export function rewritePath(portal: Portal, pathname: string): RewriteResult {
   if (/^\/(admin|staff)(\/|$)/.test(pathname)) return { kind: "not_found" };
+  // Answer 404 on the admin host even when signed out, rather than bouncing to sign-in.
+  if (portal === "admin" && STAFF_LINK_PATHS.has(pathname)) return { kind: "not_found" };
   return { kind: "rewrite", path: `/${portal}${pathname === "/" ? "" : pathname}` };
+}
+
+/** Paths the proxy serves without a session (cross-portal 404s are handled separately). */
+export function isPublicPath(portal: Portal, pathname: string): boolean {
+  if (pathname === "/login") return true;
+  if (portal === "admin") return pathname === "/mfa";
+  return STAFF_LINK_PATHS.has(pathname);
 }
 
 export function isAdminSessionExpired(lastSeenMs: number | null, nowMs: number): boolean {

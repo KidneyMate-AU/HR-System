@@ -31,7 +31,7 @@ export type LinkResult = { ok: true; delivery: LinkDelivery } | Failure;
 export type StatusResult = { ok: true } | Failure;
 
 /** Invited, suspended and archived accounts are banned for 100 years. */
-const BAN_FOREVER = "876000h";
+export const BAN_FOREVER = "876000h";
 
 export const GENERIC_ERROR = "Something went wrong. Please try again.";
 export const DUPLICATE_EMAIL = "An account with that email already exists.";

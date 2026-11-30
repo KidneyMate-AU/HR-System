@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   adminIdleDecision,
   isAdminSessionExpired,
+  isPublicPath,
   requestHost,
   resolvePortal,
   rewritePath,
@@ -51,6 +52,34 @@ describe("rewritePath", () => {
   it("blocks direct portal prefixes", () => {
     expect(rewritePath("staff", "/admin/settings")).toEqual({ kind: "not_found" });
     expect(rewritePath("admin", "/staff")).toEqual({ kind: "not_found" });
+  });
+  it("serves the account link pages on the staff portal only", () => {
+    expect(rewritePath("staff", "/activate")).toEqual({ kind: "rewrite", path: "/staff/activate" });
+    expect(rewritePath("staff", "/reset-password")).toEqual({ kind: "rewrite", path: "/staff/reset-password" });
+    expect(rewritePath("admin", "/activate")).toEqual({ kind: "not_found" });
+    expect(rewritePath("admin", "/reset-password")).toEqual({ kind: "not_found" });
+  });
+});
+
+describe("isPublicPath", () => {
+  it("lets anyone reach the staff sign-in and account link pages", () => {
+    expect(isPublicPath("staff", "/login")).toBe(true);
+    expect(isPublicPath("staff", "/activate")).toBe(true);
+    expect(isPublicPath("staff", "/reset-password")).toBe(true);
+  });
+  it("keeps everything else on the staff portal behind sign-in", () => {
+    expect(isPublicPath("staff", "/")).toBe(false);
+    expect(isPublicPath("staff", "/profile")).toBe(false);
+    expect(isPublicPath("staff", "/onboarding")).toBe(false);
+    expect(isPublicPath("staff", "/mfa")).toBe(false);
+    expect(isPublicPath("staff", "/activate/extra")).toBe(false);
+  });
+  it("keeps the admin portal's public pages to sign-in and MFA", () => {
+    expect(isPublicPath("admin", "/login")).toBe(true);
+    expect(isPublicPath("admin", "/mfa")).toBe(true);
+    expect(isPublicPath("admin", "/")).toBe(false);
+    expect(isPublicPath("admin", "/activate")).toBe(false);
+    expect(isPublicPath("admin", "/reset-password")).toBe(false);
   });
 });
 
