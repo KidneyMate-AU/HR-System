@@ -10,10 +10,36 @@ export function publicSupabaseEnv() {
   };
 }
 
+const THIRTY_DAYS_S = 2592000;
+
 export const SESSION_COOKIE_OPTIONS = {
-  maxAge: 2592000,
+  maxAge: THIRTY_DAYS_S,
   sameSite: "lax" as const,
   secure: process.env.NODE_ENV === "production",
   httpOnly: true,
+  path: "/",
+};
+
+type CookieOptionsIn = Record<string, unknown> & { maxAge?: number };
+
+/** Forces our session cookie policy over what @supabase/ssr supplies. Keeps maxAge 0 (deletions). */
+export function applySessionCookieOptions(options: CookieOptionsIn = {}) {
+  const rest = { ...options };
+  delete rest.domain;
+  return {
+    ...rest,
+    maxAge: options.maxAge === 0 ? 0 : THIRTY_DAYS_S,
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+  };
+}
+
+export const ADMIN_ACTIVITY_COOKIE_OPTIONS = {
+  maxAge: THIRTY_DAYS_S,
+  httpOnly: true,
+  sameSite: "lax" as const,
+  secure: process.env.NODE_ENV === "production",
   path: "/",
 };

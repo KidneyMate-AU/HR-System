@@ -6,7 +6,12 @@ import {
   resolvePortal,
   rewritePath,
 } from "@/lib/portal";
-import { publicSupabaseEnv, SESSION_COOKIE_OPTIONS } from "@/lib/supabase/env";
+import {
+  ADMIN_ACTIVITY_COOKIE_OPTIONS,
+  applySessionCookieOptions,
+  publicSupabaseEnv,
+  SESSION_COOKIE_OPTIONS,
+} from "@/lib/supabase/env";
 
 export async function proxy(request: NextRequest) {
   const { url, anonKey } = publicSupabaseEnv();
@@ -29,7 +34,7 @@ export async function proxy(request: NextRequest) {
         for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
         response = NextResponse.rewrite(target, { request });
         for (const { name, value, options } of cookiesToSet) {
-          response.cookies.set(name, value, options);
+          response.cookies.set(name, value, applySessionCookieOptions(options));
         }
       },
     },
@@ -61,12 +66,7 @@ export async function proxy(request: NextRequest) {
       redirect.cookies.delete(ADMIN_ACTIVITY_COOKIE);
       return redirect;
     }
-    response.cookies.set(ADMIN_ACTIVITY_COOKIE, String(now), {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-    });
+    response.cookies.set(ADMIN_ACTIVITY_COOKIE, String(now), ADMIN_ACTIVITY_COOKIE_OPTIONS);
   }
 
   const isPublic = pathname === "/login" || (portal === "admin" && pathname === "/mfa");

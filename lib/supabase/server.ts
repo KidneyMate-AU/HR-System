@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
-import { publicSupabaseEnv, SESSION_COOKIE_OPTIONS } from "./env";
+import { applySessionCookieOptions, publicSupabaseEnv, SESSION_COOKIE_OPTIONS } from "./env";
 
 export async function createServerSupabase(): Promise<SupabaseClient> {
   const { url, anonKey } = publicSupabaseEnv();
@@ -15,7 +15,7 @@ export async function createServerSupabase(): Promise<SupabaseClient> {
       setAll(cookiesToSet) {
         try {
           for (const { name, value, options } of cookiesToSet) {
-            cookieStore.set(name, value, options);
+            cookieStore.set(name, value, applySessionCookieOptions(options));
           }
         } catch {
           // Called from a Server Component; the proxy refreshes sessions instead.
