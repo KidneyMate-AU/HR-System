@@ -1,4 +1,4 @@
-import { CalendarClockIcon, ClockIcon, HouseIcon, LayoutDashboardIcon, SettingsIcon, UserRoundIcon, UsersIcon, type LucideIcon } from "lucide-react";
+import { CalendarClockIcon, ClipboardCheckIcon, ClockIcon, HouseIcon, LayoutDashboardIcon, SettingsIcon, UserRoundIcon, UsersIcon, type LucideIcon } from "lucide-react";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon };
 
@@ -6,7 +6,9 @@ export type NavItem = { href: string; label: string; icon: LucideIcon };
 export const ADMIN_NAV: NavItem[] = [
   { href: "/", label: "Overview", icon: LayoutDashboardIcon },
   { href: "/employees", label: "People", icon: UsersIcon },
+  { href: "/attendance", label: "Attendance", icon: ClockIcon },
   { href: "/availability", label: "Availability", icon: CalendarClockIcon },
+  { href: "/approvals", label: "Approvals", icon: ClipboardCheckIcon },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
 ];
 

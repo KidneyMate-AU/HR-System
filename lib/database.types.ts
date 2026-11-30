@@ -1508,6 +1508,10 @@ export type Database = {
         Args: { p_employee: string; p_date: string; p_reason: string }
         Returns: undefined
       }
+      request_attendance_correction: {
+        Args: { p_employee: string; p_date: string; p_note: string }
+        Returns: undefined
+      }
       respond_to_offer: {
         Args: { p_offer_id: string; p_version_id: string; p_accept: boolean }
         Returns: undefined
