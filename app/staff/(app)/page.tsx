@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LiveClock } from "@/components/shell/live-clock";
 import { requireEmployee } from "@/lib/auth/guards";
+import { getMyOnboardingState } from "@/lib/onboarding/queries";
 import { embeddedDepartmentName } from "@/lib/settings/department-name";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { formatInZone } from "@/lib/time/zones";
@@ -22,6 +23,8 @@ export default async function StaffHomePage() {
     .eq("id", user.id)
     .maybeSingle();
 
+  const awaitingReview = user.status === "onboarding" && !!(await getMyOnboardingState(user.id)).submittedAt;
+
   const now = new Date();
   const hour = Number(formatInZone(now, user.displayTz, "H"));
   const firstName = user.fullName.trim().split(/\s+/)[0] || user.fullName;
@@ -37,6 +40,11 @@ export default async function StaffHomePage() {
           <LiveClock timeZone={user.displayTz} showZone />
         </p>
       </div>
+      {awaitingReview ? (
+        <p role="status" className="rounded-lg border bg-muted/40 px-3 py-2 text-sm">
+          Your onboarding details have been submitted and are awaiting review.
+        </p>
+      ) : null}
       {error || !emp ? (
         <p role="alert" className="text-sm text-muted-foreground">
           Your employee record isn&apos;t available yet. Please contact your administrator.

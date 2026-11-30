@@ -1,7 +1,15 @@
 import type { Metadata } from "next";
+import { DocumentList } from "@/components/documents/document-list";
+import { OfferResponse } from "@/components/offers/offer-response";
+import { PersonalDetailsForm } from "@/components/employees/personal-details-form";
+import { AvatarUpload } from "@/components/employees/avatar-upload";
 import { SignOutButton } from "@/components/shell/sign-out-button";
 import { TimezoneSelect } from "@/components/shell/timezone-select";
 import { requireEmployee } from "@/lib/auth/guards";
+import { listDocuments } from "@/lib/documents/queries";
+import { respondToOffer } from "@/lib/offers/actions";
+import { listOffersWith } from "@/lib/offers/queries";
+import { updateMyPersonalDetails } from "@/lib/employees/profile-actions";
 import { embeddedDepartmentName } from "@/lib/settings/department-name";
 import { createServerSupabase } from "@/lib/supabase/server";
 
@@ -12,9 +20,15 @@ export default async function StaffProfilePage() {
   const supabase = await createServerSupabase();
   const { data: emp, error } = await supabase
     .from("employees")
-    .select("employee_code, start_date, departments(name)")
+    .select(
+      "employee_code, start_date, avatar_path, departments(name), preferred_name, phone, date_of_birth, address_line1, address_line2, city, state_region, postcode, country, linkedin_url, portfolio_url",
+    )
     .eq("id", user.id)
     .maybeSingle();
+
+  const documents = await listDocuments(user.id);
+  // RLS hides drafts, so the newest row is the newest issued or answered offer.
+  const offer = (await listOffersWith(supabase, user.id))[0] ?? null;
 
   const startDate = emp?.start_date
     ? new Date(`${emp.start_date}T00:00:00Z`).toLocaleDateString("en-AU", {
@@ -28,6 +42,7 @@ export default async function StaffProfilePage() {
   return (
     <div className="flex max-w-2xl flex-col gap-5">
       <h1 className="text-xl font-semibold tracking-tight">Profile</h1>
+      <AvatarUpload employeeId={user.id} name={user.fullName} avatarPath={emp?.avatar_path ?? null} />
       <dl className="grid grid-cols-1 gap-3 rounded-lg border p-3 text-sm sm:grid-cols-2">
         <Item label="Full name" value={user.fullName} />
         <Item label="Username" value={user.username} />
@@ -41,6 +56,43 @@ export default async function StaffProfilePage() {
           Your employee record isn&apos;t available yet. Please contact your administrator.
         </p>
       ) : null}
+      {emp ? (
+        <section aria-labelledby="profile-personal" className="flex flex-col gap-2">
+          <h2 id="profile-personal" className="text-sm font-medium">
+            Personal details
+          </h2>
+          <PersonalDetailsForm
+            action={updateMyPersonalDetails}
+            values={{
+              preferredName: emp.preferred_name ?? "",
+              phone: emp.phone ?? "",
+              dateOfBirth: emp.date_of_birth ?? "",
+              addressLine1: emp.address_line1 ?? "",
+              addressLine2: emp.address_line2 ?? "",
+              city: emp.city ?? "",
+              stateRegion: emp.state_region ?? "",
+              postcode: emp.postcode ?? "",
+              country: emp.country ?? "",
+              linkedinUrl: emp.linkedin_url ?? "",
+              portfolioUrl: emp.portfolio_url ?? "",
+            }}
+          />
+        </section>
+      ) : null}
+      {offer ? (
+        <section id="offer" aria-labelledby="profile-offer" className="flex scroll-mt-4 flex-col gap-2">
+          <h2 id="profile-offer" className="text-sm font-medium">
+            Offer letter
+          </h2>
+          <OfferResponse offer={offer} displayTz={user.displayTz} respondAction={respondToOffer} />
+        </section>
+      ) : null}
+      <section aria-labelledby="profile-documents" className="flex flex-col gap-2">
+        <h2 id="profile-documents" className="text-sm font-medium">
+          Documents
+        </h2>
+        <DocumentList documents={documents} mode="staff" employeeId={user.id} displayTz={user.displayTz} />
+      </section>
       <div className="flex items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
           <span className="text-xs text-muted-foreground">Display time zone</span>

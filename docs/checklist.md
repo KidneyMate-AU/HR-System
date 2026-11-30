@@ -24,11 +24,21 @@ Not covered by an automated test in Phase 1: the Staff Profile display time zone
 
 ## Phase 2 — HR management
 
-- [ ] Employee accounts
-- [ ] Employee onboarding
-- [ ] Employee directory and profiles
-- [ ] Private document storage
-- [ ] Offer letter generation and email delivery
+- [x] **Employee accounts.** Create, activate (token plus username), admin-issued password reset, resend activation, suspend, restore, archive; one-time links with a copy-link fallback.
+  Verified by `tests/unit/tokens.test.ts`, `tests/unit/employee-schema.test.ts`, `tests/unit/employee-create-retry.test.ts`, `tests/unit/password-policy.test.ts`, `tests/integration/tokens.test.ts`, `tests/integration/employee-accounts.test.ts`, `tests/integration/activation.test.ts`, `e2e/phase2-activation.spec.ts` and `e2e/phase2-employees.spec.ts` (create shows Invited and the link, suspend signs the open session out and refuses sign-in, restore, archive).
+- [x] **Employee onboarding.** Stepper with autosave, resume required, submit, admin corrections or approval.
+  Verified by `tests/unit/onboarding-schema.test.ts` and `e2e/phase2-onboarding-offer.spec.ts` (activate, details, upload, submit banner, corrections, resubmit, approve).
+  Not reachable by a test: the "Complete the required fields and upload your resume before submitting." message. The Documents step's Continue button stays disabled until a resume exists, so the Review step can't be reached without one. The e2e asserts the disabled button and its hint instead.
+- [x] **Employee directory and profiles.** Search, status and department filters, tabbed admin profile, staff self-service personal details.
+  Verified by `tests/unit/employee-queries.test.ts`, `tests/unit/employee-schema.test.ts`, `tests/unit/nav-config.test.ts`, `tests/integration/employee-accounts.test.ts` and `e2e/phase2-employees.spec.ts` (search, archived filter).
+- [x] **Private document storage.** Private buckets, signed-URL upload with progress, immutable versions, access-checked downloads.
+  Verified by `tests/unit/document-rules.test.ts`, `tests/integration/documents.test.ts`, `supabase/tests/004_phase2_rls.sql`, `supabase/tests/005_phase2_integrity.sql` and `e2e/phase2-onboarding-offer.spec.ts` (resume upload, disallowed `.exe` refused).
+- [x] **Offer letter generation and email delivery.** Templates, editor, preview, PDF, issue, employee accept or decline, answered offers frozen.
+  Verified by `tests/unit/offer-markdown.test.ts`, `tests/unit/offer-merge.test.ts`, `tests/unit/offer-pdf.test.ts`, `tests/unit/email-merge.test.ts`, `tests/unit/email-send.test.ts`, `tests/integration/offers.test.ts`, `tests/integration/template-actions.test.ts` and `e2e/phase2-onboarding-offer.spec.ts` (issue, employee accepts, admin sees Accepted). Email sending itself runs against Resend only when configured; it is unit-tested with a stubbed client, never sent in a test.
+- [x] **Settings: Templates, Integrations and logo.** Offer and email templates, integration status, organisation logo.
+  Verified at action level by `tests/integration/template-actions.test.ts` (email templates, organisation logo) and `tests/integration/offers.test.ts` (offer templates); the integration status rows by `tests/unit/email-send.test.ts`.
+
+Not covered by an automated test in Phase 2: the Settings Templates and Integrations pages and the logo upload through the browser (action level only), the avatar upload through the browser, and the email-sent path with a real Resend account.
 
 ## Phase 3 — Availability and attendance
 
@@ -62,10 +72,10 @@ Not covered by an automated test in Phase 1: the Staff Profile display time zone
 | Integration | Status |
 | --- | --- |
 | Google Drive | Awaiting configuration (not started; Phase 4) |
-| Resend (email) | Awaiting configuration (not started; Phase 2) |
+| Resend (email) | Awaiting configuration (built in Phase 2; falls back to a copy-link notice until `RESEND_API_KEY` and `RESEND_FROM` are set) |
 | Discord | Awaiting configuration (not started; Phase 5) |
 
-None of these has been built or verified, and no credentials exist for them.
+Google Drive and Discord have not been built. Resend is built but unverified against a live account, and no credentials exist for any of them.
 
 ## Phase 1 test results
 
@@ -84,3 +94,19 @@ Run on 2026-11-30 against the local Supabase (API port 55321, database port 5532
 End-to-end specs: `e2e/staff-auth.spec.ts` (8), `e2e/admin-auth.spec.ts` (7), `e2e/portal-isolation.spec.ts` (5), each run on both projects.
 
 The pgTAP files were not run with `supabase test db`: on this machine the checkout lives on an external volume (`/Volumes/Jarvis`) that Docker cannot mount, so the CLI's test runner (and `supabase db reset`) fail before running anything. They were run against the same local database with `psql` instead, one file at a time in order (`000_helpers` first), after `create extension pgtap with schema extensions` and with `search_path=public,extensions`; the extension was dropped afterwards. Every file reported only `ok` lines and no `ERROR`. The README shows the commands. The hardening migration `20261130000200_phase1_hardening.sql` was likewise applied with `psql` and recorded in `supabase_migrations.schema_migrations`.
+
+## Phase 2 test results
+
+Run on 2026-11-30 against the local Supabase, with Playwright on port 3200 beside a dev server.
+
+| Command | Result |
+| --- | --- |
+| `npm run lint` | clean |
+| `npm run typecheck` | clean |
+| `npm test` | 25 files, 174 tests passed |
+| `npm run test:integration` | 9 files, 74 tests passed |
+| pgTAP (`supabase/tests/*.sql`) | 6 files, 166 assertions passed, run with `psql` |
+| `npx playwright test` | 66 tests passed (33 on `chromium`, 33 on `mobile` Pixel 7; `workers: 1`) |
+| `npm run build` | clean |
+
+Phase 2 end-to-end specs: `e2e/phase2-activation.spec.ts` (5), `e2e/phase2-employees.spec.ts` (4), `e2e/phase2-onboarding-offer.spec.ts` (4), each run on both projects. The two new specs sign in as the admin once per project and clean up every user, document, storage object and offer they create.

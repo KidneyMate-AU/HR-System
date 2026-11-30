@@ -28,7 +28,7 @@ test("a staff session does not carry over to the admin host", async ({ page }) =
   await expect(page.getByRole("heading", { level: 1 })).toContainText("John");
 
   await page.goto(`${ADMIN_ORIGIN}/`);
-  await expect(page).toHaveURL(/admin\.localhost:3000\/login/);
+  await expect(page).toHaveURL(`${ADMIN_ORIGIN}/login`);
   await expect(page.getByRole("heading", { name: "Admin sign in" })).toBeVisible();
 });
 

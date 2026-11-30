@@ -6,7 +6,7 @@ import { HEX_COLOUR } from "@/lib/validation";
 export const DEFAULT_BRAND_ACCENT = "#0F6E7A";
 export const DEFAULT_ORG_NAME = "KidneyMate";
 
-export type Branding = { orgName: string; brandAccent: string };
+export type Branding = { orgName: string; brandAccent: string; logoPath: string | null };
 
 /** Only a #RRGGBB value may reach the inline style; anything else falls back. */
 export function safeBrandAccent(value: unknown): string {
@@ -40,11 +40,15 @@ export const getBranding = cache(async (): Promise<Branding> => {
   try {
     const { data } = await createAdminSupabase()
       .from("org_settings")
-      .select("org_name, brand_accent")
+      .select("org_name, brand_accent, logo_path")
       .limit(1)
       .maybeSingle();
-    return { orgName: safeOrgName(data?.org_name), brandAccent: safeBrandAccent(data?.brand_accent) };
+    return {
+      orgName: safeOrgName(data?.org_name),
+      brandAccent: safeBrandAccent(data?.brand_accent),
+      logoPath: data?.logo_path ?? null,
+    };
   } catch {
-    return { orgName: DEFAULT_ORG_NAME, brandAccent: DEFAULT_BRAND_ACCENT };
+    return { orgName: DEFAULT_ORG_NAME, brandAccent: DEFAULT_BRAND_ACCENT, logoPath: null };
   }
 });

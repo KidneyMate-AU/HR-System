@@ -26,6 +26,7 @@ import type { SupportedTimeZone } from "@/lib/time/zones";
 
 type AdminShellProps = {
   orgName: string;
+  logoPath: string | null;
   user: { name: string; email: string; displayTz: SupportedTimeZone };
   defaultSidebarOpen: boolean;
   children: React.ReactNode;
@@ -64,7 +65,7 @@ function AdminNav() {
   );
 }
 
-export function AdminShell({ orgName, user, defaultSidebarOpen, children }: AdminShellProps) {
+export function AdminShell({ orgName, logoPath, user, defaultSidebarOpen, children }: AdminShellProps) {
   return (
     <TooltipProvider>
       <SidebarProvider defaultOpen={defaultSidebarOpen}>
@@ -87,7 +88,16 @@ export function AdminShell({ orgName, user, defaultSidebarOpen, children }: Admi
         <SidebarInset className="min-w-0">
           <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b bg-background px-3 md:px-4">
             <SidebarTrigger className="md:hidden" />
-            <span className="min-w-0 truncate text-sm font-semibold">{orgName}</span>
+            {logoPath ? (
+              // eslint-disable-next-line @next/next/no-img-element -- a signed redirect, not an optimisable static image
+              <img
+                src={`/api/org-logo?v=${encodeURIComponent(logoPath)}`}
+                alt={orgName}
+                className="max-h-8 max-w-40 min-w-0 object-contain"
+              />
+            ) : (
+              <span className="min-w-0 truncate text-sm font-semibold">{orgName}</span>
+            )}
             <div className="ml-auto flex items-center gap-2">
               <div className="hidden items-center sm:flex">
                 <LiveClock timeZone={user.displayTz} />

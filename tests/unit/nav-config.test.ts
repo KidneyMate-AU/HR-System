@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { ADMIN_NAV, isNavItemActive, STAFF_NAV } from "@/components/shell/nav-config";
 
 describe("nav config", () => {
-  it("lists the Phase 1 sections in order", () => {
+  it("lists the sections in order", () => {
+    expect(ADMIN_NAV.map((i) => i.label)).toEqual(["Overview", "Employees", "Settings"]);
     expect(ADMIN_NAV.map((i) => [i.href, i.label])).toEqual([
       ["/", "Overview"],
+      ["/employees", "Employees"],
       ["/settings", "Settings"],
     ]);
     expect(STAFF_NAV.map((i) => [i.href, i.label])).toEqual([

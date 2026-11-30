@@ -3,8 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   ADMIN_ACTIVITY_COOKIE,
   adminIdleDecision,
-  requestHost,
-  resolvePortal,
+  isPublicPath,
+  portalFromHeaders,
   rewritePath,
 } from "@/lib/portal";
 import {
@@ -17,9 +17,7 @@ import { applyAuthResponseHeaders } from "@/lib/supabase/response-headers";
 
 export async function proxy(request: NextRequest) {
   const { url, anonKey } = publicSupabaseEnv();
-  const portal = resolvePortal(
-    requestHost(request.headers.get("x-forwarded-host"), request.headers.get("host")),
-  );
+  const portal = portalFromHeaders(request.headers);
   const { pathname } = request.nextUrl;
 
   const rewrite = rewritePath(portal, pathname);
@@ -88,10 +86,7 @@ export async function proxy(request: NextRequest) {
   }
 
   // Cross-portal paths answer 404 for everyone; there is nothing behind them to protect.
-  const isPublic =
-    rewrite.kind === "not_found" ||
-    pathname === "/login" ||
-    (portal === "admin" && pathname === "/mfa");
+  const isPublic = rewrite.kind === "not_found" || isPublicPath(portal, pathname);
   if (!user && !isPublic) return redirectTo("/login");
 
   return response;

@@ -1,0 +1,208 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { DocumentList } from "@/components/documents/document-list";
+import { UploadDialog } from "@/components/documents/upload-dialog";
+import { AccountPanel } from "@/components/employees/account-panel";
+import { AvatarUpload } from "@/components/employees/avatar-upload";
+import { EmploymentDetailsForm } from "@/components/employees/employment-details-form";
+import { OfferList } from "@/components/offers/offer-list";
+import { OnboardingReview } from "@/components/employees/onboarding-review";
+import { PersonalDetailsForm } from "@/components/employees/personal-details-form";
+import { StatusBadge } from "@/components/employees/status-badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { formatDate } from "@/components/documents/format";
+import { listDocuments } from "@/lib/documents/queries";
+import { requireAdmin } from "@/lib/auth/guards";
+import { resendActivation, sendPasswordReset, setAccountStatus } from "@/lib/employees/account-actions";
+import { updateEmploymentDetails, updatePersonalDetailsAsAdmin } from "@/lib/employees/actions";
+import { getEmployeeProfile } from "@/lib/employees/queries";
+import { createOfferDraft } from "@/lib/offers/actions";
+import { listOffersWith } from "@/lib/offers/queries";
+import { requestOnboardingCorrections } from "@/lib/onboarding/actions";
+import { fromDraft } from "@/lib/onboarding/schema";
+import { createServerSupabase } from "@/lib/supabase/server";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const employee = await getEmployeeProfile((await params).id);
+  return { title: employee?.fullName ?? "Employee not found" };
+}
+
+const TABS = ["personal", "employment", "documents", "offers", "account", "onboarding"] as const;
+type Tab = (typeof TABS)[number];
+
+const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+const str = (v: string | number | null | undefined) => (v === null || v === undefined ? "" : String(v));
+
+export default async function EmployeeProfilePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string | string[]; notice?: string | string[] }>;
+}) {
+  const admin = await requireAdmin();
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const employee = await getEmployeeProfile(id);
+  if (!employee) notFound();
+
+  const supabase = await createServerSupabase();
+  const { data: depts, error: deptError } = await supabase
+    .from("departments")
+    .select("id, name, archived_at")
+    .order("name");
+  if (deptError) throw new Error(`Could not load departments: ${deptError.message}`);
+  // The current department stays selectable even after it has been archived.
+  const departments = depts
+    .filter((d) => !d.archived_at || d.id === employee.department_id)
+    .map((d) => ({ id: d.id, name: d.name, archived: !!d.archived_at }));
+
+  const documents = await listDocuments(employee.id);
+  const offers = await listOffersWith(supabase, employee.id);
+
+  const requested = first(query.tab);
+  const onboarding = employee.status === "onboarding";
+  const tab: Tab =
+    TABS.includes(requested as Tab) && (requested !== "onboarding" || onboarding)
+      ? (requested as Tab)
+      : onboarding
+        ? "onboarding"
+        : "personal";
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <Link href="/employees" className="w-fit text-sm text-muted-foreground hover:text-foreground">
+          Employees
+        </Link>
+        <AvatarUpload employeeId={employee.id} name={employee.fullName} avatarPath={employee.avatar_path} />
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 className="text-xl font-semibold tracking-tight">{employee.fullName}</h1>
+          <StatusBadge status={employee.status} />
+        </div>
+        <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+          <div className="flex gap-1">
+            <dt>Username</dt>
+            <dd className="font-medium text-foreground">{employee.username}</dd>
+          </div>
+          <div className="flex gap-1">
+            <dt>Employee ID</dt>
+            <dd className="font-mono font-medium text-foreground">{employee.employee_code}</dd>
+          </div>
+          {employee.email ? (
+            <div className="flex gap-1">
+              <dt className="sr-only">Email</dt>
+              <dd>{employee.email}</dd>
+            </div>
+          ) : null}
+        </dl>
+      </div>
+
+      <Tabs defaultValue={tab}>
+        <TabsList className="max-w-full justify-start overflow-x-auto">
+          <TabsTrigger value="personal">Personal</TabsTrigger>
+          <TabsTrigger value="employment">Employment</TabsTrigger>
+          <TabsTrigger value="documents">Documents</TabsTrigger>
+          <TabsTrigger value="offers">Offers</TabsTrigger>
+          <TabsTrigger value="account">Account</TabsTrigger>
+          {onboarding ? <TabsTrigger value="onboarding">Onboarding</TabsTrigger> : null}
+        </TabsList>
+        <TabsContent value="personal" className="pt-2">
+          <PersonalDetailsForm
+            action={updatePersonalDetailsAsAdmin.bind(null, employee.id)}
+            values={{
+              preferredName: str(employee.preferred_name),
+              phone: str(employee.phone),
+              dateOfBirth: str(employee.date_of_birth),
+              addressLine1: str(employee.address_line1),
+              addressLine2: str(employee.address_line2),
+              city: str(employee.city),
+              stateRegion: str(employee.state_region),
+              postcode: str(employee.postcode),
+              country: str(employee.country),
+              linkedinUrl: str(employee.linkedin_url),
+              portfolioUrl: str(employee.portfolio_url),
+            }}
+          />
+        </TabsContent>
+        <TabsContent value="employment" className="pt-2">
+          <EmploymentDetailsForm
+            action={updateEmploymentDetails.bind(null, employee.id)}
+            departments={departments}
+            values={{
+              jobTitle: employee.job_title,
+              departmentId: employee.department_id,
+              employmentType: str(employee.employment_type),
+              startDate: employee.start_date,
+              endDate: str(employee.end_date),
+              weeklyHours: str(employee.weekly_hours),
+              compensationAmount: str(employee.compensation_amount),
+              compensationCurrency: employee.compensation_currency,
+              compensationPeriod: str(employee.compensation_period),
+              probationMonths: str(employee.probation_months),
+            }}
+          />
+        </TabsContent>
+        <TabsContent value="documents" className="flex max-w-3xl flex-col gap-4 pt-2">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-medium">Documents</h2>
+            <UploadDialog employeeId={employee.id} triggerLabel="Upload document" />
+          </div>
+          <DocumentList documents={documents} mode="admin" employeeId={employee.id} displayTz={admin.displayTz} />
+        </TabsContent>
+        <TabsContent value="offers" className="max-w-3xl pt-2">
+          <OfferList employeeId={employee.id} offers={offers} displayTz={admin.displayTz} createAction={createOfferDraft} />
+        </TabsContent>
+        <TabsContent value="account" className="pt-2">
+          <AccountPanel
+            // Remount when the status changes so a stale link or error doesn't linger.
+            key={employee.status}
+            employeeId={employee.id}
+            name={employee.fullName}
+            status={employee.status}
+            statusBeforeSuspension={employee.statusBeforeSuspension}
+            onboardingSubmitted={!!employee.onboarding_submitted_at}
+            discordLinked={employee.discordLinked}
+            setStatusAction={setAccountStatus}
+            resendActivationAction={resendActivation}
+            sendPasswordResetAction={sendPasswordReset}
+          />
+        </TabsContent>
+        {onboarding ? (
+          <TabsContent value="onboarding" className="pt-2">
+            <OnboardingReview
+              key={employee.onboarding_submitted_at ?? "open"}
+              employeeId={employee.id}
+              name={employee.fullName}
+              submittedOn={
+                employee.onboarding_submitted_at ? formatDate(employee.onboarding_submitted_at, admin.displayTz) : null
+              }
+              correctionNote={employee.onboarding_correction_note}
+              details={
+                employee.onboarding_submitted_at
+                  ? {
+                      preferredName: str(employee.preferred_name),
+                      phone: str(employee.phone),
+                      dateOfBirth: str(employee.date_of_birth),
+                      addressLine1: str(employee.address_line1),
+                      addressLine2: str(employee.address_line2),
+                      city: str(employee.city),
+                      stateRegion: str(employee.state_region),
+                      postcode: str(employee.postcode),
+                      country: str(employee.country),
+                      linkedinUrl: str(employee.linkedin_url),
+                      portfolioUrl: str(employee.portfolio_url),
+                    }
+                  : fromDraft(employee.onboarding_draft)
+              }
+              setStatusAction={setAccountStatus}
+              requestCorrectionsAction={requestOnboardingCorrections}
+            >
+              <DocumentList documents={documents} mode="admin" employeeId={employee.id} displayTz={admin.displayTz} />
+            </OnboardingReview>
+          </TabsContent>
+        ) : null}
+      </Tabs>
+    </div>
+  );
+}
