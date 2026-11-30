@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import {
   ADMIN_ACTIVITY_COOKIE,
-  isAdminSessionExpired,
+  adminIdleDecision,
   requestHost,
   resolvePortal,
   rewritePath,
@@ -63,13 +63,21 @@ export async function proxy(request: NextRequest) {
     const parsed = raw ? Number(raw) : null;
     const lastSeen = parsed !== null && Number.isFinite(parsed) ? parsed : null;
     const now = Date.now();
-    if (isAdminSessionExpired(lastSeen, now)) {
+    const decision = adminIdleDecision(lastSeen, now);
+    if (decision === "expired") {
       await supabase.auth.signOut({ scope: "local" });
+      // Already on the sign-in page: serve it signed out rather than redirect to itself.
+      if (pathname === "/login") {
+        response.cookies.delete(ADMIN_ACTIVITY_COOKIE);
+        return response;
+      }
       const redirect = redirectTo("/login?reason=timeout");
       redirect.cookies.delete(ADMIN_ACTIVITY_COOKIE);
       return redirect;
     }
-    response.cookies.set(ADMIN_ACTIVITY_COOKIE, String(now), ADMIN_ACTIVITY_COOKIE_OPTIONS);
+    if (decision === "refresh") {
+      response.cookies.set(ADMIN_ACTIVITY_COOKIE, String(now), ADMIN_ACTIVITY_COOKIE_OPTIONS);
+    }
   }
 
   // Cross-portal paths answer 404 for everyone; there is nothing behind them to protect.

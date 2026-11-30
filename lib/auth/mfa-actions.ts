@@ -44,9 +44,9 @@ function encodeSvgDataUrl(qrCode: string): string {
 /**
  * A verified TOTP factor means challenge; otherwise start a fresh enrolment.
  * Enrolling has side effects (a new factor and secret each call), so this must not
- * run during a server render: admin-host actions re-render the page (the proxy's
- * activity cookie marks every action as revalidating), which would swap the QR under
- * the user. The MFA panel calls it once per mount instead.
+ * run during a server render: any re-render (a refresh, or an action that the proxy's
+ * periodic activity-cookie rewrite marks as revalidating) would swap the QR under the
+ * user. The MFA panel calls it once per mount instead.
  */
 export async function getMfaState(): Promise<MfaState> {
   await requireSignedInAdmin();

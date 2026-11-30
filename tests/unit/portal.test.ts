@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { isAdminSessionExpired, requestHost, resolvePortal, rewritePath } from "@/lib/portal";
+import {
+  adminIdleDecision,
+  isAdminSessionExpired,
+  requestHost,
+  resolvePortal,
+  rewritePath,
+  shouldRefreshAdminActivity,
+} from "@/lib/portal";
 
 describe("resolvePortal", () => {
   it("detects admin hosts", () => {
@@ -14,13 +21,20 @@ describe("resolvePortal", () => {
 });
 
 describe("requestHost", () => {
-  it("prefers the first forwarded host (server-action redirects fetch via localhost)", () => {
-    expect(requestHost("admin.localhost:3000", "localhost:3000")).toBe("admin.localhost:3000");
-    expect(requestHost("admin.example.com, proxy.internal", "localhost")).toBe("admin.example.com");
+  const portalOf = (xfh: string | null, host: string | null) => resolvePortal(requestHost(xfh, host));
+
+  it("honours X-Forwarded-Host only for loopback Host (the internal server-action fetch)", () => {
+    expect(portalOf("admin.localhost:3000", "localhost:3000")).toBe("admin");
+    expect(requestHost("admin.example.com, proxy.internal", "127.0.0.1:3000")).toBe("admin.example.com");
+    expect(requestHost("admin.localhost:3000", "[::1]:3000")).toBe("admin.localhost:3000");
   });
-  it("falls back to Host", () => {
-    expect(requestHost(null, "staff.localhost:3000")).toBe("staff.localhost:3000");
-    expect(requestHost("", "staff.localhost:3000")).toBe("staff.localhost:3000");
+  it("ignores a spoofed X-Forwarded-Host on a real host", () => {
+    expect(portalOf("admin.kidneymate.com.au", "staff.kidneymate.com.au")).toBe("staff");
+    expect(portalOf("admin.localhost:3000", "staff.localhost:3000")).toBe("staff");
+  });
+  it("uses Host when there is no forwarded host", () => {
+    expect(portalOf(null, "admin.localhost:3000")).toBe("admin");
+    expect(requestHost("", "localhost:3000")).toBe("localhost:3000");
     expect(requestHost(null, null)).toBeNull();
   });
 });
@@ -46,5 +60,32 @@ describe("isAdminSessionExpired", () => {
     expect(isAdminSessionExpired(null, 0)).toBe(false);
     expect(isAdminSessionExpired(0, H12)).toBe(false);
     expect(isAdminSessionExpired(0, H12 + 1)).toBe(true);
+  });
+});
+
+describe("shouldRefreshAdminActivity", () => {
+  it("rewrites the cookie only once it is over 60 s old (or missing)", () => {
+    expect(shouldRefreshAdminActivity(0, 59_000)).toBe(false);
+    expect(shouldRefreshAdminActivity(0, 60_000)).toBe(false);
+    expect(shouldRefreshAdminActivity(0, 61_000)).toBe(true);
+    expect(shouldRefreshAdminActivity(null, 0)).toBe(true);
+  });
+  it("rewrites a timestamp from the future", () => {
+    expect(shouldRefreshAdminActivity(10_000, 0)).toBe(true);
+  });
+});
+
+describe("adminIdleDecision", () => {
+  const H12 = 12 * 3600 * 1000;
+  it("treats a missing activity cookie as expired", () => {
+    expect(adminIdleDecision(null, 0)).toBe("expired");
+  });
+  it("expires after 12 h idle", () => {
+    expect(adminIdleDecision(0, H12 + 1)).toBe("expired");
+    expect(adminIdleDecision(0, H12)).toBe("refresh");
+  });
+  it("keeps a fresh cookie and refreshes a stale one", () => {
+    expect(adminIdleDecision(0, 59_000)).toBe("keep");
+    expect(adminIdleDecision(0, 61_000)).toBe("refresh");
   });
 });
