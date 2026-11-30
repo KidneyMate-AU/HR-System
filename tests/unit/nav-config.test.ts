@@ -3,18 +3,20 @@ import { ADMIN_NAV, isNavItemActive, STAFF_NAV } from "@/components/shell/nav-co
 
 describe("nav config", () => {
   it("lists the sections in order", () => {
-    expect(ADMIN_NAV.map((i) => i.label)).toEqual(["Overview", "Employees", "Work Updates", "Tasks", "Settings"]);
+    expect(ADMIN_NAV.map((i) => i.label)).toEqual(["Overview", "Employees", "Work Updates", "Tasks", "Requests", "Settings"]);
     expect(ADMIN_NAV.map((i) => [i.href, i.label])).toEqual([
       ["/", "Overview"],
       ["/employees", "Employees"],
       ["/work-updates", "Work Updates"],
       ["/tasks", "Tasks"],
+      ["/requests", "Requests"],
       ["/settings", "Settings"],
     ]);
     expect(STAFF_NAV.map((i) => [i.href, i.label])).toEqual([
       ["/", "Home"],
       ["/tasks", "Tasks"],
       ["/work-updates", "Work Updates"],
+      ["/requests", "Requests"],
       ["/profile", "Profile"],
     ]);
   });

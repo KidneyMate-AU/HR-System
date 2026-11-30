@@ -953,6 +953,146 @@ export type Database = {
         }
         Relationships: []
       }
+      request_attachments: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          file_name: string
+          id: string
+          mime_type: string
+          request_id: string
+          size_bytes: number
+          storage_path: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          file_name: string
+          id?: string
+          mime_type: string
+          request_id: string
+          size_bytes: number
+          storage_path: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          file_name?: string
+          id?: string
+          mime_type?: string
+          request_id?: string
+          size_bytes?: number
+          storage_path?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "request_attachments_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "request_attachments_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      request_messages: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          id: string
+          request_id: string
+        }
+        Insert: {
+          author_id: string
+          body: string
+          created_at?: string
+          id?: string
+          request_id: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          created_at?: string
+          id?: string
+          request_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "request_messages_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "request_messages_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      requests: {
+        Row: {
+          body: string
+          claimed_minutes: number | null
+          created_at: string
+          employee_id: string
+          id: string
+          requested_end: string | null
+          requested_start: string | null
+          status: Database["public"]["Enums"]["employee_request_status"]
+          subject: string
+          type: Database["public"]["Enums"]["request_type"]
+          updated_at: string
+          work_date: string | null
+        }
+        Insert: {
+          body: string
+          claimed_minutes?: number | null
+          created_at?: string
+          employee_id: string
+          id?: string
+          requested_end?: string | null
+          requested_start?: string | null
+          status?: Database["public"]["Enums"]["employee_request_status"]
+          subject: string
+          type: Database["public"]["Enums"]["request_type"]
+          updated_at?: string
+          work_date?: string | null
+        }
+        Update: {
+          body?: string
+          claimed_minutes?: number | null
+          created_at?: string
+          employee_id?: string
+          id?: string
+          requested_end?: string | null
+          requested_start?: string | null
+          status?: Database["public"]["Enums"]["employee_request_status"]
+          subject?: string
+          type?: Database["public"]["Enums"]["request_type"]
+          updated_at?: string
+          work_date?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "requests_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       task_attachments: {
         Row: {
           created_at: string
@@ -1324,6 +1464,10 @@ export type Database = {
       }
     }
     Functions: {
+      add_request_message: {
+        Args: { p_request: string; p_body: string }
+        Returns: string
+      }
       add_task_comment: {
         Args: { p_task: string; p_body: string }
         Returns: string
@@ -1340,6 +1484,18 @@ export type Database = {
       can_see_task: {
         Args: { p_task: string }
         Returns: boolean
+      }
+      create_request: {
+        Args: {
+          p_type: Database["public"]["Enums"]["request_type"]
+          p_subject: string
+          p_body: string
+          p_work_date?: string
+          p_start?: string
+          p_end?: string
+          p_claimed_minutes?: number
+        }
+        Returns: string
       }
       current_app_user_status: {
         Args: Record<PropertyKey, never>
@@ -1374,6 +1530,14 @@ export type Database = {
       rate_limit_hit: {
         Args: { p_key: string; p_limit: number; p_window_seconds: number }
         Returns: boolean
+      }
+      resolve_request: {
+        Args: {
+          p_request: string
+          p_status: Database["public"]["Enums"]["employee_request_status"]
+          p_body: string
+        }
+        Returns: undefined
       }
       respond_to_offer: {
         Args: { p_offer_id: string; p_version_id: string; p_accept: boolean }
@@ -1466,6 +1630,11 @@ export type Database = {
         | "identification"
         | "other"
       drive_status: "not_configured" | "queued" | "synced" | "failed"
+      employee_request_status:
+        | "open"
+        | "awaiting_response"
+        | "resolved"
+        | "rejected"
       employment_type:
         | "full_time"
         | "part_time"
@@ -1474,6 +1643,12 @@ export type Database = {
         | "intern"
       engagement_type: "employee" | "contractor"
       offer_status: "draft" | "issued" | "accepted" | "declined"
+      request_type:
+        | "attendance_correction"
+        | "availability_change"
+        | "password_reset"
+        | "document_request"
+        | "general"
       task_priority: "low" | "normal" | "high"
       task_status:
         | "upcoming"
@@ -1631,6 +1806,12 @@ export const Constants = {
         "other",
       ],
       drive_status: ["not_configured", "queued", "synced", "failed"],
+      employee_request_status: [
+        "open",
+        "awaiting_response",
+        "resolved",
+        "rejected",
+      ],
       employment_type: [
         "full_time",
         "part_time",
@@ -1640,6 +1821,13 @@ export const Constants = {
       ],
       engagement_type: ["employee", "contractor"],
       offer_status: ["draft", "issued", "accepted", "declined"],
+      request_type: [
+        "attendance_correction",
+        "availability_change",
+        "password_reset",
+        "document_request",
+        "general",
+      ],
       task_priority: ["low", "normal", "high"],
       task_status: [
         "upcoming",
