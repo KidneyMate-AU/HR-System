@@ -13,6 +13,27 @@ const tag = randomUUID().slice(0, 8);
 let admin: Awaited<ReturnType<typeof seededAdminClient>>;
 let userId: string;
 let client: SupabaseClient<Database>;
+let userB: string;
+let clientB: SupabaseClient<Database>;
+
+async function activeEmployee(name: string, code: string, adminId: string) {
+  const { data: dept } = await db.from("departments").select("id").is("archived_at", null).limit(1).single();
+  const res = await createEmployeeRecord(
+    db,
+    { fullName: name, email: `zzreq.${code}.${tag}@kidneymate.test`.toLowerCase(), employeeCode: `ZR-${code}-${tag}`.toUpperCase(), jobTitle: "Test", departmentId: dept!.id, startDate: "2026-12-01" },
+    adminId,
+  );
+  if (!res.ok) throw new Error(res.error);
+  const password = `Active-${randomUUID()}`;
+  const { data: u } = await db.auth.admin.updateUserById(res.employeeId, { ban_duration: "none", password });
+  await db.from("app_users").update({ status: "active" }).eq("id", res.employeeId);
+  const c = createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { error } = await c.auth.signInWithPassword({ email: u.user!.email!, password });
+  if (error) throw error;
+  return { id: res.employeeId, client: c };
+}
 
 beforeAll(async () => {
   delete process.env.RESEND_API_KEY; // the copyable-link path is what is asserted
@@ -34,14 +55,42 @@ beforeAll(async () => {
   });
   const { error } = await client.auth.signInWithPassword({ email: u.user!.email!, password });
   if (error) throw error;
+  const b = await activeEmployee("Request Tester B", "B", admin.id);
+  userB = b.id;
+  clientB = b.client;
 });
 
 afterAll(async () => {
-  await db.from("requests").delete().eq("employee_id", userId);
-  await db.from("auth_tokens").delete().eq("user_id", userId);
-  await db.from("employees").delete().eq("id", userId);
-  await db.from("app_users").delete().eq("id", userId);
-  await db.auth.admin.deleteUser(userId);
+  for (const id of [userId, userB]) {
+    await db.from("requests").delete().eq("employee_id", id);
+    await db.from("auth_tokens").delete().eq("user_id", id);
+    await db.from("employees").delete().eq("id", id);
+    await db.from("app_users").delete().eq("id", id);
+    await db.auth.admin.deleteUser(id);
+  }
+});
+
+describe("request attachments are private to the request's owner", () => {
+  it("another employee can't see the request, so prepareRequestAttachment refuses it, and can't read its attachment rows", async () => {
+    const { data: id } = await client.rpc("create_request", { p_type: "general", p_subject: "Mine", p_body: "Private" });
+    const { error: insertError } = await db.from("request_attachments").insert({
+      request_id: id!, storage_path: `${id}/${randomUUID()}.txt`, file_name: "a.txt", mime_type: "text/plain", size_bytes: 3, created_by: userId,
+    });
+    expect(insertError).toBeNull();
+
+    // prepareRequestAttachment's gate is exactly this select through the caller's own client.
+    const asB = await clientB.from("requests").select("id, status").eq("id", id!).maybeSingle();
+    expect(asB.data).toBeNull();
+    expect((await client.from("requests").select("id").eq("id", id!).maybeSingle()).data).toMatchObject({ id });
+
+    expect((await clientB.from("request_attachments").select("id").eq("request_id", id!)).data).toEqual([]);
+    expect((await client.from("request_attachments").select("id").eq("request_id", id!)).data).toHaveLength(1);
+    // Neither employee can write attachment rows directly.
+    const direct = await clientB.from("request_attachments").insert({
+      request_id: id!, storage_path: `${id}/x.txt`, file_name: "x.txt", mime_type: "text/plain", size_bytes: 1, created_by: userB,
+    });
+    expect(direct.error).not.toBeNull();
+  });
 });
 
 describe("password-reset requests", () => {

@@ -7,7 +7,7 @@ One Next.js 16 codebase that serves two portals, backed by Supabase (Postgres, A
 
 `proxy.ts` maps `admin.*` to `/admin/*` and everything else to `/staff/*`. A path from the other portal answers 404.
 
-Phase 1 (foundation) and Phase 2 (HR management) are built. See [docs/checklist.md](docs/checklist.md) for what is verified and what is still to come.
+Phases 1 (foundation), 2 (HR management) and 4 (workforce operations) are built. See [docs/checklist.md](docs/checklist.md) for what is verified and what is still to come.
 
 ## Prerequisites
 
@@ -127,6 +127,31 @@ Migrations create two private buckets, so there is nothing to set up by hand: `h
 
 After changing a migration, regenerate the typed client with `npm run db:types` (it runs `supabase gen types` against the local database and rewrites `lib/database.types.ts`).
 
+## Phase 4: Workforce operations
+
+Daily **work updates**, **tasks**, **requests** (with threaded replies and file attachments) and an in-app **notification bell** in both portals. Work updates sync to Google Drive when it is connected; until then they are stored in the app and show "Drive not configured".
+
+### Google Drive
+
+1. In [Google Cloud Console](https://console.cloud.google.com) create a project and enable the **Google Drive API** and the **Google Picker API**.
+2. **OAuth consent screen:** user type External, publishing status **In production** (a "Testing" app expires refresh tokens after 7 days). The only scope is `https://www.googleapis.com/auth/drive.file`, which is not a restricted scope.
+3. **Credentials → OAuth client ID** (Web application). Authorised redirect URI: `<NEXT_PUBLIC_ADMIN_ORIGIN>/api/integrations/google/callback`, for example `https://admin.example.com/api/integrations/google/callback`. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+4. **Credentials → API key** for the Picker. Restrict it to the Picker API and to your admin origin (HTTP referrer), then set `GOOGLE_PICKER_API_KEY`.
+5. In Settings → Integrations choose **Connect**, then pick the Drive folder that will hold the updates. Until the first two variables are set the card shows "Awaiting configuration".
+
+### Scheduled jobs
+
+`/api/cron/tick` drains the email outbox and the Drive sync queue. It requires `Authorization: Bearer <CRON_SECRET>`, so set `CRON_SECRET` to a long random value and schedule a call every few minutes with either:
+
+- **Netlify scheduled function** (or any external scheduler) calling `GET https://<staff or admin origin>/api/cron/tick` with that header; or
+- **pg_cron** with `pg_net`/`http` posting to the same URL.
+
+Daily task reminders run in the database (`task_reminders()`). The migration schedules them with pg_cron when the extension is available (it logs a notice and skips otherwise), so on a host without pg_cron call that function from your scheduler.
+
+### Storage buckets
+
+Three more private buckets are created by migrations, each 10 MB (PDF, Word, PNG, JPEG, text, CSV): `work-update-staging`, `task-attachments` and `request-attachments`. Like the others they have no browser policies; access is by the server or short-lived signed URLs.
+
 ## Creating an administrator
 
 ```bash
@@ -141,6 +166,7 @@ See `.env.example` for the full list. Two need care:
 
 - **`APP_ENCRYPTION_KEY` is required.** Use a random secret of at least 32 characters, for example `openssl rand -base64 48`. It is the HMAC key that signs upload and offer-issue requests; without it, uploads and offer issue fail. Rotating it invalidates uploads in progress (they expire after 15 minutes anyway).
 - **`RESEND_API_KEY` / `RESEND_FROM`** are optional (see "Email with Resend").
+- **`CRON_SECRET`** and the three `GOOGLE_*` variables are described under "Phase 4".
 
 ## Hosted Supabase settings (production)
 
@@ -181,4 +207,5 @@ At their next sign-in the admin's password step leads to `/mfa`, which shows a n
 - [Platform design](docs/superpowers/specs/2026-11-30-kidneymate-hr-platform-design.md)
 - [Phase 1 implementation plan](docs/superpowers/plans/2026-11-30-phase-1-foundation.md)
 - [Phase 2 implementation plan](docs/superpowers/plans/2026-11-30-phase-2-hr-management.md)
+- [Phase 4 implementation plan](docs/superpowers/plans/2026-12-01-phase-4-operations.md)
 - [Implementation checklist and test results](docs/checklist.md)

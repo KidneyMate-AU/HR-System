@@ -51,11 +51,18 @@ Not covered by an automated test in Phase 2: the Settings Templates and Integrat
 
 ## Phase 4 — Workforce operations
 
-- [ ] Daily work updates
-- [ ] Google Drive integration
-- [ ] Task management
-- [ ] Employee requests
-- [ ] Notifications
+- [x] **Daily work updates.** Draft, submit (re-submitting edits the same record), revisions, attachments, admin review.
+  Verified by `tests/unit/work-update-links.test.ts`, `supabase/tests/010_work_updates.sql` and `e2e/phase4-operations.spec.ts` (submitted twice leaves one record).
+- [x] **Google Drive integration.** OAuth with `drive.file`, folder Picker, queued sync with retry, graceful "not configured".
+  Verified by `tests/unit/secret-box.test.ts`, `tests/unit/outbox-backoff.test.ts` and `tests/integration/drive-sync.test.ts` (against a fake Drive client); `e2e/phase4-operations.spec.ts` asserts "Drive not configured" and "Awaiting configuration". **Not tested against real Google**: no credentials exist.
+- [x] **Task management.** Assign to a person or department, priorities, status flow, comments, attachments, reminders.
+  Verified by `lib/tasks/schema.test.ts`, `supabase/tests/011_tasks.sql` and `e2e/phase4-operations.spec.ts` (assign, in progress, submitted, admin completes).
+- [x] **Employee requests.** Typed requests, threads, attachments, password-reset approval issuing a one-time link.
+  Verified by `supabase/tests/012_requests.sql`, `tests/integration/requests.test.ts` (approval, and another employee can't see a request or its attachment rows) and `e2e/phase4-operations.spec.ts` (thread round trip, copy-link box).
+- [x] **Notifications.** In-app bell with polling, mark read, de-duplicated; email outbox.
+  Verified by `supabase/tests/009_notifications.sql`, `tests/unit/outbox-backoff.test.ts` and `e2e/phase4-operations.spec.ts` (unread count, mark all read).
+
+Not covered by an automated test in Phase 4: uploading an attachment through the browser (task, request or work update; the signed-upload actions need a request context, so the integration test checks the row-level access they rely on), the Drive Picker, and real Google or Resend delivery.
 
 ## Phase 5 — Reporting and deployment
 
@@ -71,11 +78,11 @@ Not covered by an automated test in Phase 2: the Settings Templates and Integrat
 
 | Integration | Status |
 | --- | --- |
-| Google Drive | Awaiting configuration (not started; Phase 4) |
+| Google Drive | Awaiting configuration (built in Phase 4; verified against a fake client only, until `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_PICKER_API_KEY` are set) |
 | Resend (email) | Awaiting configuration (built in Phase 2; falls back to a copy-link notice until `RESEND_API_KEY` and `RESEND_FROM` are set) |
 | Discord | Awaiting configuration (not started; Phase 5) |
 
-Google Drive and Discord have not been built. Resend is built but unverified against a live account, and no credentials exist for any of them.
+Discord has not been built. Google Drive and Resend are built but unverified against a live account, and no credentials exist for any of them.
 
 ## Phase 1 test results
 
@@ -110,3 +117,19 @@ Run on 2026-11-30 against the local Supabase, with Playwright on port 3200 besid
 | `npm run build` | clean |
 
 Phase 2 end-to-end specs: `e2e/phase2-activation.spec.ts` (5), `e2e/phase2-employees.spec.ts` (4), `e2e/phase2-onboarding-offer.spec.ts` (4), each run on both projects. The two new specs sign in as the admin once per project and clean up every user, document, storage object and offer they create.
+
+## Phase 4 test results
+
+Run on 2026-12-01 against the local Supabase, with Playwright on port 3300 beside a dev server.
+
+| Command | Result |
+| --- | --- |
+| `npm run lint` | clean |
+| `npm run typecheck` | clean |
+| `npm test` | 29 files, 188 tests passed |
+| `npm run test:integration` | 12 files, 89 tests passed |
+| pgTAP (`supabase/tests/*.sql`) | 11 files, 242 assertions passed, run with `psql` |
+| `npx playwright test` | 76 tests passed (38 on `chromium`, 38 on `mobile` Pixel 7; `workers: 1`). It needs the shared admin TOTP to itself, so run it while no other Playwright run uses the same local database |
+| `npm run build` | clean |
+
+Phase 4 end-to-end spec: `e2e/phase4-operations.spec.ts` (5 tests per project). It creates one employee, signs in as the admin and the employee once per project, and removes every user, task, request, work update, notification and storage object it creates.
