@@ -1,4 +1,5 @@
 import type { Database } from "@/lib/database.types";
+import { requireEmployee } from "@/lib/auth/guards";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { workDateFor } from "@/lib/time/work-date";
@@ -9,6 +10,8 @@ export type Outstanding = { shiftId: string; kind: "clock_on" | "clock_off"; wor
 export type HistoryRow = { workDate: string; status: DayStatus; netMin: number | null; breakMin: number | null; approvalMode: "auto" | "manual" | null };
 export type AttendanceSnapshot = {
   today: string;
+  /** The work date the totals and timers cover: the open shift's, else today. */
+  workDate: string;
   state: "off" | "working" | "on_break";
   shiftId: string | null;
   clockOnAt: string | null;
@@ -20,14 +23,26 @@ export type AttendanceSnapshot = {
   outstanding: Outstanding[];
 };
 
+/** Service-client read: `employeeId` must be the signed-in employee's id from requireEmployee(), never user input. */
+async function eventsForShifts(employeeId: string, shiftIds: string[]) {
+  if ((await requireEmployee()).id !== employeeId) throw new Error("attendance events: employee mismatch");
+  const { data } = await createAdminSupabase().from("attendance_events").select("result").eq("employee_id", employeeId).in("result->>shiftId", shiftIds);
+  return data ?? [];
+}
+
 export async function getAttendanceSnapshot(userId: string): Promise<AttendanceSnapshot> {
   const supabase = await createServerSupabase();
   const { data: org } = await supabase.from("org_settings").select("reporting_tz").maybeSingle();
   const now = Date.now();
   const today = workDateFor(new Date(now), isSupportedTimeZone(org?.reporting_tz) ? org.reporting_tz : "Australia/Melbourne");
 
+  // An open shift can be from an earlier work date (overnight, forgotten): it still blocks Clock On.
+  const openShift = await supabase.from("shifts").select("work_date").eq("employee_id", userId).is("clock_off_at", null).maybeSingle();
+  if (openShift.error) throw new Error(`attendance snapshot: ${openShift.error.message}`);
+  const workDate = openShift.data?.work_date ?? today;
+
   const [shifts, windows, flagged] = await Promise.all([
-    supabase.from("shifts").select("id, clock_on_at, clock_off_at, breaks(start_at, end_at)").eq("employee_id", userId).eq("work_date", today),
+    supabase.from("shifts").select("id, clock_on_at, clock_off_at, breaks(start_at, end_at)").eq("employee_id", userId).eq("work_date", workDate),
     supabase.from("effective_availability").select("starts_at, ends_at").eq("employee_id", userId).eq("work_date", today).order("starts_at"),
     supabase.from("shifts").select("id, work_date, clock_off_at, clock_on_explanation, clock_off_explanation").eq("employee_id", userId).eq("explanation_outstanding", true),
   ]);
@@ -52,9 +67,8 @@ export async function getAttendanceSnapshot(userId: string): Promise<AttendanceS
   // Which punch needed the explanation is only recorded in the idempotency log (service-only).
   const outstanding: Outstanding[] = [];
   if (flagged.data?.length) {
-    const { data: events } = await createAdminSupabase().from("attendance_events").select("result").eq("employee_id", userId)
-      .in("result->>shiftId", flagged.data.map((s) => s.id));
-    const needed = new Set((events ?? []).map((e) => {
+    const events = await eventsForShifts(userId, flagged.data.map((s) => s.id));
+    const needed = new Set(events.map((e) => {
       const r = e.result as { shiftId?: string; explanationRequired?: string | null };
       return r.explanationRequired ? `${r.shiftId}:${r.explanationRequired}` : "";
     }));
@@ -66,6 +80,7 @@ export async function getAttendanceSnapshot(userId: string): Promise<AttendanceS
 
   return {
     today,
+    workDate,
     state: !open ? "off" : open.breakStartAt ? "on_break" : "working",
     shiftId: open?.id ?? null,
     clockOnAt: open?.clockOnAt ?? null,

@@ -43,7 +43,7 @@ export default async function StaffHomePage() {
           <LiveClock timeZone={user.displayTz} showZone />
         </p>
       </div>
-      <PunchPanel state={snap.state} netMs={snap.netMs} breakMs={snap.breakMs} outstanding={snap.outstanding} />
+      <PunchPanel state={snap.state} netMs={snap.netMs} breakMs={snap.breakMs} outstanding={snap.outstanding} shiftDate={snap.workDate !== snap.today ? snap.workDate : undefined} />
       <p className="text-sm">
         <span className="text-muted-foreground">Today&apos;s availability: </span>
         {snap.todayWindows.length

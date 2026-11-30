@@ -16,13 +16,15 @@ type Props = {
   netMs: number;
   breakMs: number;
   outstanding: Outstanding[];
+  /** Set when the open shift started on an earlier work date than today. */
+  shiftDate?: string;
 };
 
 const MAX_RETRIES = 3;
 const LABEL: Record<Action, string> = { clock_on: "Clock On", start_break: "Start Break", end_break: "End Break", clock_off: "Clock Off" };
 const BIG = "h-14 min-h-14 w-full text-base";
 
-export function PunchPanel({ state, netMs, breakMs, outstanding }: Props) {
+export function PunchPanel({ state, netMs, breakMs, outstanding, shiftDate }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [confirmOff, setConfirmOff] = useState(false);
@@ -62,13 +64,14 @@ export function PunchPanel({ state, netMs, breakMs, outstanding }: Props) {
 
   return (
     <section aria-label="Attendance" className="flex flex-col gap-3 rounded-lg border p-3">
+      {shiftDate ? <p className="text-sm text-muted-foreground">Your open shift started on {shiftDate}.</p> : null}
       <dl className="grid grid-cols-2 gap-3 text-sm">
         <div>
-          <dt className="text-xs text-muted-foreground">Net time today</dt>
+          <dt className="text-xs text-muted-foreground">Net time</dt>
           <dd className="text-2xl font-semibold"><LiveTimer key={`n${netMs}`} baseMs={netMs} running={state === "working"} /></dd>
         </div>
         <div>
-          <dt className="text-xs text-muted-foreground">Break time today</dt>
+          <dt className="text-xs text-muted-foreground">Break time</dt>
           <dd className="text-2xl font-semibold"><LiveTimer key={`b${breakMs}`} baseMs={breakMs} running={state === "on_break"} /></dd>
         </div>
       </dl>

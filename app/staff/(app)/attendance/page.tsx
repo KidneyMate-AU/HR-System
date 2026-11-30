@@ -12,7 +12,7 @@ export default async function StaffAttendancePage() {
   return (
     <div className="flex max-w-2xl flex-col gap-4">
       <h1 className="text-xl font-semibold tracking-tight">Attendance</h1>
-      <PunchPanel state={snap.state} netMs={snap.netMs} breakMs={snap.breakMs} outstanding={snap.outstanding} />
+      <PunchPanel state={snap.state} netMs={snap.netMs} breakMs={snap.breakMs} outstanding={snap.outstanding} shiftDate={snap.workDate !== snap.today ? snap.workDate : undefined} />
       <section className="flex flex-col gap-2">
         <h2 className="text-base font-medium">Last 14 work dates</h2>
         <HistoryTable rows={history} />
