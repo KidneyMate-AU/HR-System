@@ -1,0 +1,856 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          operationName?: string
+          query?: string
+          variables?: Json
+          extensions?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+  public: {
+    Tables: {
+      app_users: {
+        Row: {
+          created_at: string
+          discord_linked_at: string | null
+          discord_user_id: string | null
+          display_tz: string
+          full_name: string
+          id: string
+          role: Database["public"]["Enums"]["user_role"]
+          self_password_changes_used: number
+          status: Database["public"]["Enums"]["account_status"]
+          status_before_suspension:
+            | Database["public"]["Enums"]["account_status"]
+            | null
+          updated_at: string
+          username: string
+        }
+        Insert: {
+          created_at?: string
+          discord_linked_at?: string | null
+          discord_user_id?: string | null
+          display_tz?: string
+          full_name: string
+          id: string
+          role: Database["public"]["Enums"]["user_role"]
+          self_password_changes_used?: number
+          status?: Database["public"]["Enums"]["account_status"]
+          status_before_suspension?:
+            | Database["public"]["Enums"]["account_status"]
+            | null
+          updated_at?: string
+          username: string
+        }
+        Update: {
+          created_at?: string
+          discord_linked_at?: string | null
+          discord_user_id?: string | null
+          display_tz?: string
+          full_name?: string
+          id?: string
+          role?: Database["public"]["Enums"]["user_role"]
+          self_password_changes_used?: number
+          status?: Database["public"]["Enums"]["account_status"]
+          status_before_suspension?:
+            | Database["public"]["Enums"]["account_status"]
+            | null
+          updated_at?: string
+          username?: string
+        }
+        Relationships: []
+      }
+      audit_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          changes: Json
+          created_at: string
+          entity_id: string | null
+          entity_type: string
+          id: number
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          changes?: Json
+          created_at?: string
+          entity_id?: string | null
+          entity_type: string
+          id?: never
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          changes?: Json
+          created_at?: string
+          entity_id?: string | null
+          entity_type?: string
+          id?: never
+        }
+        Relationships: []
+      }
+      auth_tokens: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          id: string
+          kind: Database["public"]["Enums"]["token_kind"]
+          token_hash: string
+          used_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          expires_at: string
+          id?: string
+          kind: Database["public"]["Enums"]["token_kind"]
+          token_hash: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["token_kind"]
+          token_hash?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "auth_tokens_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      departments: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          id: string
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      email_templates: {
+        Row: {
+          body_md: string
+          key: string
+          subject: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          body_md: string
+          key: string
+          subject: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          body_md?: string
+          key?: string
+          subject?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      employee_document_versions: {
+        Row: {
+          created_at: string
+          document_id: string
+          id: string
+          mime_type: string
+          size_bytes: number
+          storage_path: string
+          uploaded_by: string
+          version_no: number
+        }
+        Insert: {
+          created_at?: string
+          document_id: string
+          id?: string
+          mime_type: string
+          size_bytes: number
+          storage_path: string
+          uploaded_by: string
+          version_no: number
+        }
+        Update: {
+          created_at?: string
+          document_id?: string
+          id?: string
+          mime_type?: string
+          size_bytes?: number
+          storage_path?: string
+          uploaded_by?: string
+          version_no?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "employee_document_versions_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "employee_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      employee_documents: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          current_version_id: string | null
+          employee_id: string
+          id: string
+          title: string
+          type: Database["public"]["Enums"]["document_type"]
+          updated_at: string
+          visible_to_employee: boolean
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          current_version_id?: string | null
+          employee_id: string
+          id?: string
+          title: string
+          type: Database["public"]["Enums"]["document_type"]
+          updated_at?: string
+          visible_to_employee?: boolean
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          current_version_id?: string | null
+          employee_id?: string
+          id?: string
+          title?: string
+          type?: Database["public"]["Enums"]["document_type"]
+          updated_at?: string
+          visible_to_employee?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "employee_documents_current_version_id_fkey"
+            columns: ["current_version_id"]
+            isOneToOne: false
+            referencedRelation: "employee_document_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_documents_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      employees: {
+        Row: {
+          address_line1: string | null
+          address_line2: string | null
+          avatar_path: string | null
+          city: string | null
+          compensation_amount: number | null
+          compensation_currency: string
+          compensation_period:
+            | Database["public"]["Enums"]["compensation_period"]
+            | null
+          country: string | null
+          created_at: string
+          date_of_birth: string | null
+          department_id: string
+          employee_code: string
+          employment_type: Database["public"]["Enums"]["employment_type"] | null
+          end_date: string | null
+          id: string
+          job_title: string
+          linkedin_url: string | null
+          onboarding_correction_note: string | null
+          onboarding_draft: Json
+          onboarding_submitted_at: string | null
+          phone: string | null
+          portfolio_url: string | null
+          postcode: string | null
+          preferred_name: string | null
+          probation_months: number | null
+          start_date: string
+          state_region: string | null
+          updated_at: string
+          weekly_hours: number | null
+        }
+        Insert: {
+          address_line1?: string | null
+          address_line2?: string | null
+          avatar_path?: string | null
+          city?: string | null
+          compensation_amount?: number | null
+          compensation_currency?: string
+          compensation_period?:
+            | Database["public"]["Enums"]["compensation_period"]
+            | null
+          country?: string | null
+          created_at?: string
+          date_of_birth?: string | null
+          department_id: string
+          employee_code: string
+          employment_type?:
+            | Database["public"]["Enums"]["employment_type"]
+            | null
+          end_date?: string | null
+          id: string
+          job_title: string
+          linkedin_url?: string | null
+          onboarding_correction_note?: string | null
+          onboarding_draft?: Json
+          onboarding_submitted_at?: string | null
+          phone?: string | null
+          portfolio_url?: string | null
+          postcode?: string | null
+          preferred_name?: string | null
+          probation_months?: number | null
+          start_date: string
+          state_region?: string | null
+          updated_at?: string
+          weekly_hours?: number | null
+        }
+        Update: {
+          address_line1?: string | null
+          address_line2?: string | null
+          avatar_path?: string | null
+          city?: string | null
+          compensation_amount?: number | null
+          compensation_currency?: string
+          compensation_period?:
+            | Database["public"]["Enums"]["compensation_period"]
+            | null
+          country?: string | null
+          created_at?: string
+          date_of_birth?: string | null
+          department_id?: string
+          employee_code?: string
+          employment_type?:
+            | Database["public"]["Enums"]["employment_type"]
+            | null
+          end_date?: string | null
+          id?: string
+          job_title?: string
+          linkedin_url?: string | null
+          onboarding_correction_note?: string | null
+          onboarding_draft?: Json
+          onboarding_submitted_at?: string | null
+          phone?: string | null
+          portfolio_url?: string | null
+          postcode?: string | null
+          preferred_name?: string | null
+          probation_months?: number | null
+          start_date?: string
+          state_region?: string | null
+          updated_at?: string
+          weekly_hours?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "employees_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employees_id_fkey"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      offer_letter_templates: {
+        Row: {
+          body_md: string
+          created_at: string
+          id: string
+          is_default: boolean
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          body_md: string
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          body_md?: string
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      offer_letter_versions: {
+        Row: {
+          body_md: string
+          document_version_id: string
+          id: string
+          issued_at: string
+          issued_by: string
+          offer_id: string
+          version_no: number
+        }
+        Insert: {
+          body_md: string
+          document_version_id: string
+          id?: string
+          issued_at?: string
+          issued_by: string
+          offer_id: string
+          version_no: number
+        }
+        Update: {
+          body_md?: string
+          document_version_id?: string
+          id?: string
+          issued_at?: string
+          issued_by?: string
+          offer_id?: string
+          version_no?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "offer_letter_versions_document_version_id_fkey"
+            columns: ["document_version_id"]
+            isOneToOne: false
+            referencedRelation: "employee_document_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "offer_letter_versions_offer_id_fkey"
+            columns: ["offer_id"]
+            isOneToOne: false
+            referencedRelation: "offer_letters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      offer_letters: {
+        Row: {
+          created_at: string
+          created_by: string
+          current_version_id: string | null
+          draft_body_md: string
+          employee_id: string
+          id: string
+          responded_at: string | null
+          responded_version_id: string | null
+          status: Database["public"]["Enums"]["offer_status"]
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          current_version_id?: string | null
+          draft_body_md: string
+          employee_id: string
+          id?: string
+          responded_at?: string | null
+          responded_version_id?: string | null
+          status?: Database["public"]["Enums"]["offer_status"]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          current_version_id?: string | null
+          draft_body_md?: string
+          employee_id?: string
+          id?: string
+          responded_at?: string | null
+          responded_version_id?: string | null
+          status?: Database["public"]["Enums"]["offer_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "offer_letters_current_version_id_fkey"
+            columns: ["current_version_id"]
+            isOneToOne: false
+            referencedRelation: "offer_letter_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "offer_letters_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "offer_letters_responded_version_id_fkey"
+            columns: ["responded_version_id"]
+            isOneToOne: false
+            referencedRelation: "offer_letter_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      org_settings: {
+        Row: {
+          abn: string | null
+          attendance_rules: Json
+          brand_accent: string
+          company_address: string | null
+          company_email: string | null
+          company_phone: string | null
+          id: boolean
+          legal_name: string | null
+          logo_path: string | null
+          org_name: string
+          reporting_tz: string
+          signatory_name: string | null
+          signatory_title: string | null
+          updated_at: string | null
+          updated_by: string | null
+          website: string | null
+        }
+        Insert: {
+          abn?: string | null
+          attendance_rules?: Json
+          brand_accent?: string
+          company_address?: string | null
+          company_email?: string | null
+          company_phone?: string | null
+          id?: boolean
+          legal_name?: string | null
+          logo_path?: string | null
+          org_name?: string
+          reporting_tz?: string
+          signatory_name?: string | null
+          signatory_title?: string | null
+          updated_at?: string | null
+          updated_by?: string | null
+          website?: string | null
+        }
+        Update: {
+          abn?: string | null
+          attendance_rules?: Json
+          brand_accent?: string
+          company_address?: string | null
+          company_email?: string | null
+          company_phone?: string | null
+          id?: boolean
+          legal_name?: string | null
+          logo_path?: string | null
+          org_name?: string
+          reporting_tz?: string
+          signatory_name?: string | null
+          signatory_title?: string | null
+          updated_at?: string | null
+          updated_by?: string | null
+          website?: string | null
+        }
+        Relationships: []
+      }
+      rate_limits: {
+        Row: {
+          count: number
+          key: string
+          window_start: string
+        }
+        Insert: {
+          count: number
+          key: string
+          window_start: string
+        }
+        Update: {
+          count?: number
+          key?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      auth_email_for_username: {
+        Args: { p_username: string }
+        Returns: {
+          user_id: string
+          email: string
+          role: Database["public"]["Enums"]["user_role"]
+          status: Database["public"]["Enums"]["account_status"]
+        }[]
+      }
+      current_app_user_status: {
+        Args: Record<PropertyKey, never>
+        Returns: Database["public"]["Enums"]["account_status"]
+      }
+      is_active_user: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      is_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      rate_limit_hit: {
+        Args: { p_key: string; p_limit: number; p_window_seconds: number }
+        Returns: boolean
+      }
+      respond_to_offer: {
+        Args: { p_offer_id: string; p_version_id: string; p_accept: boolean }
+        Returns: undefined
+      }
+      revoke_user_sessions: {
+        Args: { p_user: string }
+        Returns: undefined
+      }
+      save_onboarding_draft: {
+        Args: { p: Json }
+        Returns: undefined
+      }
+      set_display_tz: {
+        Args: { p_tz: string }
+        Returns: undefined
+      }
+      submit_onboarding: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      update_my_profile: {
+        Args: { p: Json }
+        Returns: undefined
+      }
+    }
+    Enums: {
+      account_status:
+        | "invited"
+        | "onboarding"
+        | "active"
+        | "suspended"
+        | "archived"
+      compensation_period: "hourly" | "monthly" | "annual"
+      document_type:
+        | "resume"
+        | "offer_letter"
+        | "employment_agreement"
+        | "contractor_agreement"
+        | "nda"
+        | "identification"
+        | "other"
+      employment_type:
+        | "full_time"
+        | "part_time"
+        | "casual"
+        | "contractor"
+        | "intern"
+      offer_status: "draft" | "issued" | "accepted" | "declined"
+      token_kind: "activation" | "password_reset"
+      user_role: "admin" | "employee"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DefaultSchema = Database[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof Database },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof Database
+  }
+    ? keyof (Database[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        Database[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof Database }
+  ? (Database[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      Database[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof Database },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof Database
+  }
+    ? keyof Database[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof Database }
+  ? Database[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof Database },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof Database
+  }
+    ? keyof Database[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof Database }
+  ? Database[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof Database },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof Database
+  }
+    ? keyof Database[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never,
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof Database }
+  ? Database[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof Database },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof Database
+  }
+    ? keyof Database[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never,
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof Database }
+  ? Database[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
+  public: {
+    Enums: {
+      account_status: [
+        "invited",
+        "onboarding",
+        "active",
+        "suspended",
+        "archived",
+      ],
+      compensation_period: ["hourly", "monthly", "annual"],
+      document_type: [
+        "resume",
+        "offer_letter",
+        "employment_agreement",
+        "contractor_agreement",
+        "nda",
+        "identification",
+        "other",
+      ],
+      employment_type: [
+        "full_time",
+        "part_time",
+        "casual",
+        "contractor",
+        "intern",
+      ],
+      offer_status: ["draft", "issued", "accepted", "declined"],
+      token_kind: ["activation", "password_reset"],
+      user_role: ["admin", "employee"],
+    },
+  },
+} as const
+
