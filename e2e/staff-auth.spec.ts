@@ -1,8 +1,29 @@
 import { expect, test } from "@playwright/test";
-import { resetRateLimits, SEED_EMPLOYEE_PASSWORD, signInStaff, STAFF_ORIGIN } from "./helpers";
+import {
+  resetRateLimits,
+  SEED_EMPLOYEE_PASSWORD,
+  serviceClient,
+  signInStaff,
+  STAFF_ORIGIN,
+} from "./helpers";
+
+const FORBIDDEN_NOTICE = "This account can't sign in here.";
+
+async function setJohnStatus(status: "active" | "suspended"): Promise<void> {
+  const { error } = await serviceClient()
+    .from("app_users")
+    .update({ status })
+    .eq("username", "JohnSmith");
+  if (error) throw new Error(`Could not set JohnSmith to ${status}: ${error.message}`);
+}
 
 test.beforeEach(async () => {
   await resetRateLimits();
+});
+
+// The suspension test restores John itself; this also covers a run killed mid-test.
+test.afterAll(async () => {
+  await setJohnStatus("active");
 });
 
 test("staff sign-in is case-insensitive and lands on Home", async ({ page }) => {
@@ -11,6 +32,35 @@ test("staff sign-in is case-insensitive and lands on Home", async ({ page }) => 
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
     /Good (morning|afternoon|evening)/,
   );
+  // The clock names its zone (John's display zone in the seed is Asia/Dhaka).
+  await expect(page.getByRole("main").getByText("Dhaka", { exact: true })).toBeVisible();
+});
+
+test("Sign out from Profile lands on /login and the session is gone", async ({ page }) => {
+  await signInStaff(page, "JohnSmith", SEED_EMPLOYEE_PASSWORD);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("John");
+
+  await page.goto(`${STAFF_ORIGIN}/profile`);
+  await page.getByRole("main").getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+
+  await page.goto(`${STAFF_ORIGIN}/`);
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
+});
+
+test("an account suspended mid-session is signed out on the next request", async ({ page }) => {
+  try {
+    await signInStaff(page, "JohnSmith", SEED_EMPLOYEE_PASSWORD);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("John");
+
+    await setJohnStatus("suspended");
+    await page.reload();
+    await expect(page).toHaveURL(/\/login\?reason=forbidden$/);
+    await expect(page.getByText(FORBIDDEN_NOTICE)).toBeVisible();
+  } finally {
+    await setJohnStatus("active");
+  }
 });
 
 test("a username with surrounding spaces still signs in", async ({ page }) => {
