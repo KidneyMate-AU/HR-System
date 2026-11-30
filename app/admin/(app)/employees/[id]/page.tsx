@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { DocumentList } from "@/components/documents/document-list";
+import { UploadDialog } from "@/components/documents/upload-dialog";
 import { AccountPanel } from "@/components/employees/account-panel";
+import { AvatarUpload } from "@/components/employees/avatar-upload";
 import { EmploymentDetailsForm } from "@/components/employees/employment-details-form";
 import { PersonalDetailsForm } from "@/components/employees/personal-details-form";
 import { StatusBadge } from "@/components/employees/status-badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { listDocuments } from "@/lib/documents/queries";
 import { requireAdmin } from "@/lib/auth/guards";
 import { resendActivation, sendPasswordReset, setAccountStatus } from "@/lib/employees/account-actions";
 import { updateEmploymentDetails, updatePersonalDetailsAsAdmin } from "@/lib/employees/actions";
@@ -18,7 +22,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: employee?.fullName ?? "Employee not found" };
 }
 
-const TABS = ["personal", "employment", "account"] as const;
+const TABS = ["personal", "employment", "documents", "account"] as const;
 type Tab = (typeof TABS)[number];
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -31,7 +35,7 @@ export default async function EmployeeProfilePage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ tab?: string | string[]; notice?: string | string[] }>;
 }) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const employee = await getEmployeeProfile(id);
   if (!employee) notFound();
@@ -47,6 +51,8 @@ export default async function EmployeeProfilePage({
     .filter((d) => !d.archived_at || d.id === employee.department_id)
     .map((d) => ({ id: d.id, name: d.name, archived: !!d.archived_at }));
 
+  const documents = await listDocuments(employee.id);
+
   const emailFailed = first(query.notice) === EMAIL_FAILED_NOTICE && employee.status === "invited";
   const requested = first(query.tab);
   const tab: Tab = emailFailed
@@ -61,6 +67,7 @@ export default async function EmployeeProfilePage({
         <Link href="/employees" className="w-fit text-sm text-muted-foreground hover:text-foreground">
           Employees
         </Link>
+        <AvatarUpload employeeId={employee.id} name={employee.fullName} avatarPath={employee.avatar_path} />
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h1 className="text-xl font-semibold tracking-tight">{employee.fullName}</h1>
           <StatusBadge status={employee.status} />
@@ -87,6 +94,7 @@ export default async function EmployeeProfilePage({
         <TabsList>
           <TabsTrigger value="personal">Personal</TabsTrigger>
           <TabsTrigger value="employment">Employment</TabsTrigger>
+          <TabsTrigger value="documents">Documents</TabsTrigger>
           <TabsTrigger value="account">Account</TabsTrigger>
         </TabsList>
         <TabsContent value="personal" className="pt-2">
@@ -124,6 +132,13 @@ export default async function EmployeeProfilePage({
               probationMonths: str(employee.probation_months),
             }}
           />
+        </TabsContent>
+        <TabsContent value="documents" className="flex max-w-3xl flex-col gap-4 pt-2">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-medium">Documents</h2>
+            <UploadDialog employeeId={employee.id} triggerLabel="Upload document" />
+          </div>
+          <DocumentList documents={documents} mode="admin" employeeId={employee.id} displayTz={admin.displayTz} />
         </TabsContent>
         <TabsContent value="account" className="pt-2">
           <AccountPanel
