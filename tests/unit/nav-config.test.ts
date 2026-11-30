@@ -12,6 +12,7 @@ describe("nav config", () => {
     ]);
     expect(STAFF_NAV.map((i) => [i.href, i.label])).toEqual([
       ["/", "Home"],
+      ["/attendance", "Attendance"],
       ["/availability", "Availability"],
       ["/profile", "Profile"],
     ]);

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { PunchPanel } from "@/components/attendance/punch-panel";
 import { LiveClock } from "@/components/shell/live-clock";
+import { getAttendanceSnapshot } from "@/lib/attendance/queries";
 import { requireEmployee } from "@/lib/auth/guards";
 import { getMyOnboardingState } from "@/lib/onboarding/queries";
 import { embeddedDepartmentName } from "@/lib/settings/department-name";
@@ -25,6 +27,7 @@ export default async function StaffHomePage() {
 
   const awaitingReview = user.status === "onboarding" && !!(await getMyOnboardingState(user.id)).submittedAt;
 
+  const snap = await getAttendanceSnapshot(user.id);
   const now = new Date();
   const hour = Number(formatInZone(now, user.displayTz, "H"));
   const firstName = user.fullName.trim().split(/\s+/)[0] || user.fullName;
@@ -40,6 +43,13 @@ export default async function StaffHomePage() {
           <LiveClock timeZone={user.displayTz} showZone />
         </p>
       </div>
+      <PunchPanel state={snap.state} netMs={snap.netMs} breakMs={snap.breakMs} outstanding={snap.outstanding} />
+      <p className="text-sm">
+        <span className="text-muted-foreground">Today&apos;s availability: </span>
+        {snap.todayWindows.length
+          ? snap.todayWindows.map((w) => `${formatInZone(new Date(w.startsAt), user.displayTz, "h:mm a")} to ${formatInZone(new Date(w.endsAt), user.displayTz, "h:mm a")}`).join(", ")
+          : "None approved"}
+      </p>
       {awaitingReview ? (
         <p role="status" className="rounded-lg border bg-muted/40 px-3 py-2 text-sm">
           Your onboarding details have been submitted and are awaiting review.
