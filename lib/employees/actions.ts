@@ -34,6 +34,7 @@ export async function createEmployee(
       jobTitle: text(form, "jobTitle") ?? "",
       departmentId: text(form, "departmentId") ?? "",
       startDate: text(form, "startDate") ?? "",
+      engagementType: (text(form, "engagementType") ?? "employee") as "employee" | "contractor",
     },
     admin.id,
   );
@@ -54,6 +55,7 @@ export async function updateEmploymentDetails(
     jobTitle: text(form, "jobTitle"),
     departmentId: text(form, "departmentId"),
     employmentType: text(form, "employmentType"),
+    engagementType: text(form, "engagementType"),
     startDate: text(form, "startDate"),
     endDate: text(form, "endDate"),
     weeklyHours: text(form, "weeklyHours"),

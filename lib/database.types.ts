@@ -314,6 +314,7 @@ export type Database = {
           employee_code: string
           employment_type: Database["public"]["Enums"]["employment_type"] | null
           end_date: string | null
+          engagement_type: Database["public"]["Enums"]["engagement_type"]
           id: string
           job_title: string
           linkedin_url: string | null
@@ -349,6 +350,7 @@ export type Database = {
             | Database["public"]["Enums"]["employment_type"]
             | null
           end_date?: string | null
+          engagement_type?: Database["public"]["Enums"]["engagement_type"]
           id: string
           job_title: string
           linkedin_url?: string | null
@@ -384,6 +386,7 @@ export type Database = {
             | Database["public"]["Enums"]["employment_type"]
             | null
           end_date?: string | null
+          engagement_type?: Database["public"]["Enums"]["engagement_type"]
           id?: string
           job_title?: string
           linkedin_url?: string | null
@@ -412,6 +415,47 @@ export type Database = {
             foreignKeyName: "employees_id_fkey"
             columns: ["id"]
             isOneToOne: true
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          created_at: string
+          dedupe_key: string
+          id: string
+          kind: string
+          link: string | null
+          read_at: string | null
+          title: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          dedupe_key: string
+          id?: string
+          kind: string
+          link?: string | null
+          read_at?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          dedupe_key?: string
+          id?: string
+          kind?: string
+          link?: string | null
+          read_at?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "app_users"
             referencedColumns: ["id"]
           },
@@ -633,6 +677,56 @@ export type Database = {
         }
         Relationships: []
       }
+      outbound_messages: {
+        Row: {
+          attempts: number
+          channel: string
+          created_at: string
+          dedupe_key: string
+          id: string
+          last_error_code: string | null
+          next_attempt_at: string
+          payload: Json
+          status: string
+          template_key: string
+          to_user: string
+        }
+        Insert: {
+          attempts?: number
+          channel?: string
+          created_at?: string
+          dedupe_key: string
+          id?: string
+          last_error_code?: string | null
+          next_attempt_at?: string
+          payload?: Json
+          status?: string
+          template_key: string
+          to_user: string
+        }
+        Update: {
+          attempts?: number
+          channel?: string
+          created_at?: string
+          dedupe_key?: string
+          id?: string
+          last_error_code?: string | null
+          next_attempt_at?: string
+          payload?: Json
+          status?: string
+          template_key?: string
+          to_user?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outbound_messages_to_user_fkey"
+            columns: ["to_user"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rate_limits: {
         Row: {
           count: number
@@ -680,6 +774,16 @@ export type Database = {
       is_admin: {
         Args: Record<PropertyKey, never>
         Returns: boolean
+      }
+      notify: {
+        Args: {
+          p_user: string
+          p_kind: string
+          p_title: string
+          p_link: string
+          p_dedupe: string
+        }
+        Returns: string
       }
       rate_limit_hit: {
         Args: { p_key: string; p_limit: number; p_window_seconds: number }
@@ -732,6 +836,7 @@ export type Database = {
         | "casual"
         | "contractor"
         | "intern"
+      engagement_type: "employee" | "contractor"
       offer_status: "draft" | "issued" | "accepted" | "declined"
       token_kind: "activation" | "password_reset"
       user_role: "admin" | "employee"
@@ -877,6 +982,7 @@ export const Constants = {
         "contractor",
         "intern",
       ],
+      engagement_type: ["employee", "contractor"],
       offer_status: ["draft", "issued", "accepted", "declined"],
       token_kind: ["activation", "password_reset"],
       user_role: ["admin", "employee"],

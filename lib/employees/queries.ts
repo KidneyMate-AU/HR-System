@@ -12,6 +12,7 @@ export type EmployeeListFilter = {
   /** Leaving it out lists everyone except archived accounts; "all" includes them. */
   status?: AccountStatus | "all";
   departmentId?: string;
+  engagementType?: "employee" | "contractor";
 };
 
 export type EmployeeListRow = {
@@ -24,6 +25,7 @@ export type EmployeeListRow = {
   departmentName: string | null;
   status: AccountStatus;
   startDate: string;
+  engagementType: "employee" | "contractor";
 };
 
 export type EmployeeProfile = EmployeeRow & {
@@ -82,11 +84,12 @@ export async function listEmployees(filter: EmployeeListFilter): Promise<Employe
   let query = supabase
     .from("employees")
     .select(
-      "id, employee_code, preferred_name, job_title, start_date, department_id, departments(name), app_users!inner(full_name, username, status)",
+      "id, employee_code, engagement_type, preferred_name, job_title, start_date, department_id, departments(name), app_users!inner(full_name, username, status)",
     );
 
   if (filter.status === undefined) query = query.neq("app_users.status", "archived");
   else if (filter.status !== "all") query = query.eq("app_users.status", filter.status);
+  if (filter.engagementType) query = query.eq("engagement_type", filter.engagementType);
   if (filter.departmentId) {
     if (!UUID.test(filter.departmentId)) return [];
     query = query.eq("department_id", filter.departmentId);
@@ -116,6 +119,7 @@ export async function listEmployees(filter: EmployeeListFilter): Promise<Employe
       departmentName: row.departments?.name ?? null,
       status: row.app_users.status,
       startDate: row.start_date,
+      engagementType: row.engagement_type,
     }))
     .sort((a, b) => a.fullName.localeCompare(b.fullName, "en", { sensitivity: "base" }));
 }

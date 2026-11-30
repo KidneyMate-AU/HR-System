@@ -207,6 +207,7 @@ export async function createEmployeeRecord(
     job_title: v.jobTitle,
     department_id: v.departmentId,
     start_date: v.startDate,
+    engagement_type: v.engagementType,
   });
   if (employeeError) {
     await rollBackCreation(client, userId, { employee: false, appUser: true });

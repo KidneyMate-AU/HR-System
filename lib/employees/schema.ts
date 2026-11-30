@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { ENGAGEMENT_TYPES } from "@/lib/terms";
+
 export const EMPLOYMENT_TYPES = ["full_time", "part_time", "casual", "contractor", "intern"] as const;
 export const COMPENSATION_PERIODS = ["hourly", "monthly", "annual"] as const;
 
@@ -62,6 +64,7 @@ export const newEmployeeSchema = z.object({
   jobTitle,
   departmentId,
   startDate,
+  engagementType: z.enum(ENGAGEMENT_TYPES, "Choose a type.").default("employee"),
 });
 
 export type NewEmployeeInput = z.input<typeof newEmployeeSchema>;
@@ -72,6 +75,8 @@ export const employmentDetailsSchema = z
     jobTitle,
     departmentId,
     employmentType: z.enum(EMPLOYMENT_TYPES, "Choose an employment type."),
+    // Left alone when a form doesn't send it.
+    engagementType: z.enum(ENGAGEMENT_TYPES, "Choose a type.").optional(),
     startDate,
     endDate: z.preprocess(blankToUndefined, isoDate("Enter a valid end date.").optional()),
     weeklyHours: decimalField("Enter the weekly hours.").pipe(

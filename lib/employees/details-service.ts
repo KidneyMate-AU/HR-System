@@ -50,6 +50,7 @@ export async function updateEmploymentRecord(
       job_title: v.jobTitle,
       department_id: v.departmentId,
       employment_type: v.employmentType,
+      ...(v.engagementType ? { engagement_type: v.engagementType } : {}),
       start_date: v.startDate,
       end_date: v.endDate ?? null,
       weekly_hours: v.weeklyHours,

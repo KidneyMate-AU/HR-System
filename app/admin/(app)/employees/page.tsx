@@ -8,9 +8,9 @@ import { STATUS_LABELS } from "@/lib/employees/labels";
 import { listEmployees } from "@/lib/employees/queries";
 import { createServerSupabase } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Employees" };
+export const metadata: Metadata = { title: "People" };
 
-type SearchParams = { q?: string | string[]; status?: string | string[]; department?: string | string[] };
+type SearchParams = { q?: string | string[]; status?: string | string[]; department?: string | string[]; type?: string | string[] };
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
@@ -24,10 +24,12 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
   const q = first(params.q)?.trim() || undefined;
   const status = parseStatus(first(params.status));
   const departmentId = first(params.department) || undefined;
+  const type = first(params.type);
+  const engagementType = type === "employee" || type === "contractor" ? type : undefined;
 
   const supabase = await createServerSupabase();
   const [employees, depts] = await Promise.all([
-    listEmployees({ q, status, departmentId }),
+    listEmployees({ q, status, departmentId, engagementType }),
     supabase.from("departments").select("id, name, archived_at").order("name"),
   ]);
   if (depts.error) throw new Error(`Could not load departments: ${depts.error.message}`);
@@ -35,10 +37,10 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold tracking-tight">Employees</h1>
+        <h1 className="text-xl font-semibold tracking-tight">People</h1>
         <Link href="/employees/new" className={buttonVariants()}>
           <PlusIcon aria-hidden />
-          New employee
+          New person
         </Link>
       </div>
       <EmployeeTable

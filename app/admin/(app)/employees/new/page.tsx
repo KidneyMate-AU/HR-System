@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/auth/guards";
 import { createEmployee } from "@/lib/employees/actions";
 import { createServerSupabase } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "New employee" };
+export const metadata: Metadata = { title: "New person" };
 
 export default async function NewEmployeePage() {
   await requireAdmin();
@@ -20,9 +20,9 @@ export default async function NewEmployeePage() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <Link href="/employees" className="w-fit text-sm text-muted-foreground hover:text-foreground">
-          Employees
+          People
         </Link>
-        <h1 className="text-xl font-semibold tracking-tight">New employee</h1>
+        <h1 className="text-xl font-semibold tracking-tight">New person</h1>
       </div>
       {error ? (
         <p role="alert" className="text-sm text-destructive">
@@ -34,7 +34,7 @@ export default async function NewEmployeePage() {
           <Link href="/settings?tab=departments" className="underline underline-offset-4">
             Settings
           </Link>{" "}
-          before adding employees.
+          before adding people.
         </p>
       ) : (
         <NewEmployeeForm departments={data} action={createEmployee} />

@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { AttendanceRulesForm } from "@/components/settings/attendance-rules-form";
+import { parseAttendanceRules } from "@/lib/attendance/rules-config";
+import { updateAttendanceRules } from "@/lib/attendance/rules-actions";
 import { DepartmentsTable } from "@/components/settings/departments-table";
 import { IntegrationsTab } from "@/components/settings/integrations-tab";
 import { LogoUpload } from "@/components/settings/logo-upload";
@@ -53,12 +56,13 @@ export default async function AdminSettingsPage({
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
-      <Tabs defaultValue={["departments", "templates", "integrations"].includes(tab ?? "") ? tab : "organisation"}>
+      <Tabs defaultValue={["departments", "templates", "integrations", "attendance"].includes(tab ?? "") ? tab : "organisation"}>
         <TabsList>
           <TabsTrigger value="organisation">Organisation</TabsTrigger>
           <TabsTrigger value="departments">Departments</TabsTrigger>
           <TabsTrigger value="templates">Templates</TabsTrigger>
           <TabsTrigger value="integrations">Integrations</TabsTrigger>
+          <TabsTrigger value="attendance">Attendance</TabsTrigger>
         </TabsList>
         <TabsContent value="organisation" className="pt-2">
           {org.error || !org.data ? (
@@ -127,6 +131,9 @@ export default async function AdminSettingsPage({
         </TabsContent>
         <TabsContent value="integrations" className="pt-2">
           <IntegrationsTab emailConfigured={isEmailConfigured()} sendTestAction={sendTestEmail} />
+        </TabsContent>
+        <TabsContent value="attendance" className="pt-2">
+          <AttendanceRulesForm values={parseAttendanceRules(org.data?.attendance_rules)} action={updateAttendanceRules} />
         </TabsContent>
       </Tabs>
     </div>

@@ -44,6 +44,7 @@ describe("newEmployeeSchema", () => {
       jobTitle: "Nurse",
       departmentId: fixture.departmentId,
       startDate: "2026-12-01",
+      engagementType: "employee",
     });
   });
   it("rejects an employee code with a space", () => {

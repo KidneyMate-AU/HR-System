@@ -6,6 +6,7 @@ import { UploadDialog } from "@/components/documents/upload-dialog";
 import { AccountPanel } from "@/components/employees/account-panel";
 import { AvatarUpload } from "@/components/employees/avatar-upload";
 import { EmploymentDetailsForm } from "@/components/employees/employment-details-form";
+import { terms } from "@/lib/terms";
 import { OfferList } from "@/components/offers/offer-list";
 import { OnboardingReview } from "@/components/employees/onboarding-review";
 import { PersonalDetailsForm } from "@/components/employees/personal-details-form";
@@ -73,7 +74,7 @@ export default async function EmployeeProfilePage({
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <Link href="/employees" className="w-fit text-sm text-muted-foreground hover:text-foreground">
-          Employees
+          People
         </Link>
         <AvatarUpload employeeId={employee.id} name={employee.fullName} avatarPath={employee.avatar_path} />
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -86,7 +87,7 @@ export default async function EmployeeProfilePage({
             <dd className="font-medium text-foreground">{employee.username}</dd>
           </div>
           <div className="flex gap-1">
-            <dt>Employee ID</dt>
+            <dt>{terms(employee.engagement_type).person} ID</dt>
             <dd className="font-mono font-medium text-foreground">{employee.employee_code}</dd>
           </div>
           {employee.email ? (
@@ -103,7 +104,7 @@ export default async function EmployeeProfilePage({
           <TabsTrigger value="personal">Personal</TabsTrigger>
           <TabsTrigger value="employment">Employment</TabsTrigger>
           <TabsTrigger value="documents">Documents</TabsTrigger>
-          <TabsTrigger value="offers">Offers</TabsTrigger>
+          <TabsTrigger value="offers">{terms(employee.engagement_type).offer}s</TabsTrigger>
           <TabsTrigger value="account">Account</TabsTrigger>
           {onboarding ? <TabsTrigger value="onboarding">Onboarding</TabsTrigger> : null}
         </TabsList>
@@ -133,6 +134,7 @@ export default async function EmployeeProfilePage({
               jobTitle: employee.job_title,
               departmentId: employee.department_id,
               employmentType: str(employee.employment_type),
+              engagementType: employee.engagement_type,
               startDate: employee.start_date,
               endDate: str(employee.end_date),
               weeklyHours: str(employee.weekly_hours),

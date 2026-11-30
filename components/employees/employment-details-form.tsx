@@ -16,12 +16,14 @@ import {
 } from "@/components/ui/select";
 import type { ActionResult } from "@/lib/auth/actions";
 import { COMPENSATION_PERIOD_LABELS, EMPLOYMENT_TYPE_LABELS } from "@/lib/employees/labels";
+import { terms, ENGAGEMENT_TYPES } from "@/lib/terms";
 import { employmentDetailsSchema } from "@/lib/employees/schema";
 
 export type EmploymentDetailsValues = {
   jobTitle: string;
   departmentId: string;
   employmentType: string;
+  engagementType: string;
   startDate: string;
   endDate: string;
   weeklyHours: string;
@@ -38,8 +40,8 @@ type Props = {
   action: (prev: ActionResult | null, form: FormData) => Promise<ActionResult>;
 };
 
-type TextName = Exclude<keyof EmploymentDetailsValues, "departmentId" | "employmentType" | "compensationPeriod">;
-type SelectName = "departmentId" | "employmentType" | "compensationPeriod";
+type TextName = Exclude<keyof EmploymentDetailsValues, "departmentId" | "employmentType" | "engagementType" | "compensationPeriod">;
+type SelectName = "departmentId" | "employmentType" | "engagementType" | "compensationPeriod";
 
 // The raw resolver validates and hands back the strings as typed; the action parses them.
 const resolver = zodResolver(employmentDetailsSchema, undefined, {
@@ -127,6 +129,12 @@ export function EmploymentDetailsForm({ values, departments, action }: Props) {
       <FieldGroup>
         {text("jobTitle", "Job title")}
         {select("departmentId", "Department", departmentItems, "Choose a department")}
+        {select(
+          "engagementType",
+          "Type",
+          ENGAGEMENT_TYPES.map((t) => ({ value: t, label: terms(t).person })),
+          "Choose a type",
+        )}
         {select("employmentType", "Employment type", options(EMPLOYMENT_TYPE_LABELS), "Choose an employment type")}
         <div className="grid gap-4 sm:grid-cols-2">
           {text("startDate", "Start date", { type: "date" })}
