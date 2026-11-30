@@ -4,6 +4,7 @@ import { CheckCircle2Icon, CircleDashedIcon, ClockIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { isEmailConfigured } from "@/lib/email/send";
 import { requireAdmin } from "@/lib/auth/guards";
+import { getOverviewCounts } from "@/lib/attendance/admin-queries";
 import { getActionCounts } from "@/lib/onboarding/queries";
 import { createServerSupabase } from "@/lib/supabase/server";
 
@@ -14,15 +15,17 @@ type Row = { label: string; href?: string; detail: string; state: "done" | "todo
 export default async function AdminOverviewPage() {
   await requireAdmin();
   const supabase = await createServerSupabase();
-  const [actions, [org, depts]] = await Promise.all([
+  const [actions, live, [org, depts]] = await Promise.all([
     getActionCounts().catch(() => null),
+    getOverviewCounts().catch(() => null),
     Promise.all([
     supabase.from("org_settings").select("legal_name, signatory_name").maybeSingle(),
     supabase.from("departments").select("id", { count: "exact", head: true }).is("archived_at", null),
     ]),
   ]);
-  const actionRows = actions
+  const actionRows = actions && live
     ? [
+        { label: `Attendance exceptions (${live.exceptions})`, href: "/approvals", n: live.exceptions },
         { label: `Onboarding awaiting review (${actions.awaitingReview})`, href: "/employees?status=onboarding", n: actions.awaitingReview },
         { label: `Invited, not yet activated (${actions.invited})`, href: "/employees?status=invited", n: actions.invited },
       ].filter((r) => r.n > 0)
@@ -80,6 +83,11 @@ export default async function AdminOverviewPage() {
           </ul>
         )}
       </section>
+      {live ? (
+        <p className="text-sm text-muted-foreground">
+          <Link href="/attendance" className="underline">Working now: {live.working}. On break: {live.onBreak}.</Link>
+        </p>
+      ) : null}
       <section aria-labelledby="setup-status" className="flex flex-col gap-2">
         <h2 id="setup-status" className="text-sm font-medium text-muted-foreground">
           Setup status
