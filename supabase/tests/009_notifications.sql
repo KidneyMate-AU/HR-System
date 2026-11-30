@@ -18,9 +18,12 @@ select is((select count(*)::int from public.notifications), 1, 'a user sees only
 select is((select count(*)::int from public.notifications where user_id = :'b'), 0, 'a user cannot read another user''s notifications');
 select throws_ok($$update public.notifications set title = 'x'$$, '42501', null, 'a user cannot change title');
 select lives_ok($$update public.notifications set read_at = now()$$, 'a user can set read_at');
-select throws_ok(format($$select public.notify(%L, 'test', 'x', null, 'k9')$$, :'b'), '42501', null, 'a user cannot notify another employee');
-select lives_ok(format($$select public.notify(%L, 'test', 'x', null, 'k9')$$, :'adm'), 'a user can notify an admin');
+select throws_ok(format($$select public.notify(%L, 'test', 'x', null, 'k9')$$, :'adm'), '42501', null, 'authenticated cannot call notify');
 select tests.clear_authentication();
+
+set local role service_role;
+select throws_ok(format($$select public.notify(%L, 'test', 'x', '//evil.com', 'k8')$$, :'a'), '23514', null, 'an off-site link is rejected');
+reset role;
 
 select throws_ok($$set local role authenticated; select * from public.outbound_messages$$, '42501', null, 'outbox is service-role only');
 

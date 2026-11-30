@@ -17,7 +17,17 @@ export async function notifyUser(
   },
 ): Promise<void> {
   const db = createAdminSupabase();
-  const { data: id, error } = await db.rpc("notify", {
+  // Outbox first (its dedupe is idempotent), so a retry after a failure never loses the email.
+  if (n.email) {
+    const { error: qErr } = await db.from("outbound_messages").insert({
+      to_user: userId,
+      template_key: n.email.templateKey,
+      payload: n.email.values,
+      dedupe_key: `${userId}:${n.dedupeKey}`,
+    });
+    if (qErr && qErr.code !== "23505") throw new Error(`outbox insert failed: ${qErr.code ?? "error"}`);
+  }
+  const { error } = await db.rpc("notify", {
     p_user: userId,
     p_kind: n.kind,
     p_title: n.title,
@@ -25,12 +35,4 @@ export async function notifyUser(
     p_dedupe: n.dedupeKey,
   });
   if (error) throw new Error(`notify failed: ${error.code ?? "error"}`);
-  if (!id || !n.email) return; // duplicate event: nothing new to email
-  const { error: qErr } = await db.from("outbound_messages").insert({
-    to_user: userId,
-    template_key: n.email.templateKey,
-    payload: n.email.values,
-    dedupe_key: `${userId}:${n.dedupeKey}`,
-  });
-  if (qErr && qErr.code !== "23505") throw new Error(`outbox insert failed: ${qErr.code ?? "error"}`);
 }

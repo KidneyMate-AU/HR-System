@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Popover } from "@base-ui/react/popover";
 import { BellIcon } from "lucide-react";
@@ -17,7 +17,18 @@ const POLL_MS = 60_000;
 export function NotificationBell() {
   const [feed, setFeed] = useState<NotificationFeed>({ unread: 0, items: [] });
 
-  const refresh = useCallback(async () => setFeed(await fetchNotifications()), []);
+  const [open, setOpen] = useState(false);
+  const seq = useRef(0);
+
+  const refresh = useCallback(async () => {
+    const mine = ++seq.current;
+    try {
+      const next = await fetchNotifications();
+      if (mine === seq.current) setFeed(next); // drop stale responses
+    } catch {
+      // keep the last feed; the next poll retries
+    }
+  }, []);
 
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | undefined;
@@ -44,7 +55,7 @@ export function NotificationBell() {
   };
 
   return (
-    <Popover.Root>
+    <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
         render={
           <Button
@@ -103,7 +114,14 @@ export function NotificationBell() {
                           <span>{body}</span>
                         </Link>
                       ) : (
-                        <button type="button" className={cls} onClick={() => void readOne(n.id)}>
+                        <button
+                          type="button"
+                          className={cls}
+                          onClick={() => {
+                            setOpen(false);
+                            void readOne(n.id);
+                          }}
+                        >
                           <span>{body}</span>
                         </button>
                       )}
