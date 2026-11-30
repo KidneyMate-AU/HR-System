@@ -1,5 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { config } from "dotenv";
 import { expect, type Page } from "@playwright/test";
@@ -46,27 +45,43 @@ export function totpFor(secret: string, timestamp = Date.now()): string {
 
 // Supabase rejects a TOTP code it has already accepted, so never use one window twice.
 // The record lives in a file because Playwright may restart its worker between projects.
-const WINDOW_FILE = path.join(tmpdir(), "km-e2e-last-totp-window");
+// It sits in the gitignored test-results/ directory, so it is scoped to this checkout.
+const WINDOW_FILE = path.resolve(import.meta.dirname, "..", "test-results", ".totp-last-window");
+const PERIOD_MS = PERIOD_S * 1000;
+// A code with less than this left in its window could expire between fill and submit.
+const MIN_REMAINING_MS = 2500;
 
 function readLastWindow(): number {
   try {
-    return Number(readFileSync(WINDOW_FILE, "utf8")) || -1;
+    const value = Number(readFileSync(WINDOW_FILE, "utf8"));
+    return Number.isFinite(value) ? value : -1;
   } catch {
     return -1;
   }
 }
 
-/** A code from a 30 s window this process has not used yet, waiting for the next window if needed. */
+function writeLastWindow(window: number): void {
+  mkdirSync(path.dirname(WINDOW_FILE), { recursive: true });
+  writeFileSync(WINDOW_FILE, String(Math.max(window, readLastWindow())));
+}
+
+/**
+ * A code from a 30 s window not used before in this checkout's run, with at least
+ * MIN_REMAINING_MS left in it. Waits for a later window when needed, then generates
+ * the code for the exact moment it checked, so the code always matches the recorded window.
+ */
 export async function freshTotp(secret: string): Promise<string> {
-  const lastUsedWindow = readLastWindow();
-  let window = Math.floor(Date.now() / 1000 / PERIOD_S);
-  if (window <= lastUsedWindow) {
-    const wait = (lastUsedWindow + 1) * PERIOD_S * 1000 - Date.now() + 1500;
-    await new Promise((r) => setTimeout(r, Math.max(wait, 0)));
-    window = Math.floor(Date.now() / 1000 / PERIOD_S);
+  const lastUsed = readLastWindow();
+  for (;;) {
+    const now = Date.now();
+    const window = Math.floor(now / PERIOD_MS);
+    const remaining = (window + 1) * PERIOD_MS - now;
+    if (window > lastUsed && remaining >= MIN_REMAINING_MS) {
+      writeLastWindow(window);
+      return totpFor(secret, now);
+    }
+    await new Promise((r) => setTimeout(r, remaining + 250));
   }
-  writeFileSync(WINDOW_FILE, String(window));
-  return totpFor(secret);
 }
 
 export async function signInStaff(page: Page, username: string, password: string) {

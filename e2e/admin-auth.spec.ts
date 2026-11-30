@@ -17,15 +17,38 @@ const FACTORLESS = {
   password: "E2E-Factorless-Pass-99!",
 };
 
-async function deleteUserByEmail(email: string) {
+const SEED_ORG_NAME = "KidneyMate";
+
+/** Pages through every auth user, so a large local user table can't hide the account. */
+async function findAuthUserIdByEmail(email: string): Promise<string | null> {
   const client = serviceClient();
-  const { data } = await client.auth.admin.listUsers({ perPage: 200 });
-  for (const user of data?.users ?? []) {
-    if (user.email === email) {
-      await client.from("app_users").delete().eq("id", user.id);
-      await client.auth.admin.deleteUser(user.id);
-    }
+  const perPage = 200;
+  for (let page = 1; ; page++) {
+    const { data, error } = await client.auth.admin.listUsers({ page, perPage });
+    if (error) throw new Error(`Could not list auth users: ${error.message}`);
+    const match = data.users.find((u) => u.email?.toLowerCase() === email.toLowerCase());
+    if (match) return match.id;
+    if (data.users.length < perPage) return null;
   }
+}
+
+/** app_users references auth.users with ON DELETE RESTRICT: remove the profile row first. */
+async function deleteAdminById(userId: string): Promise<void> {
+  const client = serviceClient();
+  const { error: rowError } = await client.from("app_users").delete().eq("id", userId);
+  if (rowError) throw new Error(`Could not delete the app_users row: ${rowError.message}`);
+  const { error: authError } = await client.auth.admin.deleteUser(userId);
+  if (authError) throw new Error(`Could not delete the auth user: ${authError.message}`);
+}
+
+async function deleteUserByEmail(email: string): Promise<void> {
+  const userId = await findAuthUserIdByEmail(email);
+  if (userId) await deleteAdminById(userId);
+}
+
+async function deleteFinanceDepartments(): Promise<void> {
+  const { error } = await serviceClient().from("departments").delete().ilike("name", "finance");
+  if (error) throw new Error(`Could not delete Finance departments: ${error.message}`);
 }
 
 test.beforeEach(async () => {
@@ -33,14 +56,17 @@ test.beforeEach(async () => {
 });
 
 test.describe("admin sign-in and MFA", () => {
+  let factorlessId: string | null = null;
+
   test.beforeAll(async () => {
+    // A previous run that died mid-way may have left the account behind.
     await deleteUserByEmail(FACTORLESS.email);
-    await createAdminAccount(serviceClient(), FACTORLESS);
+    factorlessId = (await createAdminAccount(serviceClient(), FACTORLESS)).userId;
   });
 
   test.afterAll(async () => {
-    // app_users row first, then the auth user.
-    await deleteUserByEmail(FACTORLESS.email);
+    if (factorlessId) await deleteAdminById(factorlessId);
+    factorlessId = null;
   });
 
   test("password sign-in lands on /mfa and /settings is gated until the code is entered", async ({
@@ -62,11 +88,12 @@ test.describe("admin sign-in and MFA", () => {
     await expect(page.getByText("Setup key", { exact: true })).toBeVisible();
   });
 
-  test("a 13 hour old activity cookie sends the admin to the timeout notice", async ({
+  test("a fully signed-in admin with a 13 hour old activity cookie is timed out", async ({
     page,
     context,
   }) => {
-    await signInAdminPassword(page, SEED_ADMIN.email, SEED_ADMIN.password);
+    // Password, then TOTP, then the Overview: an aal2 session, as a real admin would have.
+    await signInAdmin(page);
     await context.addCookies([
       {
         name: IDLE_COOKIE,
@@ -79,7 +106,7 @@ test.describe("admin sign-in and MFA", () => {
     await expect(page.getByText(TIMEOUT_NOTICE)).toBeVisible();
   });
 
-  test("a missing activity cookie on a signed-in admin also times out", async ({
+  test("a missing activity cookie on a password-only admin session also times out", async ({
     page,
     context,
   }) => {
@@ -96,25 +123,26 @@ test.describe("signed-in admin", () => {
 
   let context: BrowserContext;
   let page: Page;
-  let originalOrgName = "";
   const orgName = `E2E Org ${Date.now()}`;
 
   test.beforeAll(async ({ browser }, testInfo) => {
     await resetRateLimits();
-    const client = serviceClient();
-    const { data } = await client.from("org_settings").select("org_name").single();
-    originalOrgName = data?.org_name ?? "KidneyMate";
-    await client.from("departments").delete().ilike("name", "finance");
+    // Leftovers from an interrupted run would make "Finance" a duplicate.
+    await deleteFinanceDepartments();
 
     context = await browser.newContext(testInfo.project.use);
     page = await context.newPage();
   });
 
   test.afterAll(async () => {
-    const client = serviceClient();
-    await client.from("org_settings").update({ org_name: originalOrgName }).eq("id", true);
-    await client.from("departments").delete().ilike("name", "finance");
+    // Restore the seed value rather than whatever an earlier failed run may have left.
+    const { error } = await serviceClient()
+      .from("org_settings")
+      .update({ org_name: SEED_ORG_NAME })
+      .eq("id", true);
+    await deleteFinanceDepartments();
     await context.close();
+    if (error) throw new Error(`Could not restore the organisation name: ${error.message}`);
   });
 
   test("full flow: password, MFA code, Overview, and the session survives a reload", async () => {

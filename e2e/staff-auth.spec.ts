@@ -13,6 +13,11 @@ test("staff sign-in is case-insensitive and lands on Home", async ({ page }) => 
   );
 });
 
+test("a username with surrounding spaces still signs in", async ({ page }) => {
+  await signInStaff(page, "  JohnSmith  ", SEED_EMPLOYEE_PASSWORD);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("John");
+});
+
 test("the session persists in a new page and the cookie is long-lived and host-only", async ({
   page,
   context,

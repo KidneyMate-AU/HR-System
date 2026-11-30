@@ -9,7 +9,7 @@ Items follow the phases in section 25 of [requirements.md](requirements.md). A t
 - [x] **Database architecture.** Foundation schema with RLS on every table, security-definer helpers, audit trigger and rate-limit table.
   Verified by `supabase/tests/001_rls.sql`, `supabase/tests/002_rate_limit.sql`, `tests/integration/settings-actions.test.ts` and `tests/integration/bootstrap.test.ts`.
 - [x] **Authentication and authorisation.**
-  - Staff username sign-in, case-insensitive, suspended accounts refused with the generic error, throttled: `tests/integration/auth-actions.test.ts`, `tests/unit/username.test.ts`, `tests/unit/guard-decision.test.ts`, `e2e/staff-auth.spec.ts`.
+  - Staff username sign-in, case-insensitive and trimmed, suspended accounts refused with the generic error, throttled: `tests/integration/auth-actions.test.ts`, `tests/unit/username.test.ts`, `tests/unit/guard-decision.test.ts`, `e2e/staff-auth.spec.ts`.
   - Persistent staff session (cookie of 30 days, host-only): `tests/unit/cookie-options.test.ts`, `e2e/staff-auth.spec.ts`.
   - Admin email sign-in with mandatory TOTP, `/mfa` gate, QR enrolment for an admin without a factor: `e2e/admin-auth.spec.ts`.
   - Admin 12 hour idle timeout, including a missing activity cookie: `tests/unit/portal.test.ts`, `e2e/admin-auth.spec.ts`.
@@ -77,6 +77,6 @@ Run on 2026-11-30 against the local Supabase (API port 55321, database port 5532
 | `npm test` | 9 files, 53 tests passed |
 | `npm run test:integration` | 3 files, 13 tests passed |
 | `supabase test db` | 3 files, 27 assertions passed |
-| `npm run test:e2e` | 34 tests passed (17 specs on `chromium` desktop, 17 on `mobile` Pixel 7; `workers: 1`) |
+| `npm run test:e2e` | 36 tests passed (18 specs on `chromium` desktop, 18 on `mobile` Pixel 7; `workers: 1`) |
 
-End-to-end specs: `e2e/staff-auth.spec.ts` (5), `e2e/admin-auth.spec.ts` (7), `e2e/portal-isolation.spec.ts` (5), each run on both projects.
+End-to-end specs: `e2e/staff-auth.spec.ts` (6), `e2e/admin-auth.spec.ts` (7), `e2e/portal-isolation.spec.ts` (5), each run on both projects.

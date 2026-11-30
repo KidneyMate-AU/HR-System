@@ -60,7 +60,7 @@ npm run dev
 | `npm run test:e2e` | Playwright end-to-end tests. It builds and starts the app itself on port 3000, so stop any dev server first. Run `npx playwright install chromium` once beforehand. |
 | `npm run admin:create` | Create an administrator account (see below) |
 
-The integration, database and end-to-end tests all use the same local database. The end-to-end tests remove what they create.
+The integration, database and end-to-end tests all use the same local database. The end-to-end tests remove what they create, except audit rows: e2e and integration runs leave `audit_log` rows in the local database, because the audit log is append-only by design.
 
 ## Local test accounts
 
