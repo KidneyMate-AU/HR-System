@@ -1,7 +1,84 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { CheckCircle2Icon, CircleDashedIcon, ClockIcon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { requireAdmin } from "@/lib/auth/guards";
+import { createServerSupabase } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Overview" };
 
-export default function AdminOverviewPage() {
-  return <h1>Overview</h1>;
+type Row = { label: string; href: string; detail: string; state: "done" | "todo" | "waiting" };
+
+export default async function AdminOverviewPage() {
+  await requireAdmin();
+  const supabase = await createServerSupabase();
+  const [org, depts] = await Promise.all([
+    supabase.from("org_settings").select("legal_name, signatory_name").maybeSingle(),
+    supabase.from("departments").select("id", { count: "exact", head: true }).is("archived_at", null),
+  ]);
+
+  const loadFailed = !!org.error || !!depts.error;
+  const orgDone = !!org.data?.legal_name?.trim() && !!org.data?.signatory_name?.trim();
+  const deptCount = depts.count ?? 0;
+
+  const rows: Row[] = [
+    {
+      label: "Organisation details",
+      href: "/settings",
+      detail: orgDone ? "Legal name and signatory set" : "Legal name and signatory needed",
+      state: orgDone ? "done" : "todo",
+    },
+    {
+      label: "Departments",
+      href: "/settings?tab=departments",
+      detail: deptCount > 0 ? `${deptCount} active` : "Add at least one department",
+      state: deptCount > 0 ? "done" : "todo",
+    },
+    ...["Google Drive", "Resend", "Discord"].map<Row>((label) => ({
+      label,
+      href: "/settings",
+      detail: "Awaiting configuration",
+      state: "waiting",
+    })),
+  ];
+
+  return (
+    <div className="flex max-w-2xl flex-col gap-4">
+      <h1 className="text-xl font-semibold tracking-tight">Overview</h1>
+      <section aria-labelledby="setup-status" className="flex flex-col gap-2">
+        <h2 id="setup-status" className="text-sm font-medium text-muted-foreground">
+          Setup status
+        </h2>
+        {loadFailed ? (
+          <p role="alert" className="text-sm text-destructive">
+            Couldn&apos;t load setup status. Refresh to try again.
+          </p>
+        ) : (
+          <ul className="divide-y rounded-lg border">
+            {rows.map((row) => (
+              <li key={row.label}>
+                <Link
+                  href={row.href}
+                  className="flex items-center gap-3 px-3 py-2.5 text-sm outline-none hover:bg-muted/50 focus-visible:bg-muted/50"
+                >
+                  {row.state === "done" ? (
+                    <CheckCircle2Icon aria-hidden className="size-4 text-primary" />
+                  ) : row.state === "todo" ? (
+                    <CircleDashedIcon aria-hidden className="size-4 text-muted-foreground" />
+                  ) : (
+                    <ClockIcon aria-hidden className="size-4 text-muted-foreground" />
+                  )}
+                  <span className="font-medium">{row.label}</span>
+                  <span className="ml-auto flex items-center gap-2 text-muted-foreground">
+                    {row.detail}
+                    {row.state === "done" ? <Badge variant="secondary">Done</Badge> : null}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
 }

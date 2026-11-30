@@ -1,7 +1,62 @@
 import type { Metadata } from "next";
+import { LiveClock } from "@/components/shell/live-clock";
+import { requireEmployee } from "@/lib/auth/guards";
+import { embeddedDepartmentName } from "@/lib/settings/department-name";
+import { createServerSupabase } from "@/lib/supabase/server";
+import { formatInZone } from "@/lib/time/zones";
 
 export const metadata: Metadata = { title: "Home" };
 
-export default function StaffHomePage() {
-  return <h1>Home</h1>;
+function greeting(hour: number): string {
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+export default async function StaffHomePage() {
+  const user = await requireEmployee();
+  const supabase = await createServerSupabase();
+  const { data: emp, error } = await supabase
+    .from("employees")
+    .select("employee_code, job_title, departments(name)")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  const now = new Date();
+  const hour = Number(formatInZone(now, user.displayTz, "H"));
+  const firstName = user.fullName.trim().split(/\s+/)[0] || user.fullName;
+
+  return (
+    <div className="flex max-w-2xl flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-xl font-semibold tracking-tight">
+          {greeting(hour)}, {firstName}
+        </h1>
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <span>{formatInZone(now, user.displayTz, "EEEE, d MMMM yyyy")}</span>
+          <LiveClock timeZone={user.displayTz} />
+        </p>
+      </div>
+      {error || !emp ? (
+        <p role="alert" className="text-sm text-muted-foreground">
+          Your employee record isn&apos;t available yet. Please contact your administrator.
+        </p>
+      ) : (
+        <dl className="grid grid-cols-1 gap-3 rounded-lg border p-3 text-sm sm:grid-cols-3">
+          <Item label="Job title" value={emp.job_title} />
+          <Item label="Department" value={embeddedDepartmentName(emp.departments)} />
+          <Item label="Employee ID" value={emp.employee_code} />
+        </dl>
+      )}
+    </div>
+  );
+}
+
+function Item({ label, value }: { label: string; value?: string | null }) {
+  return (
+    <div>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="font-medium">{value || "—"}</dd>
+    </div>
+  );
 }

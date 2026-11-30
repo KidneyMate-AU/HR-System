@@ -1,0 +1,58 @@
+import type { Metadata } from "next";
+import { SignOutButton } from "@/components/shell/sign-out-button";
+import { TimezoneSelect } from "@/components/shell/timezone-select";
+import { requireEmployee } from "@/lib/auth/guards";
+import { embeddedDepartmentName } from "@/lib/settings/department-name";
+import { createServerSupabase } from "@/lib/supabase/server";
+import { formatInZone } from "@/lib/time/zones";
+
+export const metadata: Metadata = { title: "Profile" };
+
+export default async function StaffProfilePage() {
+  const user = await requireEmployee();
+  const supabase = await createServerSupabase();
+  const { data: emp, error } = await supabase
+    .from("employees")
+    .select("employee_code, start_date, departments(name)")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  const startDate = emp?.start_date
+    ? formatInZone(new Date(`${emp.start_date}T00:00:00Z`), "Asia/Dhaka", "d MMMM yyyy")
+    : null;
+
+  return (
+    <div className="flex max-w-2xl flex-col gap-5">
+      <h1 className="text-xl font-semibold tracking-tight">Profile</h1>
+      <dl className="grid grid-cols-1 gap-3 rounded-lg border p-3 text-sm sm:grid-cols-2">
+        <Item label="Full name" value={user.fullName} />
+        <Item label="Username" value={user.username} />
+        <Item label="Email" value={user.email} />
+        <Item label="Employee ID" value={emp?.employee_code} />
+        <Item label="Department" value={embeddedDepartmentName(emp?.departments)} />
+        <Item label="Start date" value={startDate} />
+      </dl>
+      {error || !emp ? (
+        <p role="alert" className="text-sm text-muted-foreground">
+          Your employee record isn&apos;t available yet. Please contact your administrator.
+        </p>
+      ) : null}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <span className="text-xs text-muted-foreground">Display time zone</span>
+          <TimezoneSelect value={user.displayTz} />
+        </div>
+        <SignOutButton />
+      </div>
+    </div>
+  );
+}
+
+function Item({ label, value }: { label: string; value?: string | null }) {
+  return (
+    <div>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="break-words font-medium">{value || "—"}</dd>
+    </div>
+  );
+}
