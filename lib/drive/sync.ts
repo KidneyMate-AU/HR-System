@@ -25,6 +25,10 @@ async function latestRevision(db: Db, id: string): Promise<string | null> {
   return data?.id ?? null;
 }
 
+function must(r: { error: { message: string } | null }): void {
+  if (r.error) throw r.error;
+}
+
 const one = <T>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? (v[0] ?? null) : (v ?? null));
 
 /** Only name, department, date, summary and links go to Drive (never HR or attendance records). */
@@ -64,63 +68,67 @@ export async function syncWorkUpdate(id: string, deps: SyncDeps = {}): Promise<S
   try {
     const ctx = deps.drive === undefined ? await getDriveContext() : deps.drive;
     if (!ctx) {
-      await db.from("work_updates").update({ drive_status: "not_configured" }).eq("id", id);
+      must(await db.from("work_updates").update({ drive_status: "not_configured" }).eq("id", id));
       return "not_configured";
     }
-    const { data: u } = await db
-      .from("work_updates")
-      .select(
-        "id, work_date, status, summary, links, drive_summary_file_id, employees(employee_code, app_users(full_name), departments(name)), work_update_attachments(id, storage_path, file_name, mime_type, drive_file_id)",
-      )
-      .eq("id", id)
-      .maybeSingle();
-    if (!u) return "skipped";
-    const revisionAtStart = await latestRevision(db, id);
-    await db.from("work_updates").update({ drive_status: "queued" }).eq("id", id).neq("drive_status", "synced");
+    // Claim the job: only one caller (after(), cron, retry) wins a due job; the others return.
+    const { data: claimed, error: claimError } = await db
+      .from("drive_sync_jobs")
+      .update({ next_attempt_at: new Date(Date.now() + CLAIM_MS).toISOString() })
+      .eq("work_update_id", id)
+      .eq("status", "queued")
+      .lte("next_attempt_at", new Date().toISOString())
+      .select("attempts");
+    if (claimError) throw claimError;
+    if (!claimed?.length) return "skipped";
+    const attemptsBefore = claimed[0]!.attempts;
 
     try {
+      const { data: u, error: readError } = await db
+        .from("work_updates")
+        .select(
+          "id, work_date, status, summary, links, drive_summary_file_id, employees(employee_code, app_users(full_name), departments(name)), work_update_attachments(id, storage_path, file_name, mime_type, drive_file_id)",
+        )
+        .eq("id", id)
+        .maybeSingle();
+      if (readError) throw readError;
+      if (!u) return "skipped";
+      const revisionAtStart = await latestRevision(db, id);
+      must(await db.from("work_updates").update({ drive_status: "queued" }).eq("id", id).neq("drive_status", "synced"));
+
       const emp = one(u.employees);
       const fullName = one(emp?.app_users)?.full_name ?? "Unknown";
+      const department = one(emp?.departments)?.name ?? "Unknown";
       const folderId = await resolveFolder(
         db,
         ctx.drive,
         ctx.rootFolderId,
-        buildFolderSegments({
-          workDate: u.work_date,
-          department: one(emp?.departments)?.name ?? "Unknown",
-          fullName: fullName,
-          code: emp?.employee_code ?? "Unknown",
-        }),
+        buildFolderSegments({ workDate: u.work_date, department, fullName, code: emp?.employee_code ?? "Unknown" }),
       );
       const md = summaryMarkdown({
-        fullName: fullName,
-        department: one(emp?.departments)?.name ?? "Unknown",
+        fullName,
+        department,
         workDate: u.work_date,
         status: u.status,
         summary: u.summary,
         links: (Array.isArray(u.links) ? u.links : []).filter((l): l is string => typeof l === "string"),
       });
-      let fileId = u.drive_summary_file_id;
-      if (fileId) {
-        await ctx.drive.updateFile(fileId, "text/markdown", md);
+      if (u.drive_summary_file_id) {
+        await ctx.drive.updateFile(u.drive_summary_file_id, "text/markdown", md);
       } else {
-        fileId = await ctx.drive.createFile(folderId, "work-update.md", "text/markdown", md);
+        const fileId = await ctx.drive.createFile(folderId, "work-update.md", "text/markdown", md);
         // Persist at once, so a later failure retries as an update rather than a second file.
-        await db.from("work_updates").update({ drive_summary_file_id: fileId, drive_folder_id: folderId }).eq("id", id);
+        must(await db.from("work_updates").update({ drive_summary_file_id: fileId, drive_folder_id: folderId }).eq("id", id));
       }
 
       for (const a of u.work_update_attachments) {
         if (!a.drive_file_id) {
           const { data: blob, error } = await db.storage.from(STAGING).download(a.storage_path);
           if (error || !blob) throw new Error("staging_read");
-          const driveId = await ctx.drive.createFile(
-            folderId,
-            a.file_name,
-            a.mime_type,
-            Buffer.from(await blob.arrayBuffer()),
-          );
-          await db.from("work_update_attachments").update({ drive_file_id: driveId }).eq("id", a.id);
+          const driveId = await ctx.drive.createFile(folderId, a.file_name, a.mime_type, Buffer.from(await blob.arrayBuffer()));
+          must(await db.from("work_update_attachments").update({ drive_file_id: driveId }).eq("id", a.id));
         }
+        // Reached only once drive_file_id is persisted; a failed removal just leaves a staged copy.
         await db.storage.from(STAGING).remove([a.storage_path]);
       }
 
@@ -131,23 +139,33 @@ export async function syncWorkUpdate(id: string, deps: SyncDeps = {}): Promise<S
         .eq("work_update_id", id)
         .is("drive_file_id", null);
       const unchanged = (await latestRevision(db, id)) === revisionAtStart && !unsent;
-      await db.from("work_updates").update({ drive_status: unchanged ? "synced" : "queued" }).eq("id", id);
-      if (unchanged) await db.from("drive_sync_jobs").update({ status: "done", last_error_code: null }).eq("work_update_id", id);
+      must(await db.from("work_updates").update({ drive_status: unchanged ? "synced" : "queued" }).eq("id", id));
+      must(
+        await db
+          .from("drive_sync_jobs")
+          .update(
+            unchanged
+              ? { status: "done", last_error_code: null }
+              : { status: "queued", attempts: 0, next_attempt_at: new Date().toISOString() },
+          )
+          .eq("work_update_id", id),
+      );
       return unchanged ? "synced" : "skipped";
     } catch (e) {
       const code = ((e as { code?: unknown }).code ?? (e as Error).message ?? "error").toString().slice(0, 60);
-      const { data: job } = await db.from("drive_sync_jobs").select("attempts").eq("work_update_id", id).maybeSingle();
-      const attempts = (job?.attempts ?? 0) + 1;
-      await db
-        .from("drive_sync_jobs")
-        .update({
-          attempts,
-          last_error_code: code,
-          status: attempts >= MAX_ATTEMPTS ? "failed" : "queued",
-          next_attempt_at: new Date(Date.now() + backoffMs(attempts)).toISOString(),
-        })
-        .eq("work_update_id", id);
-      await db.from("work_updates").update({ drive_status: "failed" }).eq("id", id);
+      const attempts = attemptsBefore + 1;
+      must(
+        await db
+          .from("drive_sync_jobs")
+          .update({
+            attempts,
+            last_error_code: code,
+            status: attempts >= MAX_ATTEMPTS ? "failed" : "queued",
+            next_attempt_at: new Date(Date.now() + backoffMs(attempts)).toISOString(),
+          })
+          .eq("work_update_id", id),
+      );
+      must(await db.from("work_updates").update({ drive_status: "failed" }).eq("id", id));
       return "failed";
     }
   } catch (e) {
@@ -164,20 +182,12 @@ export async function drainDriveJobs(limit = 10, deps: SyncDeps = {}): Promise<{
   if (!drive) return out;
   const { data: jobs } = await db
     .from("drive_sync_jobs")
-    .select("work_update_id, next_attempt_at")
+    .select("work_update_id")
     .eq("status", "queued")
     .lte("next_attempt_at", new Date().toISOString())
     .order("next_attempt_at")
     .limit(limit);
   for (const j of jobs ?? []) {
-    const { data: claimed } = await db
-      .from("drive_sync_jobs")
-      .update({ next_attempt_at: new Date(Date.now() + CLAIM_MS).toISOString() })
-      .eq("work_update_id", j.work_update_id)
-      .eq("status", "queued")
-      .eq("next_attempt_at", j.next_attempt_at)
-      .select("work_update_id");
-    if (!claimed?.length) continue;
     const r = await syncWorkUpdate(j.work_update_id, { db, drive });
     if (r === "synced") out.synced++;
     else if (r === "failed") out.failed++;

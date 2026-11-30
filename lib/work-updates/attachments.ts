@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ActionResult } from "@/lib/auth/actions";
 import type { Database } from "@/lib/database.types";
 import { validateAttachmentClient as validateAttachment, ATTACHMENT_EXT } from "./rules";
+import { getDriveContext } from "@/lib/drive/connect";
 import { signPending, verifyPending } from "@/lib/documents/pending";
 
 type Db = SupabaseClient<Database>;
@@ -83,5 +84,9 @@ export async function finalizeAttachment(db: Db, userId: string, pendingId: stri
   await db
     .from("drive_sync_jobs")
     .upsert({ work_update_id: p.documentId, status: "queued", attempts: 0, next_attempt_at: new Date().toISOString(), last_error_code: null }, { onConflict: "work_update_id" });
+  // Mark queued only when Drive is connected; otherwise the status stays not_configured.
+  if (await getDriveContext().catch(() => null)) {
+    await db.from("work_updates").update({ drive_status: "queued" }).eq("id", p.documentId);
+  }
   return { ok: true };
 }

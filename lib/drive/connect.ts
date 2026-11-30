@@ -20,20 +20,27 @@ function oauthClient(): OAuth2Client {
   return new OAuth2Client(process.env.GOOGLE_CLIENT_ID, process.env.GOOGLE_CLIENT_SECRET, redirectUri());
 }
 
-const stateMac = (nonce: string, userId: string) =>
-  createHmac("sha256", process.env.APP_ENCRYPTION_KEY ?? "").update(`${nonce}.${userId}`).digest("base64url");
+const STATE_MAX_AGE_MS = 10 * 60_000;
 
-/** A cookie-bound CSRF state: nonce.hmac(nonce, admin id). */
-export function newState(userId: string): string {
-  const nonce = randomBytes(16).toString("base64url");
-  return `${nonce}.${stateMac(nonce, userId)}`;
+function stateMac(body: string, userId: string): string {
+  const key = process.env.APP_ENCRYPTION_KEY;
+  if (!key || key.length < 32) throw new Error("APP_ENCRYPTION_KEY is not set (or shorter than 32 characters).");
+  return createHmac("sha256", key).update(`${body}.${userId}`).digest("base64url");
 }
 
-export function stateValid(cookie: string | undefined, param: string | null, userId: string): boolean {
+/** A cookie-bound CSRF state: iat.nonce.hmac(iat.nonce, admin id). */
+export function newState(userId: string, now: number = Date.now()): string {
+  const body = `${now}.${randomBytes(16).toString("base64url")}`;
+  return `${body}.${stateMac(body, userId)}`;
+}
+
+export function stateValid(cookie: string | undefined, param: string | null, userId: string, now: number = Date.now()): boolean {
   if (!cookie || !param || cookie !== param) return false;
-  const [nonce, mac] = param.split(".");
-  if (!nonce || !mac) return false;
-  const want = Buffer.from(stateMac(nonce, userId));
+  const [iat, nonce, mac] = param.split(".");
+  if (!iat || !nonce || !mac) return false;
+  const age = now - Number(iat);
+  if (!Number.isFinite(age) || age < 0 || age > STATE_MAX_AGE_MS) return false;
+  const want = Buffer.from(stateMac(`${iat}.${nonce}`, userId));
   const got = Buffer.from(mac);
   return want.length === got.length && timingSafeEqual(want, got);
 }

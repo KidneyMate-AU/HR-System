@@ -16,6 +16,7 @@ let client: SupabaseClient<Database>;
 let today: string;
 let wuId: string;
 
+let globalN = 0; // unique ids across fakes, like Drive
 class FakeDrive implements DriveClient {
   folders: string[] = [];
   files = new Map<string, string>();
@@ -27,11 +28,11 @@ class FakeDrive implements DriveClient {
   async createFolder(parent: string, name: string) {
     this.check();
     this.folders.push(`${parent}/${name}`);
-    return `f${++this.n}`;
+    return `f${++globalN}`;
   }
   async createFile(_p: string, name: string, _m: string, body: Buffer | string) {
     this.check();
-    const id = `file${++this.n}`;
+    const id = `file${++globalN}`;
     this.files.set(id, `${name}:${body.toString().slice(0, 200)}`);
     return id;
   }
@@ -59,8 +60,15 @@ async function save(summary: string) {
   return data!;
 }
 
-const sync = (drive: FakeDrive | null) =>
-  syncWorkUpdate(wuId, { db, drive: drive && { drive, rootFolderId: ROOT } });
+const due = () =>
+  db
+    .from("drive_sync_jobs")
+    .update({ status: "queued", attempts: 0, next_attempt_at: new Date(Date.now() - 1000).toISOString() })
+    .eq("work_update_id", wuId);
+const sync = async (drive: FakeDrive | null) => {
+  await due();
+  return syncWorkUpdate(wuId, { db, drive: drive && { drive, rootFolderId: ROOT } });
+};
 const row = async () =>
   (await db.from("work_updates").select("drive_status, drive_summary_file_id").eq("id", wuId).single()).data!;
 
@@ -117,7 +125,8 @@ describe("Drive sync", () => {
     expect((await row()).drive_status).toBe("failed");
     const { data: job } = await db.from("drive_sync_jobs").select("attempts, last_error_code").eq("work_update_id", wuId).single();
     expect(job).toEqual({ attempts: 1, last_error_code: "drive_down" });
-    await db.from("drive_sync_jobs").update({ next_attempt_at: new Date().toISOString() }).eq("work_update_id", wuId);
+    const { data: j2 } = await db.from("drive_sync_jobs").select("next_attempt_at").eq("work_update_id", wuId).single();
+    expect(new Date(j2!.next_attempt_at).getTime()).toBeGreaterThan(Date.now());
     drive.fail = false;
     expect(await sync(drive)).toBe("synced");
   });
@@ -139,6 +148,16 @@ describe("Drive sync", () => {
     expect(drive.files.get(id)).toContain("Did more things");
   });
 
+  it("concurrent syncs claim the job once and write one summary file", async () => {
+    await db.from("work_updates").update({ drive_summary_file_id: null }).eq("id", wuId);
+    await due();
+    const drive = new FakeDrive();
+    const run = () => syncWorkUpdate(wuId, { db, drive: { drive, rootFolderId: ROOT } });
+    const results = await Promise.all([run(), run()]);
+    expect(results.sort()).toEqual(["skipped", "synced"]);
+    expect([...drive.files.values()].filter((f) => f.startsWith("work-update.md"))).toHaveLength(1);
+  });
+
   it("uploads an attachment once and deletes its staging object", async () => {
     const body = Buffer.from("a,b\n1,2\n");
     const prep = await prepareAttachment(db, userId, {
@@ -154,8 +173,10 @@ describe("Drive sync", () => {
     expect((await finalizeAttachment(db, userId, prep.pendingId!)).ok).toBe(true);
 
     const drive = new FakeDrive();
+    await due();
     expect(await drainDriveJobs(10, { db, drive: { drive, rootFolderId: ROOT } })).toMatchObject({ synced: 1 });
     expect(await sync(drive)).toBe("synced");
+    console.log("FILES", JSON.stringify([...drive.files.values()]), JSON.stringify((await db.from("work_update_attachments").select("drive_file_id").eq("work_update_id", wuId)).data));
     expect([...drive.files.values()].filter((f) => f.startsWith("data.csv"))).toHaveLength(1);
     const { data: att } = await db.from("work_update_attachments").select("drive_file_id").eq("work_update_id", wuId).single();
     expect(att!.drive_file_id).toBeTruthy();

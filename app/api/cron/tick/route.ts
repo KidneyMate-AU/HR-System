@@ -16,8 +16,19 @@ function authorised(req: NextRequest): boolean {
 // Phase 3's attendance evaluation joins when it merges.
 async function tick(req: NextRequest) {
   if (!authorised(req)) return new NextResponse("Unauthorized", { status: 401 });
-  const outbox = await drainOutbox();
-  return NextResponse.json({ outbox, drive: await drainDriveJobs(10) });
+  let outbox: unknown = { error: true };
+  let drive: unknown = { error: true };
+  try {
+    outbox = await drainOutbox();
+  } catch (e) {
+    console.error("Outbox drain failed:", (e as Error).message);
+  }
+  try {
+    drive = await drainDriveJobs(10);
+  } catch (e) {
+    console.error("Drive drain failed:", (e as Error).message);
+  }
+  return NextResponse.json({ outbox, drive });
 }
 
 export const GET = tick;

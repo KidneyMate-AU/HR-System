@@ -25,3 +25,17 @@ describe("parseLinks", () => {
     expect(parseLinks("nope").ok).toBe(false);
   });
 });
+
+describe("oauth state", () => {
+  it("is bound to the user and expires after 10 minutes", async () => {
+    process.env.APP_ENCRYPTION_KEY = "unit-test-key-".padEnd(40, "x");
+    const { newState, stateValid } = await import("@/lib/drive/connect");
+    const t = 1_000_000;
+    const s = newState("u1", t);
+    expect(stateValid(s, s, "u1", t + 1000)).toBe(true);
+    expect(stateValid(s, s, "u2", t + 1000)).toBe(false);
+    expect(stateValid(s, s, "u1", t + 11 * 60_000)).toBe(false);
+    delete process.env.APP_ENCRYPTION_KEY;
+    expect(() => newState("u1")).toThrow();
+  });
+});
