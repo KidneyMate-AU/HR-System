@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { ActionResult } from "@/lib/auth/actions";
 import { getCurrentAppUser } from "@/lib/auth/guards";
+import { isAuthServiceError, RATE_LIMIT_MESSAGE, SIGN_IN_UNAVAILABLE } from "@/lib/auth/messages";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { createServerSupabase } from "@/lib/supabase/server";
 
@@ -11,18 +12,24 @@ export type MfaState =
   | { kind: "enroll"; factorId: string; qrCode: string; secret: string }
   | { kind: "challenge"; factorId: string };
 
+/** What the MFA panel loads: a state to show, or an infrastructure failure to offer a retry for. */
+export type MfaLoadResult = MfaState | { kind: "error"; error: string };
+
 const CODE_FAILED = "That code didn't work. Check your authenticator app and try again.";
-const RATE_LIMIT_MESSAGE = "Too many attempts. Please wait a few minutes and try again.";
 
 const verifySchema = z.object({
   factorId: z.uuid(),
   code: z.string().regex(/^\d{6}$/),
 });
 
-/** Every MFA action runs only for a signed-in, active admin; anyone else goes back to sign-in. */
-async function requireSignedInAdmin(): Promise<string> {
+/**
+ * Every MFA action runs only for a signed-in, active admin; anyone else goes back to sign-in.
+ * Returns null for "not allowed" and throws on an infrastructure failure, so callers can
+ * catch the failure and still redirect outside their try.
+ */
+async function signedInAdminId(): Promise<string | null> {
   const user = await getCurrentAppUser();
-  if (!user || user.role !== "admin" || user.status !== "active") redirect("/login");
+  if (!user || user.role !== "admin" || user.status !== "active") return null;
   return user.id;
 }
 
@@ -48,8 +55,25 @@ function encodeSvgDataUrl(qrCode: string): string {
  * periodic activity-cookie rewrite marks as revalidating) would swap the QR under the
  * user. The MFA panel calls it once per mount instead.
  */
-export async function getMfaState(): Promise<MfaState> {
-  await requireSignedInAdmin();
+export async function getMfaState(): Promise<MfaLoadResult> {
+  let userId: string | null;
+  try {
+    userId = await signedInAdminId();
+  } catch (err) {
+    console.error("getMfaState failed", err);
+    return { kind: "error", error: SIGN_IN_UNAVAILABLE };
+  }
+  if (!userId) redirect("/login");
+
+  try {
+    return await loadMfaState();
+  } catch (err) {
+    console.error("getMfaState failed", err);
+    return { kind: "error", error: SIGN_IN_UNAVAILABLE };
+  }
+}
+
+async function loadMfaState(): Promise<MfaState> {
   const supabase = await createServerSupabase();
 
   const { data: factors, error: listError } = await supabase.auth.mfa.listFactors();
@@ -80,8 +104,29 @@ export async function getMfaState(): Promise<MfaState> {
 }
 
 export async function verifyMfa(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const userId = await requireSignedInAdmin();
+  let userId: string | null;
+  try {
+    userId = await signedInAdminId();
+  } catch (err) {
+    console.error("verifyMfa failed", err);
+    return { ok: false, error: SIGN_IN_UNAVAILABLE };
+  }
+  if (!userId) redirect("/login");
 
+  let outcome: ActionResult | null;
+  try {
+    outcome = await checkAndVerify(userId, form);
+  } catch (err) {
+    console.error("verifyMfa failed", err);
+    outcome = { ok: false, error: SIGN_IN_UNAVAILABLE };
+  }
+  if (outcome) return outcome;
+
+  redirect("/");
+}
+
+/** Null when the code was accepted (the session is now aal2). */
+async function checkAndVerify(userId: string, form: FormData): Promise<ActionResult | null> {
   if (!(await checkRateLimit(`mfa:${userId}`, 5, 900))) {
     return { ok: false, error: RATE_LIMIT_MESSAGE };
   }
@@ -97,7 +142,6 @@ export async function verifyMfa(_prev: ActionResult | null, form: FormData): Pro
     factorId: parsed.data.factorId,
     code: parsed.data.code,
   });
-  if (error) return { ok: false, error: CODE_FAILED };
-
-  redirect("/");
+  if (error) return { ok: false, error: isAuthServiceError(error) ? SIGN_IN_UNAVAILABLE : CODE_FAILED };
+  return null;
 }

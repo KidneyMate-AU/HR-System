@@ -1,6 +1,8 @@
 import "server-only";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { guardDecision, type GuardPortal } from "@/lib/auth/guard-decision";
+import { isAuthServiceError } from "@/lib/auth/messages";
 import { isSupportedTimeZone, type SupportedTimeZone } from "@/lib/time/zones";
 import { createServerSupabase } from "@/lib/supabase/server";
 
@@ -18,17 +20,26 @@ export type CurrentAppUser = {
 
 type Resolved = { hasAuthUser: boolean; user: CurrentAppUser | null };
 
-async function resolveCurrent(): Promise<Resolved> {
+/**
+ * One lookup per request: the layout and the page both guard, and share this result.
+ * A failed query throws (rendering the error boundary) rather than counting as a hidden
+ * row, which would sign the user out everywhere over a transient database error.
+ */
+const resolveCurrent = cache(async (): Promise<Resolved> => {
   const supabase = await createServerSupabase();
-  const { data: auth } = await supabase.auth.getUser();
+  const { data: auth, error: authError } = await supabase.auth.getUser();
+  if (authError && isAuthServiceError(authError)) {
+    throw new Error(`Could not reach Supabase Auth: ${authError.message}`);
+  }
   const authUser = auth.user;
   if (!authUser) return { hasAuthUser: false, user: null };
 
-  const { data: row } = await supabase
+  const { data: row, error } = await supabase
     .from("app_users")
     .select("id, role, username, full_name, status, display_tz")
     .eq("id", authUser.id)
     .maybeSingle();
+  if (error) throw new Error(`Could not load the current user: ${error.message}`);
   if (!row) return { hasAuthUser: true, user: null };
 
   return {
@@ -43,16 +54,22 @@ async function resolveCurrent(): Promise<Resolved> {
       email: authUser.email ?? "",
     },
   };
-}
+});
 
 /** The signed-in user's app_users row (read under RLS), or null if absent or not allowed. */
 export async function getCurrentAppUser(): Promise<CurrentAppUser | null> {
   return (await resolveCurrent()).user;
 }
 
+/**
+ * The row is hidden (suspended, archived) or missing: end every session for this user.
+ * Global scope revokes the refresh tokens server-side; if that call fails, still clear
+ * this device locally.
+ */
 async function forbid(): Promise<never> {
   const supabase = await createServerSupabase();
-  await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut({ scope: "global" });
+  if (error) await supabase.auth.signOut({ scope: "local" });
   redirect("/login?reason=forbidden");
 }
 

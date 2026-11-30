@@ -8,6 +8,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SubmitButton } from "@/components/auth/submit-button";
 import { getMfaState, verifyMfa, type MfaState } from "@/lib/auth/mfa-actions";
 
+/** Loads the state once; an infrastructure failure (returned or thrown) offers a retry. */
+function loadMfaState(onState: (state: MfaState) => void, onFail: () => void) {
+  getMfaState().then((result) => (result.kind === "error" ? onFail() : onState(result)), onFail);
+}
+
 /**
  * `initial` is the challenge state when the server already knows of a verified factor,
  * or null when this admin still has to enrol; enrolment then starts once per mount.
@@ -17,15 +22,16 @@ export function MfaPanel({ initial }: { initial: MfaState | null }) {
   const [loadFailed, setLoadFailed] = useState(false);
   const started = useRef(initial !== null);
 
-  const load = () => {
+  const fail = () => setLoadFailed(true);
+  const retry = () => {
     setLoadFailed(false);
-    getMfaState().then(setState, () => setLoadFailed(true));
+    loadMfaState(setState, fail);
   };
 
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    getMfaState().then(setState, () => setLoadFailed(true));
+    loadMfaState(setState, () => setLoadFailed(true));
   }, []);
 
   if (loadFailed) {
@@ -34,7 +40,7 @@ export function MfaPanel({ initial }: { initial: MfaState | null }) {
         <p role="alert" className="text-sm text-destructive">
           Two-step verification couldn&apos;t be set up. Please try again.
         </p>
-        <Button variant="outline" onClick={load}>
+        <Button variant="outline" onClick={retry}>
           Try again
         </Button>
       </div>
