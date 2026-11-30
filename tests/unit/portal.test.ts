@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAdminSessionExpired, resolvePortal, rewritePath } from "@/lib/portal";
+import { isAdminSessionExpired, requestHost, resolvePortal, rewritePath } from "@/lib/portal";
 
 describe("resolvePortal", () => {
   it("detects admin hosts", () => {
@@ -10,6 +10,18 @@ describe("resolvePortal", () => {
     expect(resolvePortal("staff.kidneymate.com.au")).toBe("staff");
     expect(resolvePortal("kidneymate-hr.netlify.app")).toBe("staff");
     expect(resolvePortal(null)).toBe("staff");
+  });
+});
+
+describe("requestHost", () => {
+  it("prefers the first forwarded host (server-action redirects fetch via localhost)", () => {
+    expect(requestHost("admin.localhost:3000", "localhost:3000")).toBe("admin.localhost:3000");
+    expect(requestHost("admin.example.com, proxy.internal", "localhost")).toBe("admin.example.com");
+  });
+  it("falls back to Host", () => {
+    expect(requestHost(null, "staff.localhost:3000")).toBe("staff.localhost:3000");
+    expect(requestHost("", "staff.localhost:3000")).toBe("staff.localhost:3000");
+    expect(requestHost(null, null)).toBeNull();
   });
 });
 

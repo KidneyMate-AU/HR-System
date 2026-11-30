@@ -1,10 +1,5 @@
-import Link from "next/link";
+import { NotFoundView } from "@/components/shell/not-found-view";
 
 export default function NotFound() {
-  return (
-    <main>
-      <h1>Page not found</h1>
-      <Link href="/">Go home</Link>
-    </main>
-  );
+  return <NotFoundView />;
 }

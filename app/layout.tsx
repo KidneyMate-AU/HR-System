@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { connection } from "next/server";
+import { Toaster } from "@/components/ui/sonner";
+import { brandForeground, getBranding } from "@/lib/branding";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -13,17 +16,27 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "KidneyMate",
+  title: { default: "KidneyMate", template: "%s · KidneyMate" },
   description: "KidneyMate HR & Workforce",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // The accent is admin-configurable, so read it per request rather than at build time.
+  await connection();
+  const { brandAccent } = await getBranding();
+
   return (
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      style={
+        { "--brand": brandAccent, "--brand-foreground": brandForeground(brandAccent) } as React.CSSProperties
+      }
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">
+        {children}
+        <Toaster position="top-center" />
+      </body>
     </html>
   );
 }

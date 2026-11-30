@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   ADMIN_ACTIVITY_COOKIE,
   isAdminSessionExpired,
+  requestHost,
   resolvePortal,
   rewritePath,
 } from "@/lib/portal";
@@ -15,7 +16,9 @@ import {
 
 export async function proxy(request: NextRequest) {
   const { url, anonKey } = publicSupabaseEnv();
-  const portal = resolvePortal(request.headers.get("host"));
+  const portal = resolvePortal(
+    requestHost(request.headers.get("x-forwarded-host"), request.headers.get("host")),
+  );
   const { pathname } = request.nextUrl;
 
   const rewrite = rewritePath(portal, pathname);
@@ -69,7 +72,11 @@ export async function proxy(request: NextRequest) {
     response.cookies.set(ADMIN_ACTIVITY_COOKIE, String(now), ADMIN_ACTIVITY_COOKIE_OPTIONS);
   }
 
-  const isPublic = pathname === "/login" || (portal === "admin" && pathname === "/mfa");
+  // Cross-portal paths answer 404 for everyone; there is nothing behind them to protect.
+  const isPublic =
+    rewrite.kind === "not_found" ||
+    pathname === "/login" ||
+    (portal === "admin" && pathname === "/mfa");
   if (!user && !isPublic) return redirectTo("/login");
 
   return response;

@@ -8,6 +8,16 @@ export function resolvePortal(host: string | null): Portal {
   return hostname.startsWith("admin.") ? "admin" : "staff";
 }
 
+/**
+ * The host the browser asked for. Next.js renders a server action's redirect target
+ * through an internal fetch to its own origin (Host: localhost), carrying the original
+ * host only in X-Forwarded-Host, so that header wins when present.
+ */
+export function requestHost(forwardedHost: string | null, host: string | null): string | null {
+  const forwarded = forwardedHost?.split(",", 1)[0]?.trim();
+  return forwarded || host;
+}
+
 export type RewriteResult = { kind: "rewrite"; path: string } | { kind: "not_found" };
 
 export function rewritePath(portal: Portal, pathname: string): RewriteResult {
