@@ -1,0 +1,77 @@
+import "server-only";
+import { createAdminSupabase } from "@/lib/supabase/admin";
+import { escapeHtml, renderMergeFields, type MergeValues } from "./merge";
+
+export type EmailTemplateKey = "account_activation" | "password_reset" | "offer_letter_issued";
+
+export const EMAIL_TEMPLATE_FIELDS: Record<EmailTemplateKey, string[]> = {
+  account_activation: ["employee_name", "org_name", "activation_link", "expires_in"],
+  password_reset: ["employee_name", "org_name", "reset_link", "expires_in"],
+  offer_letter_issued: ["employee_name", "org_name", "job_title", "offer_link"],
+};
+
+export const DEFAULT_EMAIL_TEMPLATES: Record<EmailTemplateKey, { subject: string; body_md: string }> = {
+  account_activation: {
+    subject: "Activate your {{org_name}} account",
+    body_md:
+      "Hi {{employee_name}},\n\nYour {{org_name}} staff account is ready. Activate it within {{expires_in}}:\n\n{{activation_link}}\n\nIf you weren't expecting this, you can ignore this email.",
+  },
+  password_reset: {
+    subject: "Reset your {{org_name}} password",
+    body_md:
+      "Hi {{employee_name}},\n\nYour administrator has issued a password reset. Set a new password within {{expires_in}}:\n\n{{reset_link}}",
+  },
+  offer_letter_issued: {
+    subject: "Your offer from {{org_name}}",
+    body_md:
+      "Hi {{employee_name}},\n\nYour offer for the {{job_title}} position is attached and available in the staff portal:\n\n{{offer_link}}",
+  },
+};
+
+async function loadTemplate(key: EmailTemplateKey): Promise<{ subject: string; body_md: string }> {
+  try {
+    const { data, error } = await createAdminSupabase()
+      .from("email_templates")
+      .select("subject, body_md")
+      .eq("key", key)
+      .maybeSingle();
+    if (!error && data && typeof data.subject === "string" && typeof data.body_md === "string") {
+      return { subject: data.subject, body_md: data.body_md };
+    }
+  } catch {
+    // Missing table/row or no DB: fall back to the built-in default.
+  }
+  return DEFAULT_EMAIL_TEMPLATES[key];
+}
+
+/** Input is already HTML-escaped; wrap bare URLs in anchors. */
+function linkify(escaped: string): string {
+  return escaped.replace(
+    /https?:\/\/[^\s<]+/g,
+    (url) => `<a href="${url}" style="color:#0F6E7A">${url}</a>`,
+  );
+}
+
+export async function renderEmail(
+  key: EmailTemplateKey,
+  values: MergeValues,
+): Promise<{ subject: string; html: string; text: string }> {
+  const tpl = await loadTemplate(key);
+  const raw = (s: string) => s;
+  const subject = renderMergeFields(tpl.subject, values, raw).text.replace(/[\r\n]+/g, " ");
+  const text = renderMergeFields(tpl.body_md, values, raw).text;
+  const htmlBody = renderMergeFields(tpl.body_md, values, escapeHtml).text;
+
+  const paragraphs = htmlBody
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map(
+      (p) =>
+        `<p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#222">${linkify(p).replace(/\n/g, "<br>")}</p>`,
+    )
+    .join("");
+  const org = escapeHtml(values.org_name ?? "");
+  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f5f5f5;font-family:Arial,Helvetica,sans-serif"><div style="max-width:560px;margin:0 auto;background:#fff;padding:24px;border-radius:8px"><div style="font-size:18px;font-weight:bold;color:#0F6E7A;margin-bottom:20px">${org}</div>${paragraphs}</div></body></html>`;
+  return { subject, html, text };
+}
