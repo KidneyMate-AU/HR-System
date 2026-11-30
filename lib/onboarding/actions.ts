@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionResult } from "@/lib/auth/actions";
 import { requireAdmin, requireEmployee } from "@/lib/auth/guards";
+import { requestCorrectionsWith } from "@/lib/onboarding/service";
 import { fromDraft, onboardingPersonalSchema, toDraft, type OnboardingValues } from "@/lib/onboarding/schema";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { fieldErrorsOf } from "@/lib/validation";
@@ -76,23 +77,7 @@ export async function requestOnboardingCorrections(employeeId: string, note: str
   if (!employeeIdSchema.safeParse(employeeId).success) return { ok: false, error: GENERIC_ERROR };
   if (!parsedNote.success) return { ok: false, error: parsedNote.error.issues[0]?.message ?? GENERIC_ERROR };
 
-  const supabase = await createServerSupabase();
-  const { data: account, error: accountError } = await supabase
-    .from("app_users")
-    .select("status")
-    .eq("id", employeeId)
-    .maybeSingle();
-  if (accountError) return { ok: false, error: GENERIC_ERROR };
-  if (account?.status !== "onboarding") return { ok: false, error: "This employee isn't onboarding." };
-
-  const { data, error } = await supabase
-    .from("employees")
-    .update({ onboarding_correction_note: parsedNote.data, onboarding_submitted_at: null })
-    .eq("id", employeeId)
-    .not("onboarding_submitted_at", "is", null)
-    .select("id");
-  if (error) return { ok: false, error: GENERIC_ERROR };
-  if (!data.length) return { ok: false, error: "This employee hasn't submitted their onboarding yet." };
-  revalidatePath("/admin", "layout");
-  return { ok: true };
+  const res = await requestCorrectionsWith(await createServerSupabase(), employeeId, parsedNote.data);
+  if (res.ok) revalidatePath("/admin", "layout");
+  return res;
 }

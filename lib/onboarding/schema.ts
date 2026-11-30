@@ -164,6 +164,11 @@ export function toDraft(values: OnboardingValues): OnboardingDraft {
   ) as OnboardingDraft;
 }
 
+/** The draft that mirrors a profile row: the whitelisted columns, an unset one as null. */
+export function draftFromProfile(profile: Partial<Record<DraftKey, string | null>>): OnboardingDraft {
+  return Object.fromEntries(DRAFT_KEYS.map((k) => [k, profile[k] ?? null])) as OnboardingDraft;
+}
+
 /** A stored draft (any JSON) back to form values; anything missing or not a string is blank. */
 export function fromDraft(json: unknown): OnboardingValues {
   const src = typeof json === "object" && json !== null && !Array.isArray(json) ? (json as Record<string, unknown>) : {};
