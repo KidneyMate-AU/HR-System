@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -15,12 +14,12 @@ import {
 } from "@/lib/offers/service";
 import { resolveDownload } from "@/lib/documents/service";
 import { listOffersWith } from "@/lib/offers/queries";
+import { deleteOffers } from "../support/cleanup";
 import { localServiceClient } from "../support/local-supabase";
 
 const db = localServiceClient();
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-const DB_URL = process.env.TEST_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:55322/postgres";
 const tag = randomUUID().slice(0, 8);
 const created: string[] = [];
 const offerIds: string[] = [];
@@ -70,23 +69,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  // offer_letters and offer_letter_versions reference each other, and answered offers are
-  // frozen, so they are removed in one statement: versions and drafts first (CTEs), then offers.
-  if (offerIds.length) {
-    const ids = `'{${offerIds.join(",")}}'::uuid[]`;
-    execFileSync(
-      "psql",
-      [
-        DB_URL,
-        "-q",
-        "-c",
-        `with v as (delete from public.offer_letter_versions where offer_id = any(${ids})),
-              d as (delete from public.offer_letter_drafts where offer_id = any(${ids}))
-         delete from public.offer_letters where id = any(${ids})`,
-      ],
-      { stdio: "pipe" },
-    );
-  }
+  deleteOffers(offerIds);
   if (templateIds.length) {
     await db.from("offer_letter_templates").delete().in("id", templateIds);
   }

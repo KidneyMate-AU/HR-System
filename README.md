@@ -7,7 +7,7 @@ One Next.js 16 codebase that serves two portals, backed by Supabase (Postgres, A
 
 `proxy.ts` maps `admin.*` to `/admin/*` and everything else to `/staff/*`. A path from the other portal answers 404.
 
-Phase 1 (foundation) is built. See [docs/checklist.md](docs/checklist.md) for what is verified and what is still to come.
+Phase 1 (foundation) and Phase 2 (HR management) are built. See [docs/checklist.md](docs/checklist.md) for what is verified and what is still to come.
 
 ## Prerequisites
 
@@ -61,8 +61,15 @@ Public registration is blocked by `[auth] enable_signup = false`. `[auth.email] 
 | `npm test` | Unit tests (Vitest) |
 | `npm run test:integration` | Integration tests against the local Supabase |
 | `npm run test:db` | pgTAP database tests (`supabase test db`). If the CLI can't mount the project into Docker (for example from an external volume), run the files with `psql` instead; see below. |
-| `npm run test:e2e` | Playwright end-to-end tests. It builds and starts the app itself on port 3000, so stop any dev server first. Run `npx playwright install chromium` once beforehand. |
+| `npm run test:e2e` | Playwright end-to-end tests. It builds and starts the app itself on port 3000, so stop any dev server first, or run it on another port (see below). Run `npx playwright install chromium` once beforehand. |
+| `npm run db:types` | Regenerate `lib/database.types.ts` from the local database after a migration. |
 | `npm run admin:create` | Create an administrator account (see below) |
+
+To run the end-to-end tests beside a dev server on port 3000, give the build and the server another port, and matching origins:
+
+```bash
+PORT=3200 NEXT_PUBLIC_STAFF_ORIGIN=http://staff.localhost:3200 NEXT_PUBLIC_ADMIN_ORIGIN=http://admin.localhost:3200 npx playwright test
+```
 
 Running the pgTAP files without the CLI:
 
@@ -88,6 +95,35 @@ Created by `supabase/seed.sql`. The passwords and the admin's TOTP secret are de
 | Staff | username `JaneDoe` | Employee, Jane Doe | Suspended (sign-in is refused) |
 
 To get past the admin's two-step prompt, generate a code from the TOTP secret in `supabase/seed.sql` with any authenticator app (SHA-1, 6 digits, 30 s).
+
+## Phase 2: HR management
+
+The admin portal gains an **Employees** directory (search; filter by status and department), a profile per employee (Personal, Employment, Documents, Offers, Account and, while onboarding, Onboarding tabs), and **Settings → Templates** and **Integrations**.
+
+- **Creating an employee** sends an activation link (valid 72 hours, single use). The employee opens `/activate`, confirms their username and chooses a password, then completes onboarding (details and a resume) for the admin to approve or send back with corrections.
+- **Account actions** on the Account tab: resend the activation link, send a password reset link (valid 1 hour), suspend, restore and archive.
+- **Documents** are uploaded straight to private storage through signed URLs and downloaded through `/api/documents/<versionId>`. Each upload is an immutable version.
+- **Offer letters** are written from a template (Settings → Templates), previewed, issued as a PDF and answered by the employee from their Profile.
+
+### Email with Resend
+
+Email is optional. To turn it on:
+
+1. Create an API key at [resend.com](https://resend.com) and set `RESEND_API_KEY`.
+2. Verify your sending domain in Resend.
+3. Set `RESEND_FROM` to an address on that domain, for example `KidneyMate <hr@yourdomain>`.
+
+Also set `APP_ENCRYPTION_KEY` (32 bytes, base64). Settings → Integrations shows whether email is configured.
+
+**When Resend isn't configured** (or a send fails), nothing is lost: the activation, password reset and offer links are shown to the admin in a "copy this link and send it privately" notice instead of being emailed. The end-to-end tests run this way.
+
+### Storage buckets
+
+Migrations create two private buckets, so there is nothing to set up by hand: `hr-documents` (10 MB; PDF, Word, PNG, JPEG) and `avatars` (2 MB; PNG, JPEG). They have no policies for browser clients; every read and write goes through the server or a short-lived signed URL.
+
+### Database types
+
+After changing a migration, regenerate the typed client with `npm run db:types` (it runs `supabase gen types` against the local database and rewrites `lib/database.types.ts`).
 
 ## Creating an administrator
 
@@ -129,4 +165,5 @@ At their next sign-in the admin's password step leads to `/mfa`, which shows a n
 - [Requirements](docs/requirements.md)
 - [Platform design](docs/superpowers/specs/2026-11-30-kidneymate-hr-platform-design.md)
 - [Phase 1 implementation plan](docs/superpowers/plans/2026-11-30-phase-1-foundation.md)
+- [Phase 2 implementation plan](docs/superpowers/plans/2026-11-30-phase-2-hr-management.md)
 - [Implementation checklist and test results](docs/checklist.md)

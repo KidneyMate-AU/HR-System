@@ -102,7 +102,7 @@ export default async function EmployeeProfilePage({
       </div>
 
       <Tabs defaultValue={tab}>
-        <TabsList>
+        <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="personal">Personal</TabsTrigger>
           <TabsTrigger value="employment">Employment</TabsTrigger>
           <TabsTrigger value="documents">Documents</TabsTrigger>

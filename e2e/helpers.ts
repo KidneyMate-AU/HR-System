@@ -3,6 +3,8 @@ import path from "node:path";
 import { config } from "dotenv";
 import { expect, type Page } from "@playwright/test";
 import { Secret, TOTP } from "otpauth";
+import { createEmployeeRecord } from "@/lib/employees/account-service";
+import { deleteEmployees } from "../tests/support/cleanup";
 import { localServiceClient } from "../tests/support/local-supabase";
 
 if (existsSync(".env.local")) config({ path: ".env.local", quiet: true });
@@ -110,4 +112,61 @@ export async function signInAdmin(page: Page) {
   await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible({
     timeout: 20_000,
   });
+}
+
+// ---- Phase 2 employee fixtures -------------------------------------------------------
+
+export const E2E_EMPLOYEE_PASSWORD = "E2eEmployee-Password-1!";
+
+/**
+ * Creates an employee through the same service the admin form uses and returns the
+ * generated username. The account is left `invited`; `activateEmployee` makes it active.
+ * Employee codes start with `ZE-` so `cleanUpByCodePrefix` can find leftovers.
+ */
+export async function createEmployee(
+  tag: string,
+  suffix: string,
+  fullName: string,
+): Promise<{ id: string; username: string }> {
+  const db = serviceClient();
+  const { data: admin, error } = await db.from("app_users").select("id").eq("role", "admin").limit(1).single();
+  if (error) throw error;
+  const { data: dept, error: e2 } = await db.from("departments").select("id").is("archived_at", null).limit(1).single();
+  if (e2) throw e2;
+  const res = await createEmployeeRecord(
+    db,
+    {
+      fullName,
+      email: `zze2e.${suffix}.${tag}@kidneymate.test`,
+      employeeCode: `ZE-${suffix}-${tag}`.slice(0, 20).toUpperCase(),
+      jobTitle: "Test Role",
+      departmentId: dept.id,
+      startDate: "2026-12-01",
+    },
+    admin.id,
+  );
+  if (!res.ok) throw new Error(`Could not create the employee: ${res.error}`);
+  const { data, error: e3 } = await db.from("app_users").select("username").eq("id", res.employeeId).single();
+  if (e3) throw e3;
+  return { id: res.employeeId, username: data.username };
+}
+
+/** Makes a created employee an active account with a known password. */
+export async function activateEmployee(id: string): Promise<void> {
+  const db = serviceClient();
+  const { error } = await db.auth.admin.updateUserById(id, { ban_duration: "none", password: E2E_EMPLOYEE_PASSWORD });
+  if (error) throw error;
+  const { error: e2 } = await db.from("app_users").update({ status: "active" }).eq("id", id);
+  if (e2) throw e2;
+}
+
+/** Removes the employees and everything they own: offers, documents, storage objects, tokens. */
+export async function cleanUpEmployees(ids: Iterable<string>): Promise<void> {
+  await deleteEmployees(serviceClient(), [...ids]);
+}
+
+/** Removes leftovers of an earlier failed run: employees whose code starts with the prefix. */
+export async function cleanUpByCodePrefix(prefix: string): Promise<void> {
+  const { data } = await serviceClient().from("employees").select("id").like("employee_code", `${prefix}%`);
+  await cleanUpEmployees((data ?? []).map((e) => e.id));
 }

@@ -4,7 +4,10 @@ import { defineConfig, devices } from "@playwright/test";
 
 if (existsSync(".env.local")) config({ path: ".env.local", quiet: true });
 
-const staffOrigin = process.env.NEXT_PUBLIC_STAFF_ORIGIN ?? "http://staff.localhost:3000";
+// PORT and the portal origins default to the .env.local values, so a plain run is unchanged.
+// Set all three to run beside a dev server, e.g. PORT=3200 with the origins on port 3200.
+const port = process.env.PORT ?? "3000";
+const staffOrigin = process.env.NEXT_PUBLIC_STAFF_ORIGIN ?? `http://staff.localhost:${port}`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -26,7 +29,7 @@ export default defineConfig({
     { name: "mobile", use: { ...devices["Pixel 7"] } },
   ],
   webServer: {
-    command: "npm run build && npm run start",
+    command: `npm run build && npm run start -- -p ${port}`,
     url: staffOrigin,
     reuseExistingServer: false,
     timeout: 180_000,
