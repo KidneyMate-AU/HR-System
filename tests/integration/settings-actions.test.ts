@@ -129,4 +129,14 @@ describe("set_display_tz", () => {
     const { error } = await john.rpc("set_display_tz", { p_tz: "UTC" });
     expect(error).not.toBeNull();
   });
+  it("refuses a suspended user", async () => {
+    // Supabase Auth still signs Jane in; only the app and the database refuse her.
+    const jane = await signIn("jane.doe@kidneymate.test", "DevEmployeePassword!1");
+    const janeId = (await jane.auth.getUser()).data.user!.id;
+    const { error } = await jane.rpc("set_display_tz", { p_tz: "Australia/Melbourne" });
+    expect(error?.code).toBe("42501");
+    const { data } = await admin.from("app_users").select("display_tz").eq("id", janeId).single();
+    expect(data?.display_tz).toBe("Asia/Dhaka");
+    await jane.auth.signOut({ scope: "local" });
+  });
 });
