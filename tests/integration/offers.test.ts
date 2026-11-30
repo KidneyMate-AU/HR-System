@@ -225,6 +225,25 @@ describe("offer letter lifecycle", () => {
   });
 });
 
+describe("issue status guard", () => {
+  it("refuses to issue to a suspended employee", async () => {
+    const res = await createOfferDraftWith(deps(), admin, b.id);
+    const offerId = res.offerId!;
+    offerIds.push(offerId);
+    await db.from("app_users").update({ status: "suspended", status_before_suspension: "active" }).eq("id", b.id);
+    try {
+      expect(await issueOfferWith(deps(), admin, offerId)).toEqual({
+        ok: false,
+        error: "Offers can't be issued to suspended or archived employees.",
+      });
+      const { data: versions } = await db.from("offer_letter_versions").select("id").eq("offer_id", offerId);
+      expect(versions).toEqual([]);
+    } finally {
+      await db.from("app_users").update({ status: "active", status_before_suspension: null }).eq("id", b.id);
+    }
+  });
+});
+
 describe("failed issue clean-up", () => {
   it("leaves no new document version, version row or object when the offer update is refused", async () => {
     const res = await createOfferDraftWith(deps(), admin, b.id);

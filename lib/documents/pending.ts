@@ -1,3 +1,4 @@
+import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Database } from "@/lib/database.types";
 
@@ -22,7 +23,7 @@ type Signed = PendingUpload & { exp: number };
 
 function key(): string {
   const k = process.env.APP_ENCRYPTION_KEY;
-  if (!k || k.length < 16) throw new Error("APP_ENCRYPTION_KEY is not set (or too short).");
+  if (!k || k.length < 32) throw new Error("APP_ENCRYPTION_KEY is not set (or shorter than 32 characters).");
   return k;
 }
 

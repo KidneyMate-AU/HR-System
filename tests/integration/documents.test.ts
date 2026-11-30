@@ -117,13 +117,13 @@ describe("document upload lifecycle", () => {
   let v2: string;
 
   it("admin uploads version 1, then version 2 of the same document", async () => {
-    const p1 = await upload(admin, docInput(a.id, { type: "offer_letter", title: "Offer" }));
+    const p1 = await upload(admin, docInput(a.id, { type: "nda", title: "Agreement" }));
     const f1 = await finalizeUpload(db, admin, p1.pendingId!);
     expect(f1.ok).toBe(true);
     documentId = f1.documentId!;
     v1 = f1.versionId!;
 
-    const p2 = await upload(admin, docInput(a.id, { documentId, type: "offer_letter", title: "Offer" }));
+    const p2 = await upload(admin, docInput(a.id, { documentId, type: "nda", title: "Agreement" }));
     expect(p2.path).toBe(`${a.id}/${documentId}/v2.pdf`);
     const f2 = await finalizeUpload(db, admin, p2.pendingId!);
     expect(f2.ok).toBe(true);
@@ -160,6 +160,20 @@ describe("document upload lifecycle", () => {
     // And hidden again once the admin switches it off.
     await setVisibility(db, documentId, false);
     expect(await resolveDownload(v1, a.client)).toBeNull();
+  });
+});
+
+describe("offer letter visibility", () => {
+  it("is never switched by hand: only issuing the offer shares it", async () => {
+    const p = await upload(admin, docInput(a.id, { type: "offer_letter", title: "Offer" }));
+    const f = await finalizeUpload(db, admin, p.pendingId!);
+    expect(f.ok).toBe(true);
+    expect(await setVisibility(db, f.documentId!, true)).toEqual({
+      ok: false,
+      error: "Offer letters are shared by issuing the offer.",
+    });
+    const { data } = await db.from("employee_documents").select("visible_to_employee").eq("id", f.documentId!).single();
+    expect(data?.visible_to_employee).toBe(false);
   });
 });
 

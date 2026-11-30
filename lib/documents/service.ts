@@ -1,3 +1,4 @@
+import "server-only";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ActionResult } from "@/lib/auth/actions";
@@ -332,6 +333,13 @@ async function finalizeAvatar(db: Db, pending: PendingUpload): Promise<FinalizeR
 }
 
 export async function setVisibility(db: Db, documentId: string, visible: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { data: doc, error: readError } = await db.from("employee_documents").select("type").eq("id", documentId).maybeSingle();
+  if (readError) {
+    console.error("Could not read the document:", readError);
+    return { ok: false, error: GENERIC_ERROR };
+  }
+  if (!doc) return { ok: false, error: "That document no longer exists." };
+  if (doc.type === "offer_letter") return { ok: false, error: "Offer letters are shared by issuing the offer." };
   const { data, error } = await db
     .from("employee_documents")
     .update({ visible_to_employee: visible })

@@ -1,3 +1,4 @@
+import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ActionResult } from "@/lib/auth/actions";
 import type { Database } from "@/lib/database.types";
@@ -23,6 +24,7 @@ type Db = SupabaseClient<Database>;
 
 export const GENERIC_ERROR = "Something went wrong. Please try again.";
 export const ANSWERED = "This offer has already been answered.";
+export const NOT_ISSUABLE = "Offers can't be issued to suspended or archived employees.";
 export const MAX_OFFER_CHARS = 20000;
 const TOO_LONG = "Offers can be at most 20,000 characters.";
 
@@ -35,15 +37,11 @@ export type OfferDeps = {
   origin: string;
 };
 
-function mergeBody(template: string, values: Record<string, string>) {
-  return renderOfferBody(template, values);
-}
-
 /** Preview data for the editor: parsed blocks plus any merge field the offer doesn't know. */
 export function previewOfferBody(bodyMd: string, values?: Record<string, string>): { blocks: OfferBlock[]; unknownFields: string[] } {
   const known = values ?? Object.fromEntries(OFFER_MERGE_FIELDS.map((f) => [f, ""]));
   const unknownFields = renderMergeFields(bodyMd, Object.fromEntries(OFFER_MERGE_FIELDS.map((f) => [f, ""])), (s) => s).unknownFields;
-  const { text } = mergeBody(bodyMd, known);
+  const { text } = renderOfferBody(bodyMd, known);
   return { blocks: parseOfferMarkdown(text), unknownFields };
 }
 
@@ -201,6 +199,15 @@ export async function issueOfferWith(deps: OfferDeps, actor: Actor, offerId: str
   if (!offer) return { ok: false, error: "That offer no longer exists." };
   if (offer.status === "accepted" || offer.status === "declined") return { ok: false, error: ANSWERED };
 
+  const { data: account, error: aError } = await service
+    .from("app_users")
+    .select("status")
+    .eq("id", offer.employee_id)
+    .maybeSingle();
+  if (aError) return { ok: false, error: GENERIC_ERROR };
+  if (!account) return { ok: false, error: "That employee doesn't exist." };
+  if (!["invited", "onboarding", "active"].includes(account.status)) return { ok: false, error: NOT_ISSUABLE };
+
   const { data: draft, error: dError } = await user.from("offer_letter_drafts").select("body_md").eq("offer_id", offerId).maybeSingle();
   if (dError) return { ok: false, error: GENERIC_ERROR };
   if (!draft) return { ok: false, error: "There's no draft to issue." };
@@ -228,7 +235,7 @@ export async function issueOfferWith(deps: OfferDeps, actor: Actor, offerId: str
     previousVersionId = prev?.id ?? null;
   }
 
-  const body = mergeBody(draft.body_md, offerMergeValues(ctx.profile, ctx.org, today)).text;
+  const body = renderOfferBody(draft.body_md, offerMergeValues(ctx.profile, ctx.org, today)).text;
   let pdf: Buffer;
   try {
     pdf = await renderOfferPdf(body, {

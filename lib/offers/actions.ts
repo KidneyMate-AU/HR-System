@@ -9,7 +9,7 @@ import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createServerSupabase } from "@/lib/supabase/server";
 import type { OfferBlock } from "./markdown";
 import { renderOfferPdf } from "./pdf";
-import { companyDetailsLines } from "./merge-values";
+import { companyDetailsLines, renderOfferBody } from "./merge-values";
 import {
   createOfferDraftWith,
   GENERIC_ERROR,
@@ -80,8 +80,7 @@ export async function previewOfferPdf(bodyMd: string, offerId: string): Promise<
   const { data: org } = await deps.service.from("org_settings").select("*").eq("id", true).single();
   const values = await offerValuesFor(deps.service, offer.employee_id);
   if (!org || !values) return { ok: false, error: GENERIC_ERROR };
-  const { renderMergeFields, escapeMarkdown } = await import("@/lib/email/merge");
-  const text = renderMergeFields(bodyMd, values, (s) => escapeMarkdown(s).replace(/\{/g, "\\{")).text;
+  const { text } = renderOfferBody(bodyMd, values);
   try {
     const pdf = await renderOfferPdf(text, {
       orgName: org.legal_name?.trim() || org.org_name,
@@ -116,7 +115,6 @@ export async function respondToOffer(offerId: string, versionId: string, accept:
   return res;
 }
 
-/** Settings → Templates (wired in a later part). */
 export async function saveOfferTemplate(id: string | null, name: string, bodyMd: string): Promise<ActionResult> {
   const { deps } = await adminDeps();
   if (id !== null && !uuid.safeParse(id).success) return { ok: false, error: GENERIC_ERROR };

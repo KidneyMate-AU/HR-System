@@ -11,7 +11,6 @@ import {
   prepareUpload,
   setVisibility,
   type Actor,
-  type PrepareResult,
 } from "./service";
 
 type Prepared = ActionResult & { uploadUrl?: string; token?: string; path?: string; pendingId?: string };
@@ -39,10 +38,6 @@ async function currentActor(): Promise<Actor | null> {
   return { id: guarded.id, role: guarded.role, status: guarded.status };
 }
 
-function toPrepared(res: PrepareResult): Prepared {
-  return res;
-}
-
 export async function prepareDocumentUpload(input: {
   employeeId: string;
   documentId?: string;
@@ -55,7 +50,7 @@ export async function prepareDocumentUpload(input: {
   const actor = await currentActor();
   const parsed = documentSchema.safeParse(input);
   if (!actor || !parsed.success) return { ok: false, error: GENERIC_ERROR };
-  return toPrepared(await prepareUpload(createAdminSupabase(), actor, { kind: "document", ...parsed.data }));
+  return prepareUpload(createAdminSupabase(), actor, { kind: "document", ...parsed.data });
 }
 
 export async function prepareAvatarUpload(input: {
@@ -67,7 +62,7 @@ export async function prepareAvatarUpload(input: {
   const actor = await currentActor();
   const parsed = avatarSchema.safeParse(input);
   if (!actor || !parsed.success) return { ok: false, error: GENERIC_ERROR };
-  return toPrepared(await prepareUpload(createAdminSupabase(), actor, { kind: "avatar", ...parsed.data }));
+  return prepareUpload(createAdminSupabase(), actor, { kind: "avatar", ...parsed.data });
 }
 
 export async function finalizeDocumentUpload(

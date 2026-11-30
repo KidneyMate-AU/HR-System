@@ -58,7 +58,7 @@ function DocumentItem({ doc, mode, employeeId, displayTz }: { doc: DocumentRow }
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-1">
-        {mode === "admin" ? <VisibilitySwitch doc={doc} /> : null}
+        {mode === "admin" && doc.type !== "offer_letter" ? <VisibilitySwitch doc={doc} /> : null}
         {current ? (
           <>
             <a className={linkClass} href={`/api/documents/${current.id}?disposition=inline`} target="_blank" rel="noreferrer">
@@ -71,12 +71,14 @@ function DocumentItem({ doc, mode, employeeId, displayTz }: { doc: DocumentRow }
         ) : null}
         {mode === "admin" ? (
           <>
-            <UploadDialog
-              employeeId={employeeId}
-              triggerLabel="Upload new version"
-              triggerVariant="ghost"
-              existing={{ documentId: doc.id, type: doc.type, title: doc.title }}
-            />
+            {doc.type !== "offer_letter" ? (
+              <UploadDialog
+                employeeId={employeeId}
+                triggerLabel="Upload new version"
+                triggerVariant="ghost"
+                existing={{ documentId: doc.id, type: doc.type, title: doc.title }}
+              />
+            ) : null}
             <VersionHistory document={doc} displayTz={displayTz} />
           </>
         ) : null}
