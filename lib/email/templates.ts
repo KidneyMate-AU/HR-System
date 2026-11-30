@@ -46,10 +46,21 @@ async function loadTemplate(key: EmailTemplateKey): Promise<{ subject: string; b
 
 /** Input is already HTML-escaped; wrap bare URLs in anchors. */
 function linkify(escaped: string): string {
-  return escaped.replace(
-    /https?:\/\/[^\s<]+/g,
-    (url) => `<a href="${url}" style="color:#0F6E7A">${url}</a>`,
-  );
+  return escaped.replace(/https?:\/\/[^\s<]+/g, (match) => {
+    let url = match;
+    let tail = "";
+    for (;;) {
+      const entity = ["&gt;", "&quot;", "&#39;"].find((e) => url.endsWith(e));
+      if (entity) {
+        url = url.slice(0, -entity.length);
+        tail = entity + tail;
+      } else if (!url.endsWith("&amp;") && /[.,);:!?]$/.test(url)) {
+        tail = url.slice(-1) + tail;
+        url = url.slice(0, -1);
+      } else break;
+    }
+    return `<a href="${url}" style="color:#0F6E7A">${url}</a>${tail}`;
+  });
 }
 
 export async function renderEmail(
@@ -60,7 +71,7 @@ export async function renderEmail(
   const raw = (s: string) => s;
   const subject = renderMergeFields(tpl.subject, values, raw).text.replace(/[\r\n]+/g, " ");
   const text = renderMergeFields(tpl.body_md, values, raw).text;
-  const htmlBody = renderMergeFields(tpl.body_md, values, escapeHtml).text;
+  const htmlBody = renderMergeFields(escapeHtml(tpl.body_md), values, escapeHtml).text;
 
   const paragraphs = htmlBody
     .split(/\n{2,}/)

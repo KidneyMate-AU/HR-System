@@ -51,6 +51,48 @@ describe("renderEmail", () => {
     expect(out.html).not.toContain("<Ann>");
     vi.doUnmock("@/lib/supabase/admin");
   });
+  async function renderWithRow(row: { subject: string; body_md: string }, values: Record<string, string>) {
+    vi.resetModules();
+    vi.doMock("@/lib/supabase/admin", () => ({
+      createAdminSupabase: () => ({
+        from: () => ({
+          select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: row, error: null }) }) }),
+        }),
+      }),
+    }));
+    const { renderEmail } = await import("@/lib/email/templates");
+    const out = await renderEmail("offer_letter_issued", values);
+    vi.doUnmock("@/lib/supabase/admin");
+    return out;
+  }
+
+  it("escapes the template's own literal text in html", async () => {
+    const out = await renderWithRow({ subject: "s", body_md: "R&D <b>x</b> a < b" }, {});
+    expect(out.html).toContain("R&amp;D &lt;b&gt;x&lt;/b&gt; a &lt; b");
+    expect(out.text).toBe("R&D <b>x</b> a < b");
+  });
+  it("keeps a merged link with quotes and ampersands safe in the href", async () => {
+    const out = await renderWithRow(
+      { subject: "s", body_md: "Go: {{offer_link}}" },
+      { offer_link: 'https://x.test/a?b=1&c="2"' },
+    );
+    expect(out.html).toContain('href="https://x.test/a?b=1&amp;c=&quot;2"');
+    expect(out.html).toContain(
+      '<a href="https://x.test/a?b=1&amp;c=&quot;2" style="color:#0F6E7A">https://x.test/a?b=1&amp;c=&quot;2</a>&quot;',
+    );
+  });
+  it("collapses CRLF in the subject", async () => {
+    const out = await renderWithRow({ subject: "A {{org_name}}", body_md: "b" }, { org_name: "x\r\nBcc: y" });
+    expect(out.subject).toBe("A x Bcc: y");
+  });
+  it("does not swallow trailing punctuation into the link", async () => {
+    const out = await renderWithRow(
+      { subject: "s", body_md: "Open (see {{offer_link}}). Or {{offer_link}}!" },
+      { offer_link: "https://x.test/a" },
+    );
+    expect(out.html).toContain('<a href="https://x.test/a" style="color:#0F6E7A">https://x.test/a</a>). Or');
+    expect(out.html).toContain("</a>!");
+  });
   it("uses the stored row when present", async () => {
     vi.resetModules();
     vi.doMock("@/lib/supabase/admin", () => ({
