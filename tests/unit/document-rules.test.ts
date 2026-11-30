@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   documentStoragePath,
+  logoStoragePath,
   MAX_AVATAR_BYTES,
   MAX_DOCUMENT_BYTES,
   validateUpload,
@@ -102,5 +103,17 @@ describe("pending upload tokens", () => {
     delete process.env.APP_ENCRYPTION_KEY;
     expect(() => signPending(payload, 1)).toThrow();
     expect(verifyPending("a.b", 1)).toBeNull();
+  });
+});
+
+describe("logo uploads", () => {
+  it("follow the avatar rules", () => {
+    expect(validateUpload({ mimeType: "image/png", sizeBytes: 100, fileName: "logo.png" }, "logo")).toBeNull();
+    expect(validateUpload({ mimeType: "image/png", sizeBytes: 3 * 1024 * 1024, fileName: "logo.png" }, "logo")).toMatch(/2 MB/);
+    expect(validateUpload({ mimeType: "application/pdf", sizeBytes: 100, fileName: "logo.pdf" }, "logo")).toMatch(/PNG or JPEG/);
+  });
+
+  it("stores under org/logo-<ts>.<ext>", () => {
+    expect(logoStoragePath("png", 123)).toBe("org/logo-123.png");
   });
 });

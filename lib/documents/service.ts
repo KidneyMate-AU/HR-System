@@ -8,6 +8,7 @@ import {
   canonicalExtension,
   DOCUMENT_BUCKET,
   documentStoragePath,
+  logoStoragePath,
   validateUpload,
 } from "./rules";
 import { signPending, verifyPending, type PendingUpload } from "./pending";
@@ -37,11 +38,12 @@ export type PrepareInput =
       sizeBytes: number;
       fileName: string;
     }
-  | { kind: "avatar"; employeeId: string; mimeType: string; sizeBytes: number; fileName: string };
+  | { kind: "avatar"; employeeId: string; mimeType: string; sizeBytes: number; fileName: string }
+  | { kind: "logo"; mimeType: string; sizeBytes: number; fileName: string };
 
 export type PrepareResult = ActionResult & { uploadUrl?: string; token?: string; path?: string; pendingId?: string };
 
-const bucketOf = (kind: PendingUpload["kind"]) => (kind === "avatar" ? AVATAR_BUCKET : DOCUMENT_BUCKET);
+const bucketOf = (kind: PendingUpload["kind"]) => (kind === "document" ? DOCUMENT_BUCKET : AVATAR_BUCKET);
 
 /** Document types an employee may upload for themselves. */
 const EMPLOYEE_UPLOAD_TYPES: readonly string[] = ["resume", "other"];
@@ -55,8 +57,9 @@ const isEmployeeUploadType = (type: string | undefined): boolean =>
 async function authorise(
   db: Db,
   actor: Actor,
-  target: { kind: "document" | "avatar"; employeeId: string; type?: DocumentType; documentId?: string },
+  target: { kind: "document" | "avatar" | "logo"; employeeId: string; type?: DocumentType; documentId?: string },
 ): Promise<string | null> {
+  if (target.kind === "logo") return actor.role === "admin" && actor.status === "active" ? null : NOT_ALLOWED;
   if (actor.role === "employee") {
     if (actor.id !== target.employeeId) return NOT_ALLOWED;
     if (actor.status !== "onboarding" && actor.status !== "active") return NOT_ALLOWED;
@@ -82,11 +85,25 @@ export async function prepareUpload(
   const ext = canonicalExtension(input.mimeType);
   if (!ext) return { ok: false, error: GENERIC_ERROR };
 
-  const denied = await authorise(db, actor, input);
+  const denied = await authorise(db, actor, { ...input, employeeId: "employeeId" in input ? input.employeeId : "" });
   if (denied) return { ok: false, error: denied };
 
   let pending: PendingUpload;
-  if (input.kind === "avatar") {
+  if (input.kind === "logo") {
+    pending = {
+      kind: "logo",
+      path: logoStoragePath(ext, now),
+      employeeId: "",
+      documentId: "",
+      newDocument: false,
+      versionNo: 0,
+      type: "other",
+      title: "",
+      mimeType: input.mimeType,
+      sizeBytes: input.sizeBytes,
+      uploaderId: actor.id,
+    };
+  } else if (input.kind === "avatar") {
     pending = {
       kind: "avatar",
       path: avatarStoragePath(input.employeeId, ext, now),
@@ -226,6 +243,7 @@ export async function finalizeUpload(
     return { ok: false, error: INCOMPLETE };
   }
 
+  if (pending.kind === "logo") return finalizeLogo(db, pending);
   if (pending.kind === "avatar") return finalizeAvatar(db, pending);
 
   if (pending.newDocument) {
@@ -280,6 +298,20 @@ export async function finalizeUpload(
     return { ok: false, error: GENERIC_ERROR };
   }
   return { ok: true, documentId: pending.documentId, versionId: version.id };
+}
+
+async function finalizeLogo(db: Db, pending: PendingUpload): Promise<FinalizeResult> {
+  const { data: before } = await db.from("org_settings").select("logo_path").eq("id", true).maybeSingle();
+  const { data, error } = await db.from("org_settings").update({ logo_path: pending.path }).eq("id", true).select("id");
+  if (error || !data?.length) {
+    console.error("Could not save the logo:", error);
+    await removeObject(db, AVATAR_BUCKET, pending.path);
+    return { ok: false, error: GENERIC_ERROR };
+  }
+  if (before?.logo_path && before.logo_path !== pending.path) {
+    await removeObject(db, AVATAR_BUCKET, before.logo_path);
+  }
+  return { ok: true };
 }
 
 async function finalizeAvatar(db: Db, pending: PendingUpload): Promise<FinalizeResult> {

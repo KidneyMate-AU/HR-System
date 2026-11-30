@@ -1,17 +1,29 @@
 import type { Metadata } from "next";
 import { DepartmentsTable } from "@/components/settings/departments-table";
+import { IntegrationsTab } from "@/components/settings/integrations-tab";
+import { LogoUpload } from "@/components/settings/logo-upload";
 import { OrganisationForm } from "@/components/settings/organisation-form";
+import { TemplatesTab, type EmailTemplateView } from "@/components/settings/templates-tab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { requireAdmin } from "@/lib/auth/guards";
+import { DEFAULT_EMAIL_TEMPLATES, EMAIL_TEMPLATE_FIELDS, type EmailTemplateKey } from "@/lib/email/templates";
+import { isEmailConfigured } from "@/lib/email/send";
 import {
   createDepartment,
   renameDepartment,
   setDepartmentArchived,
   updateOrganisation,
 } from "@/lib/settings/actions";
+import { resetEmailTemplate, sendTestEmail, updateEmailTemplate } from "@/lib/settings/template-actions";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Settings" };
+
+const TEMPLATE_META: Record<EmailTemplateKey, { title: string; description: string }> = {
+  account_activation: { title: "Account activation", description: "Sent when a new employee account is created." },
+  password_reset: { title: "Password reset", description: "Sent with an admin-issued password reset link." },
+  offer_letter_issued: { title: "Offer issued", description: "Sent when an offer letter is issued to an employee." },
+};
 
 export default async function AdminSettingsPage({
   searchParams,
@@ -21,18 +33,29 @@ export default async function AdminSettingsPage({
   await requireAdmin();
   const { tab } = await searchParams;
   const supabase = await createServerSupabase();
-  const [org, depts] = await Promise.all([
+  const [org, depts, templateRows] = await Promise.all([
     supabase.from("org_settings").select("*").maybeSingle(),
     supabase.from("departments").select("id, name, archived_at").order("name"),
+    supabase.from("email_templates").select("key, subject, body_md"),
   ]);
+  const stored = new Map((templateRows.data ?? []).map((r) => [r.key, r]));
+  const templates: EmailTemplateView[] = (Object.keys(TEMPLATE_META) as EmailTemplateKey[]).map((key) => ({
+    key,
+    ...TEMPLATE_META[key],
+    subject: stored.get(key)?.subject ?? DEFAULT_EMAIL_TEMPLATES[key].subject,
+    bodyMd: stored.get(key)?.body_md ?? DEFAULT_EMAIL_TEMPLATES[key].body_md,
+    fields: EMAIL_TEMPLATE_FIELDS[key],
+  }));
 
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
-      <Tabs defaultValue={tab === "departments" ? "departments" : "organisation"}>
+      <Tabs defaultValue={["departments", "templates", "integrations"].includes(tab ?? "") ? tab : "organisation"}>
         <TabsList>
           <TabsTrigger value="organisation">Organisation</TabsTrigger>
           <TabsTrigger value="departments">Departments</TabsTrigger>
+          <TabsTrigger value="templates">Templates</TabsTrigger>
+          <TabsTrigger value="integrations">Integrations</TabsTrigger>
         </TabsList>
         <TabsContent value="organisation" className="pt-2">
           {org.error || !org.data ? (
@@ -40,6 +63,8 @@ export default async function AdminSettingsPage({
               Couldn&apos;t load organisation details. Refresh to try again.
             </p>
           ) : (
+            <div className="flex flex-col gap-4">
+            <LogoUpload logoPath={org.data.logo_path} />
             <OrganisationForm
               action={updateOrganisation}
               values={{
@@ -56,6 +81,7 @@ export default async function AdminSettingsPage({
                 reportingTz: org.data.reporting_tz,
               }}
             />
+            </div>
           )}
         </TabsContent>
         <TabsContent value="departments" className="pt-2">
@@ -75,6 +101,18 @@ export default async function AdminSettingsPage({
               archiveAction={setDepartmentArchived}
             />
           )}
+        </TabsContent>
+        <TabsContent value="templates" className="pt-2">
+          {templateRows.error ? (
+            <p role="alert" className="text-sm text-destructive">
+              Couldn&apos;t load templates. Refresh to try again.
+            </p>
+          ) : (
+            <TemplatesTab templates={templates} updateAction={updateEmailTemplate} resetAction={resetEmailTemplate} />
+          )}
+        </TabsContent>
+        <TabsContent value="integrations" className="pt-2">
+          <IntegrationsTab emailConfigured={isEmailConfigured()} sendTestAction={sendTestEmail} />
         </TabsContent>
       </Tabs>
     </div>
