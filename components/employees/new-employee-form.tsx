@@ -18,7 +18,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { createEmployee } from "@/lib/employees/actions";
-import { EMAIL_FAILED_NOTICE } from "@/lib/employees/labels";
 import { newEmployeeSchema, type NewEmployeeInput } from "@/lib/employees/schema";
 
 type Props = {
@@ -57,7 +56,7 @@ const EMPTY: NewEmployeeInput = {
 export function NewEmployeeForm({ departments, action }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [created, setCreated] = useState<{ id: string; name: string; link: string } | null>(null);
+  const [created, setCreated] = useState<{ id: string; name: string; link: string; reason?: "not_configured" | "failed" } | null>(null);
   const form = useForm<NewEmployeeInput>({
     resolver: zodResolver(newEmployeeSchema, undefined, { raw: true }),
     defaultValues: EMPTY,
@@ -74,16 +73,9 @@ export function NewEmployeeForm({ departments, action }: Props) {
           toast.success("Employee created. The activation email is on its way.");
           router.push(`/employees/${result.employeeId}`);
         } else {
-          toast.success("Employee created");
-          setCreated({ id: result.employeeId, name: data.fullName.trim(), link: result.delivery.link });
+          toast.success(result.delivery.reason === "failed" ? "Employee created, but the email couldn't be sent" : "Employee created");
+          setCreated({ id: result.employeeId, name: data.fullName.trim(), link: result.delivery.link, reason: result.delivery.reason });
         }
-        return;
-      }
-      if (!result.ok && result.employeeId) {
-        // The account exists; only the email failed. Resubmitting here would hit
-        // "already exists", so continue on the profile, which offers a resend.
-        toast.error(result.error);
-        router.push(`/employees/${result.employeeId}?notice=${EMAIL_FAILED_NOTICE}`);
         return;
       }
       if (!result.ok) {
@@ -104,7 +96,7 @@ export function NewEmployeeForm({ departments, action }: Props) {
           <span className="font-medium">{created.name}</span> has been added and invited. Send them their
           activation link. It works once and expires in 72 hours.
         </p>
-        <LinkDeliveryNotice link={created.link} />
+        <LinkDeliveryNotice link={created.link} reason={created.reason} />
         <div>
           <Link href={`/employees/${created.id}`} className={buttonVariants()}>
             Open profile

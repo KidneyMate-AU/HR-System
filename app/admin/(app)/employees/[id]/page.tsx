@@ -16,7 +16,6 @@ import { listDocuments } from "@/lib/documents/queries";
 import { requireAdmin } from "@/lib/auth/guards";
 import { resendActivation, sendPasswordReset, setAccountStatus } from "@/lib/employees/account-actions";
 import { updateEmploymentDetails, updatePersonalDetailsAsAdmin } from "@/lib/employees/actions";
-import { EMAIL_FAILED_MESSAGE, EMAIL_FAILED_NOTICE } from "@/lib/employees/labels";
 import { getEmployeeProfile } from "@/lib/employees/queries";
 import { createOfferDraft } from "@/lib/offers/actions";
 import { listOffersWith } from "@/lib/offers/queries";
@@ -61,12 +60,10 @@ export default async function EmployeeProfilePage({
   const documents = await listDocuments(employee.id);
   const offers = await listOffersWith(supabase, employee.id);
 
-  const emailFailed = first(query.notice) === EMAIL_FAILED_NOTICE && employee.status === "invited";
   const requested = first(query.tab);
   const onboarding = employee.status === "onboarding";
-  const tab: Tab = emailFailed
-    ? "account"
-    : TABS.includes(requested as Tab) && (requested !== "onboarding" || onboarding)
+  const tab: Tab =
+    TABS.includes(requested as Tab) && (requested !== "onboarding" || onboarding)
       ? (requested as Tab)
       : onboarding
         ? "onboarding"
@@ -166,7 +163,6 @@ export default async function EmployeeProfilePage({
             statusBeforeSuspension={employee.statusBeforeSuspension}
             onboardingSubmitted={!!employee.onboarding_submitted_at}
             discordLinked={employee.discordLinked}
-            initialError={emailFailed ? EMAIL_FAILED_MESSAGE : null}
             setStatusAction={setAccountStatus}
             resendActivationAction={resendActivation}
             sendPasswordResetAction={sendPasswordReset}

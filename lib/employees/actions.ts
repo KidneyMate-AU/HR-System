@@ -37,9 +37,8 @@ export async function createEmployee(
     },
     admin.id,
   );
-  // A failure with an employeeId means the account exists (only the email failed).
-  if (res.ok || res.employeeId) revalidatePath("/admin", "layout");
   if (!res.ok) return res;
+  revalidatePath("/admin", "layout");
   return { ok: true, employeeId: res.employeeId, delivery: res.delivery };
 }
 

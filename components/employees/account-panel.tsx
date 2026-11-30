@@ -57,7 +57,7 @@ export function AccountPanel({
 }: Props) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(initialError);
-  const [link, setLink] = useState<string | null>(null);
+  const [link, setLink] = useState<{ link: string; reason?: "not_configured" | "failed" } | null>(null);
   // The kind outlives `open` so the dialog's text doesn't change while it closes.
   const [dialog, setDialog] = useState<{ open: boolean; kind: "suspended" | "archived" }>({
     open: false,
@@ -96,7 +96,7 @@ export function AccountPanel({
       }
       const what = kind === "activation" ? "activation link" : "password reset link";
       if (result.delivery && !result.delivery.emailed) {
-        setLink(result.delivery.link);
+        setLink({ link: result.delivery.link, reason: result.delivery.reason });
         toast.success(`New ${what} created`);
       } else {
         setLink(null);
@@ -157,7 +157,7 @@ export function AccountPanel({
               </div>
             </>
           )}
-          {link ? <LinkDeliveryNotice link={link} /> : null}
+          {link ? <LinkDeliveryNotice link={link.link} reason={link.reason} /> : null}
         </section>
       ) : null}
 

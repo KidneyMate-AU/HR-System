@@ -19,14 +19,17 @@ import { fieldErrorsOf } from "@/lib/validation";
 type ServiceClient = SupabaseClient<Database>;
 type AccountStatus = Database["public"]["Enums"]["account_status"];
 
-export type LinkDelivery = { emailed: true } | { emailed: false; link: string };
+/**
+ * `reason` tells the admin why they hold a link: email isn't configured (the default) or
+ * a send failed after the token was issued. Either way the link is the only copy.
+ */
+export type LinkDelivery =
+  | { emailed: true }
+  | { emailed: false; link: string; reason?: "not_configured" | "failed" };
 export type AccountStatusChange = "active" | "suspended" | "archived" | "restore";
 
 type Failure = { ok: false; error: string; fieldErrors?: Record<string, string> };
-/** A failure carries employeeId only when the account was created but the email failed. */
-export type CreateEmployeeResult =
-  | { ok: true; employeeId: string; delivery: LinkDelivery }
-  | (Failure & { employeeId?: string });
+export type CreateEmployeeResult = { ok: true; employeeId: string; delivery: LinkDelivery } | Failure;
 export type LinkResult = { ok: true; delivery: LinkDelivery } | Failure;
 export type StatusResult = { ok: true } | Failure;
 
@@ -39,10 +42,6 @@ export const DUPLICATE_EMPLOYEE_CODE = "That employee ID is already in use.";
 export const NON_LATIN_NAME = "Enter the name using English letters (A–Z) so a username can be created.";
 export const ARCHIVED_RESTORE = "Archived accounts can't be restored.";
 const NOT_FOUND = "That employee couldn't be found.";
-const EMAIL_FAILED =
-  "The email couldn't be sent. Try again, or check the email settings.";
-const CREATED_EMAIL_FAILED =
-  "The employee was created, but the activation email couldn't be sent. Use “Resend activation” to try again.";
 const CHANGED_MEANWHILE = "This account was changed by someone else. Reload the page and try again.";
 const SIGN_IN_NOT_BLOCKED =
   "The status was saved, but signing the employee out didn't finish. Try again to complete it.";
@@ -72,14 +71,15 @@ function violates(error: PostgrestError | null, constraint: string): boolean {
 
 /**
  * Issue a token of `kind` and email the link, or hand the link back for the admin to
- * copy when email isn't configured. The raw token never leaves this function otherwise.
+ * copy when email isn't configured or the send failed (the token is already issued, so
+ * the link is returned rather than lost). The raw token never leaves this function otherwise.
  */
 async function deliverLink(
   kind: TokenKind,
   user: { id: string; email: string; fullName: string },
   createdBy: string,
   origin: string,
-): Promise<{ ok: true; delivery: LinkDelivery } | { ok: false; reason: "token" | "email" }> {
+): Promise<{ ok: true; delivery: LinkDelivery } | { ok: false; reason: "token" }> {
   const spec = LINKS[kind];
   let token: string;
   try {
@@ -89,7 +89,7 @@ async function deliverLink(
     return { ok: false, reason: "token" };
   }
   const link = `${origin}${spec.path}?token=${encodeURIComponent(token)}`;
-  if (!isEmailConfigured()) return { ok: true, delivery: { emailed: false, link } };
+  if (!isEmailConfigured()) return { ok: true, delivery: { emailed: false, link, reason: "not_configured" } };
 
   try {
     const { orgName } = await getBranding();
@@ -101,13 +101,13 @@ async function deliverLink(
     });
     const sent = await sendEmail({ to: user.email, ...email });
     if (sent.sent) return { ok: true, delivery: { emailed: true } };
-    if (sent.reason === "not_configured") return { ok: true, delivery: { emailed: false, link } };
+    if (sent.reason === "not_configured") return { ok: true, delivery: { emailed: false, link, reason: "not_configured" } };
   } catch {
     // Reported as an email failure below.
   }
   // Never log the provider message, address or body.
   console.error(`Sending the ${kind} email failed`);
-  return { ok: false, reason: "email" };
+  return { ok: true, delivery: { emailed: false, link, reason: "failed" } };
 }
 
 /** The staff origin, or null (logged) when it isn't configured. */
@@ -223,12 +223,8 @@ export async function createEmployeeRecord(
     origin,
   );
   if (!delivered.ok) {
-    if (delivered.reason === "token") {
-      await rollBackCreation(client, userId, { employee: true, appUser: true });
-      return { ok: false, error: GENERIC_ERROR };
-    }
-    // The account exists and is banned; the admin can resend the activation email.
-    return { ok: false, error: CREATED_EMAIL_FAILED, employeeId: userId };
+    await rollBackCreation(client, userId, { employee: true, appUser: true });
+    return { ok: false, error: GENERIC_ERROR };
   }
   return { ok: true, employeeId: userId, delivery: delivered.delivery };
 }
@@ -289,7 +285,7 @@ async function sendLink(
     createdBy,
     origin,
   );
-  if (!delivered.ok) return { ok: false, error: delivered.reason === "email" ? EMAIL_FAILED : GENERIC_ERROR };
+  if (!delivered.ok) return { ok: false, error: GENERIC_ERROR };
   return { ok: true, delivery: delivered.delivery };
 }
 
@@ -349,6 +345,10 @@ async function blockSignIn(client: ServiceClient, userId: string): Promise<boole
  *   active | onboarding → suspended (remembering which), suspended → that status again,
  *   anything but archived → archived, onboarding (submitted) → active.
  *
+ * The status rows (`app_users`) are written with `userDb`, the admin's own RLS client, so
+ * the audit log records who made the change. The service-role `client` is used for the
+ * ban, session revocation and voiding links, which the admin's client can't do.
+ *
  * Suspend and archive write the status first, guarded on the status just read so a
  * concurrent change can't be overwritten, then ban and revoke sessions. If blocking
  * sign-in fails the status stays (the database already refuses the account), and
@@ -358,6 +358,7 @@ export async function changeAccountStatus(
   client: ServiceClient,
   employeeId: string,
   next: AccountStatusChange,
+  userDb: ServiceClient,
 ): Promise<StatusResult> {
   let account: EmployeeAccount | null;
   try {
@@ -369,7 +370,7 @@ export async function changeAccountStatus(
   const current = account.status;
 
   const transition = async (patch: Database["public"]["Tables"]["app_users"]["Update"]): Promise<StatusResult> => {
-    const { data, error } = await client
+    const { data, error } = await userDb
       .from("app_users")
       .update(patch)
       .eq("id", employeeId)

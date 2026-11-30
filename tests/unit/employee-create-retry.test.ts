@@ -72,7 +72,7 @@ describe("createEmployeeRecord when the password policy rejects the username", (
     expect(res).toEqual({
       ok: true,
       employeeId: "u1",
-      delivery: { emailed: false, link: "http://staff.test/activate?token=tok" },
+      delivery: { emailed: false, link: "http://staff.test/activate?token=tok", reason: "not_configured" },
     });
   });
 

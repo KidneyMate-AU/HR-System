@@ -9,8 +9,11 @@ import { Input } from "@/components/ui/input";
 /** The exact label from the Phase 2 Global Constraints ("Email unavailable"). */
 export const LINK_NOT_EMAILED_LABEL = "Email isn't configured — copy this link and send it privately.";
 
-/** A one-time link the admin copies and sends themselves, shown when email isn't configured. */
-export function LinkDeliveryNotice({ link }: { link: string }) {
+/** The label when email is configured but the send failed after the link was issued. */
+export const LINK_EMAIL_FAILED_LABEL = "The email couldn't be sent — copy this link and send it privately.";
+
+/** A one-time link the admin copies and sends themselves: email isn't configured, or the send failed. */
+export function LinkDeliveryNotice({ link, reason }: { link: string; reason?: "not_configured" | "failed" | "no_address" }) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -25,7 +28,7 @@ export function LinkDeliveryNotice({ link }: { link: string }) {
 
   return (
     <div role="status" className="flex flex-col gap-2 rounded-lg border bg-muted/40 p-3">
-      <p className="text-sm font-medium">{LINK_NOT_EMAILED_LABEL}</p>
+      <p className="text-sm font-medium">{reason === "failed" ? LINK_EMAIL_FAILED_LABEL : LINK_NOT_EMAILED_LABEL}</p>
       <div className="flex items-center gap-2">
         <Input
           readOnly

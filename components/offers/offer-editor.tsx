@@ -57,6 +57,7 @@ export function OfferEditor({
   const [unknown, setUnknown] = useState(initialUnknown);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [issuedLink, setIssuedLink] = useState<string | null>(null);
+  const [issuedReason, setIssuedReason] = useState<"not_configured" | "failed" | "no_address" | undefined>();
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const first = useRef(true);
@@ -135,6 +136,7 @@ export function OfferEditor({
       else {
         toast.success("Offer issued");
         setIssuedLink(res.delivery?.link ?? null);
+        setIssuedReason(res.delivery?.reason);
         if (res.delivery?.reason === "failed") setError("The offer was issued, but the email couldn't be sent.");
       }
     });
@@ -188,7 +190,7 @@ export function OfferEditor({
           {error}
         </p>
       ) : null}
-      {issuedLink ? <LinkDeliveryNotice link={issuedLink} /> : null}
+      {issuedLink ? <LinkDeliveryNotice link={issuedLink} reason={issuedReason} /> : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="flex flex-col gap-2">
