@@ -157,7 +157,7 @@ test.describe.serial("Phase 3 availability and attendance", () => {
     await page.getByRole("button", { name: "End Break" }).click();
     await expect(page.getByRole("button", { name: "Start Break" })).toBeVisible();
     await page.getByRole("button", { name: "Clock Off" }).click();
-    await expect(page.getByRole("button", { name: "Clock On" })).toBeVisible();
+    await expect(page).toHaveURL(/\/work-updates\?date=\d{4}-\d{2}-\d{2}/);
 
     const { data: shifts } = await db.from("shifts").select("clock_off_at, breaks(end_at)").eq("employee_id", punchy.id);
     expect(shifts).toHaveLength(1);

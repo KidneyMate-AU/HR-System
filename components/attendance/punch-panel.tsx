@@ -31,6 +31,7 @@ export function PunchPanel({ state, netMs, breakMs, outstanding, shiftDate }: Pr
   const [explain, setExplain] = useState<ExplainTarget | null>(null);
   // One key per press, reused across network retries of that press.
   const pressKey = useRef<string | null>(null);
+  const afterExplain = useRef<string | null>(null);
 
   useEffect(() => {
     const refresh = () => { if (document.visibilityState === "visible") router.refresh(); };
@@ -58,7 +59,10 @@ export function PunchPanel({ state, netMs, breakMs, outstanding, shiftDate }: Pr
         return router.refresh();
       }
       if (res.explanationRequired) setExplain({ shiftId: res.shiftId, kind: res.explanationRequired });
-      // merge: navigate to /work-updates?date=
+      // With a reason still to give, go on to the work update once that dialog closes.
+      const next = action === "clock_off" && res.workDate ? `/work-updates?date=${res.workDate}` : null;
+      if (next && res.explanationRequired) afterExplain.current = next;
+      else if (next) router.push(next);
     });
   }
 
@@ -111,7 +115,7 @@ export function PunchPanel({ state, netMs, breakMs, outstanding, shiftDate }: Pr
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <ExplanationDialog target={explain} onClose={() => setExplain(null)} />
+      <ExplanationDialog target={explain} onClose={() => { setExplain(null); const next = afterExplain.current; afterExplain.current = null; if (next) router.push(next); }} />
     </section>
   );
 }

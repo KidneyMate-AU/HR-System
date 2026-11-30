@@ -9,7 +9,7 @@ import { createServerSupabase } from "@/lib/supabase/server";
 
 const GENERIC_ERROR = "Something went wrong. Please try again.";
 
-export type PunchState = { state: "working" | "on_break" | "off"; shiftId: string; explanationRequired: "clock_on" | "clock_off" | null };
+export type PunchState = { state: "working" | "on_break" | "off"; shiftId: string; explanationRequired: "clock_on" | "clock_off" | null; workDate: string | null };
 export type PunchResult = ({ ok: true } & PunchState) | { ok: false; error: string };
 
 const punchSchema = z.object({
@@ -19,13 +19,15 @@ const punchSchema = z.object({
 });
 
 // Cron re-evaluates later, so a failed evaluation never fails the punch.
-async function evaluateQuietly(employeeId: string, shiftId: string): Promise<void> {
+async function evaluateQuietly(employeeId: string, shiftId: string): Promise<string | null> {
   try {
     const admin = createAdminSupabase();
     const { data } = await admin.from("shifts").select("work_date").eq("id", shiftId).maybeSingle();
     if (data) await evaluateWorkday(admin, employeeId, data.work_date);
+    return data?.work_date ?? null;
   } catch (e) {
     console.error("evaluateWorkday after punch failed", e);
+    return null;
   }
 }
 
@@ -42,9 +44,9 @@ export async function punch(input: unknown): Promise<PunchResult> {
     return { ok: false, error: error?.code === "55000" ? "That is no longer possible. The page has been refreshed." : GENERIC_ERROR };
   }
   const r = data as { state: PunchState["state"]; shiftId: string; explanationRequired?: PunchState["explanationRequired"] };
-  if (action === "clock_off") await evaluateQuietly(user.id, r.shiftId);
+  const workDate = action === "clock_off" ? await evaluateQuietly(user.id, r.shiftId) : null;
   revalidatePath("/staff", "layout");
-  return { ok: true, state: r.state, shiftId: r.shiftId, explanationRequired: r.explanationRequired ?? null };
+  return { ok: true, state: r.state, shiftId: r.shiftId, explanationRequired: r.explanationRequired ?? null, workDate };
 }
 
 const explainSchema = z.object({
