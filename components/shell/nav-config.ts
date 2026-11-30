@@ -1,10 +1,11 @@
-import { HouseIcon, LayoutDashboardIcon, SettingsIcon, UserRoundIcon, type LucideIcon } from "lucide-react";
+import { HouseIcon, LayoutDashboardIcon, SettingsIcon, UserRoundIcon, UsersIcon, type LucideIcon } from "lucide-react";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon };
 
 // Later phases insert their sections in the R§21 order.
 export const ADMIN_NAV: NavItem[] = [
   { href: "/", label: "Overview", icon: LayoutDashboardIcon },
+  { href: "/employees", label: "Employees", icon: UsersIcon },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
 ];
 

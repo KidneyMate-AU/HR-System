@@ -33,3 +33,11 @@ export const DOCUMENT_TYPE_LABELS: Record<Enums["document_type"], string> = {
   identification: "Identification",
   other: "Other",
 };
+
+/**
+ * `?notice=` on an employee profile after the account was created but the activation
+ * email failed: the profile shows the error next to "Resend activation link".
+ */
+export const EMAIL_FAILED_NOTICE = "activation-email-failed";
+export const EMAIL_FAILED_MESSAGE =
+  "The employee was created, but the activation email couldn't be sent. Use “Resend activation link” to try again.";
