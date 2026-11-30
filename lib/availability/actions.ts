@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionResult } from "@/lib/auth/actions";
 import { requireAdmin, requireEmployee } from "@/lib/auth/guards";
+import { availabilityDecided, availabilityRequested, availabilitySubmitted } from "@/lib/notifications/events";
 import { availabilitySchema, toRpcWindows } from "@/lib/availability/schema";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { isSupportedTimeZone } from "@/lib/time/zones";
@@ -23,7 +24,7 @@ export async function submitAvailability(input: unknown): Promise<ActionResult> 
   if (windows.some((w) => w.work_date < v.periodStart || w.work_date > v.periodEnd)) {
     return { ok: false, error: `A window falls outside the period once converted to ${reportingTz}. Move it earlier or later.` };
   }
-  const { error } = await supabase.rpc("submit_availability", {
+  const { data: submissionId, error } = await supabase.rpc("submit_availability", {
     p_period_start: v.periodStart, p_period_end: v.periodEnd, p_entry_tz: v.entryTz,
     p_windows: windows, p_request_id: v.requestId as string,
   });
@@ -31,6 +32,7 @@ export async function submitAvailability(input: unknown): Promise<ActionResult> 
     console.error("submit_availability failed", error);
     return { ok: false, error: GENERIC_ERROR };
   }
+  if (submissionId) await availabilitySubmitted(submissionId);
   revalidatePath("/staff", "layout");
   revalidatePath("/admin", "layout");
   return { ok: true };
@@ -53,6 +55,7 @@ export async function reviewAvailability(input: unknown): Promise<ActionResult> 
     console.error("review_availability failed", error);
     return { ok: false, error: GENERIC_ERROR };
   }
+  await availabilityDecided(id, decision);
   revalidatePath("/staff", "layout");
   revalidatePath("/admin", "layout");
   return { ok: true };
@@ -63,7 +66,7 @@ const requestSchema = z.object({
   message: z.string().trim().max(500).optional(),
 });
 
-/** Admin: ask for a 14-day period. Staff see open requests on their page (notifications arrive in Phase 4). */
+/** Admin: ask for a 14-day period. Every active employee is notified. */
 export async function requestAvailability(input: unknown): Promise<ActionResult> {
   await requireAdmin();
   const parsed = requestSchema.safeParse(input);
@@ -72,12 +75,13 @@ export async function requestAvailability(input: unknown): Promise<ActionResult>
   if (Number.isNaN(start.getTime())) return { ok: false, error: "Choose a start date." };
   const end = new Date(start.getTime() + 13 * 86400000).toISOString().slice(0, 10);
   const supabase = await createServerSupabase();
-  const { error } = await supabase.from("availability_requests")
-    .insert({ period_start: parsed.data.periodStart, period_end: end, message: parsed.data.message || null });
+  const { data: created, error } = await supabase.from("availability_requests")
+    .insert({ period_start: parsed.data.periodStart, period_end: end, message: parsed.data.message || null }).select("id").single();
   if (error) {
     console.error("availability request failed", error);
     return { ok: false, error: GENERIC_ERROR };
   }
+  await availabilityRequested(created.id);
   revalidatePath("/staff", "layout");
   revalidatePath("/admin", "layout");
   return { ok: true };

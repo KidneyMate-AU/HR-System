@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionResult } from "@/lib/auth/actions";
 import { requireAdmin } from "@/lib/auth/guards";
+import { attendanceReviewed } from "@/lib/notifications/events";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 const GENERIC_ERROR = "Something went wrong. Please try again.";
@@ -47,10 +48,14 @@ export async function approveDay(input: unknown): Promise<ActionResult> {
   return run("approve", input, (v, rpc) => rpc("approve_attendance_day", { p_employee: v.employeeId, p_date: v.date }));
 }
 export async function rejectDay(input: unknown): Promise<ActionResult> {
-  return run("reject", input, (v, rpc) => rpc("reject_attendance_day", { p_employee: v.employeeId, p_date: v.date, p_reason: v.reason }));
+  const res = await run("reject", input, (v, rpc) => rpc("reject_attendance_day", { p_employee: v.employeeId, p_date: v.date, p_reason: v.reason }));
+  if (res.ok) await attendanceReviewed((input as { employeeId: string }).employeeId, (input as { date: string }).date, "rejected");
+  return res;
 }
 export async function requestCorrection(input: unknown): Promise<ActionResult> {
-  return run("request", input, (v, rpc) => rpc("request_attendance_correction", { p_employee: v.employeeId, p_date: v.date, p_note: v.reason }));
+  const res = await run("request", input, (v, rpc) => rpc("request_attendance_correction", { p_employee: v.employeeId, p_date: v.date, p_note: v.reason }));
+  if (res.ok) await attendanceReviewed((input as { employeeId: string }).employeeId, (input as { date: string }).date, "correction_requested");
+  return res;
 }
 export async function correctPunch(input: unknown): Promise<ActionResult> {
   return run("correct", input, (v, rpc) => v.kind === "shift"
