@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import { DocumentList } from "@/components/documents/document-list";
+import { OfferResponse } from "@/components/offers/offer-response";
 import { PersonalDetailsForm } from "@/components/employees/personal-details-form";
 import { AvatarUpload } from "@/components/employees/avatar-upload";
 import { SignOutButton } from "@/components/shell/sign-out-button";
 import { TimezoneSelect } from "@/components/shell/timezone-select";
 import { requireEmployee } from "@/lib/auth/guards";
 import { listDocuments } from "@/lib/documents/queries";
+import { respondToOffer } from "@/lib/offers/actions";
+import { listOffersWith } from "@/lib/offers/queries";
 import { updateMyPersonalDetails } from "@/lib/employees/profile-actions";
 import { embeddedDepartmentName } from "@/lib/settings/department-name";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -24,6 +27,8 @@ export default async function StaffProfilePage() {
     .maybeSingle();
 
   const documents = await listDocuments(user.id);
+  // RLS hides drafts, so the newest row is the newest issued or answered offer.
+  const offer = (await listOffersWith(supabase, user.id))[0] ?? null;
 
   const startDate = emp?.start_date
     ? new Date(`${emp.start_date}T00:00:00Z`).toLocaleDateString("en-AU", {
@@ -72,6 +77,14 @@ export default async function StaffProfilePage() {
               portfolioUrl: emp.portfolio_url ?? "",
             }}
           />
+        </section>
+      ) : null}
+      {offer ? (
+        <section id="offer" aria-labelledby="profile-offer" className="flex scroll-mt-4 flex-col gap-2">
+          <h2 id="profile-offer" className="text-sm font-medium">
+            Offer letter
+          </h2>
+          <OfferResponse offer={offer} displayTz={user.displayTz} respondAction={respondToOffer} />
         </section>
       ) : null}
       <section aria-labelledby="profile-documents" className="flex flex-col gap-2">

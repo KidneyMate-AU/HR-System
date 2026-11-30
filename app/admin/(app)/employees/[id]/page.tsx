@@ -6,6 +6,7 @@ import { UploadDialog } from "@/components/documents/upload-dialog";
 import { AccountPanel } from "@/components/employees/account-panel";
 import { AvatarUpload } from "@/components/employees/avatar-upload";
 import { EmploymentDetailsForm } from "@/components/employees/employment-details-form";
+import { OfferList } from "@/components/offers/offer-list";
 import { OnboardingReview } from "@/components/employees/onboarding-review";
 import { PersonalDetailsForm } from "@/components/employees/personal-details-form";
 import { StatusBadge } from "@/components/employees/status-badge";
@@ -17,6 +18,8 @@ import { resendActivation, sendPasswordReset, setAccountStatus } from "@/lib/emp
 import { updateEmploymentDetails, updatePersonalDetailsAsAdmin } from "@/lib/employees/actions";
 import { EMAIL_FAILED_MESSAGE, EMAIL_FAILED_NOTICE } from "@/lib/employees/labels";
 import { getEmployeeProfile } from "@/lib/employees/queries";
+import { createOfferDraft } from "@/lib/offers/actions";
+import { listOffersWith } from "@/lib/offers/queries";
 import { requestOnboardingCorrections } from "@/lib/onboarding/actions";
 import { fromDraft } from "@/lib/onboarding/schema";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -26,7 +29,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: employee?.fullName ?? "Employee not found" };
 }
 
-const TABS = ["personal", "employment", "documents", "account", "onboarding"] as const;
+const TABS = ["personal", "employment", "documents", "offers", "account", "onboarding"] as const;
 type Tab = (typeof TABS)[number];
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -56,6 +59,7 @@ export default async function EmployeeProfilePage({
     .map((d) => ({ id: d.id, name: d.name, archived: !!d.archived_at }));
 
   const documents = await listDocuments(employee.id);
+  const offers = await listOffersWith(supabase, employee.id);
 
   const emailFailed = first(query.notice) === EMAIL_FAILED_NOTICE && employee.status === "invited";
   const requested = first(query.tab);
@@ -102,6 +106,7 @@ export default async function EmployeeProfilePage({
           <TabsTrigger value="personal">Personal</TabsTrigger>
           <TabsTrigger value="employment">Employment</TabsTrigger>
           <TabsTrigger value="documents">Documents</TabsTrigger>
+          <TabsTrigger value="offers">Offers</TabsTrigger>
           <TabsTrigger value="account">Account</TabsTrigger>
           {onboarding ? <TabsTrigger value="onboarding">Onboarding</TabsTrigger> : null}
         </TabsList>
@@ -147,6 +152,9 @@ export default async function EmployeeProfilePage({
             <UploadDialog employeeId={employee.id} triggerLabel="Upload document" />
           </div>
           <DocumentList documents={documents} mode="admin" employeeId={employee.id} displayTz={admin.displayTz} />
+        </TabsContent>
+        <TabsContent value="offers" className="max-w-3xl pt-2">
+          <OfferList employeeId={employee.id} offers={offers} displayTz={admin.displayTz} createAction={createOfferDraft} />
         </TabsContent>
         <TabsContent value="account" className="pt-2">
           <AccountPanel
