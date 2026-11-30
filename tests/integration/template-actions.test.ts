@@ -61,6 +61,23 @@ describe("email templates", () => {
     }
   });
 
+  it("refuses a body without its link field", async () => {
+    const cases = [
+      ["account_activation", "activation_link"],
+      ["password_reset", "reset_link"],
+      ["offer_letter_issued", "offer_link"],
+    ] as const;
+    for (const [key, field] of cases) {
+      const before = await db.from("email_templates").select("subject, body_md").eq("key", key).single();
+      const res = await updateEmailTemplateWith(db, key, "Hello", "Hi {{employee_name}}, no link here.");
+      expect(res).toEqual({ ok: false, error: `This template must include {{${field}}}.` });
+      const after = await db.from("email_templates").select("subject, body_md").eq("key", key).single();
+      expect(after.data).toEqual(before.data);
+    }
+    // Reset restores a default, which carries the field.
+    expect(await resetEmailTemplateWith(db, "password_reset")).toEqual({ ok: true });
+  });
+
   it("rejects an empty or oversized subject and body", async () => {
     expect((await updateEmailTemplateWith(db, "password_reset", "", "x")).ok).toBe(false);
     expect((await updateEmailTemplateWith(db, "password_reset", "x".repeat(201), "x")).ok).toBe(false);
@@ -69,7 +86,7 @@ describe("email templates", () => {
   });
 
   it("reset restores the default", async () => {
-    await updateEmailTemplateWith(db, "offer_letter_issued", "Custom", "Custom body {{employee_name}}");
+    await updateEmailTemplateWith(db, "offer_letter_issued", "Custom", "Custom body {{employee_name}} {{offer_link}}");
     expect(await resetEmailTemplateWith(db, "offer_letter_issued")).toEqual({ ok: true });
     const { data } = await db.from("email_templates").select("subject, body_md").eq("key", "offer_letter_issued").single();
     expect(data?.subject).toBe(DEFAULT_EMAIL_TEMPLATES.offer_letter_issued.subject);

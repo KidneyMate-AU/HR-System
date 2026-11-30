@@ -21,6 +21,13 @@ export function unknownFieldError(key: EmailTemplateKey, ...texts: string[]): st
   return null;
 }
 
+/** The field each template must carry in its body, or the email is useless to its reader. */
+const REQUIRED_LINK_FIELD: Record<EmailTemplateKey, string> = {
+  account_activation: "activation_link",
+  password_reset: "reset_link",
+  offer_letter_issued: "offer_link",
+};
+
 export async function updateEmailTemplateWith(
   db: Db,
   key: EmailTemplateKey,
@@ -35,6 +42,10 @@ export async function updateEmailTemplateWith(
   }
   const unknown = unknownFieldError(key, s, bodyMd);
   if (unknown) return { ok: false, error: unknown };
+  const required = REQUIRED_LINK_FIELD[key];
+  if (!new RegExp(`\\{\\{\\s*${required}\\s*\\}\\}`).test(bodyMd)) {
+    return { ok: false, error: `This template must include {{${required}}}.` };
+  }
 
   const { data, error } = await db
     .from("email_templates")
