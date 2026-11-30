@@ -27,6 +27,11 @@ describe("work-date helpers", () => {
     const w = { startsAt: zonedTimeToUtc("2026-10-03", "22:00", MEL), endsAt: zonedTimeToUtc("2026-10-04", "06:00", MEL) };
     expect(windowMinutes([w])).toBe(420);
   });
+  it("an overnight window across the DST end keeps real elapsed time", () => {
+    // 2026-04-04 22:00 to 2026-04-05 06:00 Melbourne repeats 02:00-03:00: 9 real hours.
+    const w = { startsAt: zonedTimeToUtc("2026-04-04", "22:00", MEL), endsAt: zonedTimeToUtc("2026-04-05", "06:00", MEL) };
+    expect(windowMinutes([w])).toBe(540);
+  });
   it("merges overlapping windows", () => {
     expect(windowMinutes([win("2026-12-01", "09:00", "13:00"), win("2026-12-01", "12:00", "17:00")])).toBe(480);
     expect(windowMinutes([win("2026-12-01", "09:00", "17:00"), win("2026-12-01", "10:00", "11:00")])).toBe(480);

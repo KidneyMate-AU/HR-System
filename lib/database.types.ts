@@ -85,6 +85,198 @@ export type Database = {
         }
         Relationships: []
       }
+      attendance_corrections: {
+        Row: {
+          actor_id: string
+          after_value: string | null
+          before_value: string | null
+          break_id: string | null
+          created_at: string
+          field: string
+          id: string
+          reason: string
+          shift_id: string | null
+        }
+        Insert: {
+          actor_id: string
+          after_value?: string | null
+          before_value?: string | null
+          break_id?: string | null
+          created_at?: string
+          field: string
+          id?: string
+          reason: string
+          shift_id?: string | null
+        }
+        Update: {
+          actor_id?: string
+          after_value?: string | null
+          before_value?: string | null
+          break_id?: string | null
+          created_at?: string
+          field?: string
+          id?: string
+          reason?: string
+          shift_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_corrections_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_corrections_break_id_fkey"
+            columns: ["break_id"]
+            isOneToOne: false
+            referencedRelation: "breaks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_corrections_shift_id_fkey"
+            columns: ["shift_id"]
+            isOneToOne: false
+            referencedRelation: "shifts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      attendance_day_versions: {
+        Row: {
+          approval_mode: string | null
+          approved_at: string | null
+          approved_by: string | null
+          break_min: number | null
+          employee_id: string
+          evaluated_at: string
+          id: string
+          net_min: number | null
+          rule_results: Json
+          scheduled_min: number | null
+          status: Database["public"]["Enums"]["attendance_day_status"]
+          work_date: string
+        }
+        Insert: {
+          approval_mode?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          break_min?: number | null
+          employee_id: string
+          evaluated_at?: string
+          id?: string
+          net_min?: number | null
+          rule_results?: Json
+          scheduled_min?: number | null
+          status: Database["public"]["Enums"]["attendance_day_status"]
+          work_date: string
+        }
+        Update: {
+          approval_mode?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          break_min?: number | null
+          employee_id?: string
+          evaluated_at?: string
+          id?: string
+          net_min?: number | null
+          rule_results?: Json
+          scheduled_min?: number | null
+          status?: Database["public"]["Enums"]["attendance_day_status"]
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_day_versions_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_day_versions_employee_id_work_date_fkey"
+            columns: ["employee_id", "work_date"]
+            isOneToOne: false
+            referencedRelation: "attendance_days"
+            referencedColumns: ["employee_id", "work_date"]
+          },
+        ]
+      }
+      attendance_days: {
+        Row: {
+          current_version_id: string | null
+          employee_id: string
+          needs_evaluation: boolean
+          status: Database["public"]["Enums"]["attendance_day_status"]
+          work_date: string
+        }
+        Insert: {
+          current_version_id?: string | null
+          employee_id: string
+          needs_evaluation?: boolean
+          status?: Database["public"]["Enums"]["attendance_day_status"]
+          work_date: string
+        }
+        Update: {
+          current_version_id?: string | null
+          employee_id?: string
+          needs_evaluation?: boolean
+          status?: Database["public"]["Enums"]["attendance_day_status"]
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_days_current_version_id_fkey"
+            columns: ["current_version_id"]
+            isOneToOne: false
+            referencedRelation: "attendance_day_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_days_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      attendance_events: {
+        Row: {
+          action: string
+          created_at: string
+          employee_id: string
+          id: string
+          idempotency_key: string
+          result: Json
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          employee_id: string
+          id?: string
+          idempotency_key: string
+          result: Json
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          employee_id?: string
+          id?: string
+          idempotency_key?: string
+          result?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_events_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_log: {
         Row: {
           action: string
@@ -279,6 +471,41 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "effective_availability"
             referencedColumns: ["submission_id"]
+          },
+        ]
+      }
+      breaks: {
+        Row: {
+          end_at: string | null
+          id: string
+          original_end_at: string | null
+          original_start_at: string
+          shift_id: string
+          start_at: string
+        }
+        Insert: {
+          end_at?: string | null
+          id?: string
+          original_end_at?: string | null
+          original_start_at: string
+          shift_id: string
+          start_at: string
+        }
+        Update: {
+          end_at?: string | null
+          id?: string
+          original_end_at?: string | null
+          original_start_at?: string
+          shift_id?: string
+          start_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "breaks_shift_id_fkey"
+            columns: ["shift_id"]
+            isOneToOne: false
+            referencedRelation: "shifts"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -921,6 +1148,59 @@ export type Database = {
         }
         Relationships: []
       }
+      shifts: {
+        Row: {
+          clock_off_at: string | null
+          clock_off_explanation: string | null
+          clock_on_at: string
+          clock_on_explanation: string | null
+          created_at: string
+          employee_id: string
+          explanation_outstanding: boolean
+          id: string
+          original_clock_off_at: string | null
+          original_clock_on_at: string
+          source: string
+          work_date: string
+        }
+        Insert: {
+          clock_off_at?: string | null
+          clock_off_explanation?: string | null
+          clock_on_at: string
+          clock_on_explanation?: string | null
+          created_at?: string
+          employee_id: string
+          explanation_outstanding?: boolean
+          id?: string
+          original_clock_off_at?: string | null
+          original_clock_on_at: string
+          source?: string
+          work_date: string
+        }
+        Update: {
+          clock_off_at?: string | null
+          clock_off_explanation?: string | null
+          clock_on_at?: string
+          clock_on_explanation?: string | null
+          created_at?: string
+          employee_id?: string
+          explanation_outstanding?: boolean
+          id?: string
+          original_clock_off_at?: string | null
+          original_clock_on_at?: string
+          source?: string
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shifts_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       work_update_attachments: {
         Row: {
           created_at: string
@@ -1131,6 +1411,36 @@ export type Database = {
       }
     }
     Functions: {
+      attendance_correct: {
+        Args: {
+          p_shift_id: string
+          p_field: string
+          p_value: string
+          p_reason: string
+        }
+        Returns: string
+      }
+      attendance_correct_break: {
+        Args: {
+          p_break_id: string
+          p_field: string
+          p_value: string
+          p_reason: string
+        }
+        Returns: string
+      }
+      attendance_explain: {
+        Args: { p_shift_id: string; p_kind: string; p_text: string }
+        Returns: undefined
+      }
+      attendance_punch: {
+        Args: { p_action: string; p_key: string; p_end_open_break?: boolean }
+        Returns: Json
+      }
+      attendance_work_date: {
+        Args: { p_at: string }
+        Returns: string
+      }
       auth_email_for_username: {
         Args: { p_username: string }
         Returns: {
@@ -1155,6 +1465,10 @@ export type Database = {
       is_admin: {
         Args: Record<PropertyKey, never>
         Returns: boolean
+      }
+      mark_attendance_day: {
+        Args: { p_employee: string; p_date: string }
+        Returns: undefined
       }
       notify: {
         Args: {
@@ -1234,6 +1548,13 @@ export type Database = {
         | "active"
         | "suspended"
         | "archived"
+      attendance_day_status:
+        | "in_progress"
+        | "pending_review"
+        | "approved"
+        | "rejected"
+        | "incomplete"
+        | "correction_requested"
       availability_status:
         | "pending"
         | "approved"
@@ -1388,6 +1709,14 @@ export const Constants = {
         "active",
         "suspended",
         "archived",
+      ],
+      attendance_day_status: [
+        "in_progress",
+        "pending_review",
+        "approved",
+        "rejected",
+        "incomplete",
+        "correction_requested",
       ],
       availability_status: [
         "pending",
