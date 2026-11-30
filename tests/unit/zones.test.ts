@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { formatInZone, isSupportedTimeZone, SUPPORTED_TIMEZONES } from "@/lib/time/zones";
+import {
+  formatInZone,
+  isSupportedTimeZone,
+  SUPPORTED_TIMEZONES,
+  zoneShortLabel,
+} from "@/lib/time/zones";
 
 describe("isSupportedTimeZone", () => {
   it("accepts supported zones only", () => {
@@ -10,6 +15,10 @@ describe("isSupportedTimeZone", () => {
   });
   it("exposes labels", () => {
     expect(SUPPORTED_TIMEZONES.map((z) => z.label)).toEqual(["Bangladesh (Dhaka)", "Melbourne"]);
+  });
+  it("exposes the short city label shown beside the clock", () => {
+    expect(zoneShortLabel("Asia/Dhaka")).toBe("Dhaka");
+    expect(zoneShortLabel("Australia/Melbourne")).toBe("Melbourne");
   });
 });
 

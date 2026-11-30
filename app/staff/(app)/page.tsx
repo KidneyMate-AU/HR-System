@@ -34,7 +34,7 @@ export default async function StaffHomePage() {
         </h1>
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <span>{formatInZone(now, user.displayTz, "EEEE, d MMMM yyyy")}</span>
-          <LiveClock timeZone={user.displayTz} />
+          <LiveClock timeZone={user.displayTz} showZone />
         </p>
       </div>
       {error || !emp ? (
