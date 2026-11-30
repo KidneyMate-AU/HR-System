@@ -57,7 +57,7 @@ export default async function AdminSettingsPage({
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
       <Tabs defaultValue={["departments", "templates", "integrations", "attendance"].includes(tab ?? "") ? tab : "organisation"}>
-        <TabsList>
+        <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="organisation">Organisation</TabsTrigger>
           <TabsTrigger value="departments">Departments</TabsTrigger>
           <TabsTrigger value="templates">Templates</TabsTrigger>

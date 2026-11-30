@@ -126,11 +126,11 @@ Run on 2026-12-01 against the local Supabase, with Playwright on port 3200 besid
 | `npm test` | 31 files, 216 tests passed |
 | `npm run test:integration` | 11 files, 88 tests passed |
 | pgTAP (`supabase/tests/*.sql`) | 10 files, 230 assertions passed, run with `psql` |
-| `npx playwright test` | 76 passed, 1 failed (see below), 1 not run after it; `workers: 1` |
+| `npx playwright test` | 78 passed (39 on `chromium`, 39 on `mobile` Pixel 7; `workers: 1`) |
 | `npm run build` | clean |
 
 Phase 3 end-to-end spec: `e2e/phase3-attendance.spec.ts` (6 tests per project, 12 in all, all passing). The Playwright web server sets `CRON_SECRET=e2e-cron-secret` for the evaluation endpoint test.
 
-Known failure: `e2e/admin-auth.spec.ts` "the organisation name change persists across a reload" on the `mobile` project (Pixel 7) times out waiting for the "Organisation name" field on Settings. It passes on `chromium`, passed in Phase 2, and has not been fixed or explained yet.
+The Settings tab list now scrolls sideways on narrow screens (`max-w-full justify-start overflow-x-auto`, as on the employee profile). The five tabs were wider than a phone and widened the whole page, which made the Organisation field time out in the mobile e2e.
 
 Phase 2 specs updated for the Phase 3 renames: the "Create employee" button is now "Create person" and the directory search label is "Search people". `supabase/tests/008_attendance.sql` now back-dates only its own test employee's break, so it no longer trips over other breaks in the local database.
