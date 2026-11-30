@@ -1,11 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { createServiceRoleClient } from "@/lib/supabase/admin-config";
 import { createAdminAccount } from "@/lib/admin/bootstrap";
+import { localServiceClient } from "../support/local-supabase";
 
-const client = createServiceRoleClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
-);
+const client = localServiceClient();
 const created: string[] = [];
 
 afterEach(async () => {

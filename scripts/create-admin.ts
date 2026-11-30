@@ -52,7 +52,7 @@ async function main() {
     fullName,
     password,
   });
-  const origin = process.env.NEXT_PUBLIC_ADMIN_ORIGIN ?? "http://localhost:3000";
+  const origin = process.env.NEXT_PUBLIC_ADMIN_ORIGIN ?? "http://admin.localhost:3000";
   console.log(`Administrator created. Username: ${username}`);
   console.log(`Sign in at ${origin}/login and set up your authenticator app.`);
   rl.close();

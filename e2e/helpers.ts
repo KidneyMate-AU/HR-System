@@ -3,7 +3,7 @@ import path from "node:path";
 import { config } from "dotenv";
 import { expect, type Page } from "@playwright/test";
 import { Secret, TOTP } from "otpauth";
-import { createServiceRoleClient } from "../lib/supabase/admin-config";
+import { localServiceClient } from "../tests/support/local-supabase";
 
 if (existsSync(".env.local")) config({ path: ".env.local", quiet: true });
 
@@ -21,11 +21,9 @@ export const SEED_EMPLOYEE_EMAIL = "john.smith@kidneymate.test";
 
 const PERIOD_S = 30;
 
+/** Service-role client; throws unless NEXT_PUBLIC_SUPABASE_URL is a local Supabase. */
 export function serviceClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) throw new Error("Supabase env vars are missing (.env.local).");
-  return createServiceRoleClient(url, key);
+  return localServiceClient();
 }
 
 /** Clears the login throttle so repeated runs never lock the suite out. */
