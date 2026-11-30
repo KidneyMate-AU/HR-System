@@ -43,9 +43,14 @@ export type PrepareResult = ActionResult & { uploadUrl?: string; token?: string;
 
 const bucketOf = (kind: PendingUpload["kind"]) => (kind === "avatar" ? AVATAR_BUCKET : DOCUMENT_BUCKET);
 
+/** Document types an employee may upload for themselves. */
+const EMPLOYEE_UPLOAD_TYPES: readonly string[] = ["resume", "other"];
+const isEmployeeUploadType = (type: string | undefined): boolean =>
+  type !== undefined && EMPLOYEE_UPLOAD_TYPES.includes(type);
+
 /**
  * Whether the actor may add a file for this employee. Admins may for anyone; an employee only
- * for themselves, only a resume (or their own avatar), and only while onboarding or active.
+ * for themselves, only a resume or other supporting document (or their own avatar), and only while onboarding or active.
  */
 async function authorise(
   db: Db,
@@ -55,7 +60,7 @@ async function authorise(
   if (actor.role === "employee") {
     if (actor.id !== target.employeeId) return NOT_ALLOWED;
     if (actor.status !== "onboarding" && actor.status !== "active") return NOT_ALLOWED;
-    if (target.kind === "document" && target.type !== "resume") return NOT_ALLOWED;
+    if (target.kind === "document" && !isEmployeeUploadType(target.type)) return NOT_ALLOWED;
   } else if (actor.status !== "active") {
     return NOT_ALLOWED;
   }
@@ -111,7 +116,7 @@ export async function prepareUpload(
       if (!doc || doc.employee_id !== input.employeeId) return { ok: false, error: NOT_ALLOWED };
       if (
         actor.role === "employee" &&
-        (doc.type !== "resume" || !(doc.visible_to_employee || doc.created_by === actor.id))
+        (!isEmployeeUploadType(doc.type) || !(doc.visible_to_employee || doc.created_by === actor.id))
       ) {
         return { ok: false, error: NOT_ALLOWED };
       }

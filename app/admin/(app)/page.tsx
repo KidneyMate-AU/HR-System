@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CheckCircle2Icon, CircleDashedIcon, ClockIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { requireAdmin } from "@/lib/auth/guards";
+import { getActionCounts } from "@/lib/onboarding/queries";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Overview" };
@@ -12,10 +13,19 @@ type Row = { label: string; href?: string; detail: string; state: "done" | "todo
 export default async function AdminOverviewPage() {
   await requireAdmin();
   const supabase = await createServerSupabase();
-  const [org, depts] = await Promise.all([
+  const [actions, [org, depts]] = await Promise.all([
+    getActionCounts().catch(() => null),
+    Promise.all([
     supabase.from("org_settings").select("legal_name, signatory_name").maybeSingle(),
     supabase.from("departments").select("id", { count: "exact", head: true }).is("archived_at", null),
+    ]),
   ]);
+  const actionRows = actions
+    ? [
+        { label: `Onboarding awaiting review (${actions.awaitingReview})`, href: "/employees?status=onboarding", n: actions.awaitingReview },
+        { label: `Invited, not yet activated (${actions.invited})`, href: "/employees?status=invited", n: actions.invited },
+      ].filter((r) => r.n > 0)
+    : null;
 
   const loadFailed = !!org.error || !!depts.error;
   const orgDone = !!org.data?.legal_name?.trim() && !!org.data?.signatory_name?.trim();
@@ -44,6 +54,31 @@ export default async function AdminOverviewPage() {
   return (
     <div className="flex max-w-2xl flex-col gap-4">
       <h1 className="text-xl font-semibold tracking-tight">Overview</h1>
+      <section aria-labelledby="action-required" className="flex flex-col gap-2">
+        <h2 id="action-required" className="text-sm font-medium text-muted-foreground">
+          Action required
+        </h2>
+        {actionRows === null ? (
+          <p role="alert" className="text-sm text-destructive">
+            Couldn&apos;t load this list. Refresh to try again.
+          </p>
+        ) : actionRows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nothing needs your attention.</p>
+        ) : (
+          <ul className="divide-y rounded-lg border">
+            {actionRows.map((r) => (
+              <li key={r.href}>
+                <Link
+                  href={r.href}
+                  className="flex items-center gap-3 px-3 py-2.5 text-sm font-medium outline-none hover:bg-muted/50 focus-visible:bg-muted/50"
+                >
+                  {r.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       <section aria-labelledby="setup-status" className="flex flex-col gap-2">
         <h2 id="setup-status" className="text-sm font-medium text-muted-foreground">
           Setup status

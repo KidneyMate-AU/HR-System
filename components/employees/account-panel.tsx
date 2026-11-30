@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { ApproveOnboardingButton } from "@/components/employees/approve-onboarding-button";
 import { LinkDeliveryNotice } from "@/components/employees/link-delivery-notice";
 import { StatusBadge } from "@/components/employees/status-badge";
 import {
@@ -171,9 +172,7 @@ export function AccountPanel({
         ) : (
           <div className="flex flex-wrap gap-2">
             {canApprove ? (
-              <Button type="button" disabled={pending} onClick={() => changeStatus("active")}>
-                Approve onboarding
-              </Button>
+              <ApproveOnboardingButton employeeId={employeeId} setStatusAction={setStatusAction} disabled={pending} />
             ) : null}
             {canRestore ? (
               <Button type="button" disabled={pending} onClick={() => changeStatus("restore")}>

@@ -6,15 +6,19 @@ import { UploadDialog } from "@/components/documents/upload-dialog";
 import { AccountPanel } from "@/components/employees/account-panel";
 import { AvatarUpload } from "@/components/employees/avatar-upload";
 import { EmploymentDetailsForm } from "@/components/employees/employment-details-form";
+import { OnboardingReview } from "@/components/employees/onboarding-review";
 import { PersonalDetailsForm } from "@/components/employees/personal-details-form";
 import { StatusBadge } from "@/components/employees/status-badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { formatDate } from "@/components/documents/format";
 import { listDocuments } from "@/lib/documents/queries";
 import { requireAdmin } from "@/lib/auth/guards";
 import { resendActivation, sendPasswordReset, setAccountStatus } from "@/lib/employees/account-actions";
 import { updateEmploymentDetails, updatePersonalDetailsAsAdmin } from "@/lib/employees/actions";
 import { EMAIL_FAILED_MESSAGE, EMAIL_FAILED_NOTICE } from "@/lib/employees/labels";
 import { getEmployeeProfile } from "@/lib/employees/queries";
+import { requestOnboardingCorrections } from "@/lib/onboarding/actions";
+import { fromDraft } from "@/lib/onboarding/schema";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -22,7 +26,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: employee?.fullName ?? "Employee not found" };
 }
 
-const TABS = ["personal", "employment", "documents", "account"] as const;
+const TABS = ["personal", "employment", "documents", "account", "onboarding"] as const;
 type Tab = (typeof TABS)[number];
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -55,11 +59,14 @@ export default async function EmployeeProfilePage({
 
   const emailFailed = first(query.notice) === EMAIL_FAILED_NOTICE && employee.status === "invited";
   const requested = first(query.tab);
+  const onboarding = employee.status === "onboarding";
   const tab: Tab = emailFailed
     ? "account"
-    : TABS.includes(requested as Tab)
+    : TABS.includes(requested as Tab) && (requested !== "onboarding" || onboarding)
       ? (requested as Tab)
-      : "personal";
+      : onboarding
+        ? "onboarding"
+        : "personal";
 
   return (
     <div className="flex flex-col gap-4">
@@ -96,6 +103,7 @@ export default async function EmployeeProfilePage({
           <TabsTrigger value="employment">Employment</TabsTrigger>
           <TabsTrigger value="documents">Documents</TabsTrigger>
           <TabsTrigger value="account">Account</TabsTrigger>
+          {onboarding ? <TabsTrigger value="onboarding">Onboarding</TabsTrigger> : null}
         </TabsList>
         <TabsContent value="personal" className="pt-2">
           <PersonalDetailsForm
@@ -156,6 +164,40 @@ export default async function EmployeeProfilePage({
             sendPasswordResetAction={sendPasswordReset}
           />
         </TabsContent>
+        {onboarding ? (
+          <TabsContent value="onboarding" className="pt-2">
+            <OnboardingReview
+              key={employee.onboarding_submitted_at ?? "open"}
+              employeeId={employee.id}
+              name={employee.fullName}
+              submittedOn={
+                employee.onboarding_submitted_at ? formatDate(employee.onboarding_submitted_at, admin.displayTz) : null
+              }
+              correctionNote={employee.onboarding_correction_note}
+              details={
+                employee.onboarding_submitted_at
+                  ? {
+                      preferredName: str(employee.preferred_name),
+                      phone: str(employee.phone),
+                      dateOfBirth: str(employee.date_of_birth),
+                      addressLine1: str(employee.address_line1),
+                      addressLine2: str(employee.address_line2),
+                      city: str(employee.city),
+                      stateRegion: str(employee.state_region),
+                      postcode: str(employee.postcode),
+                      country: str(employee.country),
+                      linkedinUrl: str(employee.linkedin_url),
+                      portfolioUrl: str(employee.portfolio_url),
+                    }
+                  : fromDraft(employee.onboarding_draft)
+              }
+              setStatusAction={setAccountStatus}
+              requestCorrectionsAction={requestOnboardingCorrections}
+            >
+              <DocumentList documents={documents} mode="admin" employeeId={employee.id} displayTz={admin.displayTz} />
+            </OnboardingReview>
+          </TabsContent>
+        ) : null}
       </Tabs>
     </div>
   );

@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { DocumentList } from "@/components/documents/document-list";
+import { PersonalDetailsForm } from "@/components/employees/personal-details-form";
 import { AvatarUpload } from "@/components/employees/avatar-upload";
 import { SignOutButton } from "@/components/shell/sign-out-button";
 import { TimezoneSelect } from "@/components/shell/timezone-select";
 import { requireEmployee } from "@/lib/auth/guards";
 import { listDocuments } from "@/lib/documents/queries";
+import { updateMyPersonalDetails } from "@/lib/employees/profile-actions";
 import { embeddedDepartmentName } from "@/lib/settings/department-name";
 import { createServerSupabase } from "@/lib/supabase/server";
 
@@ -15,7 +17,9 @@ export default async function StaffProfilePage() {
   const supabase = await createServerSupabase();
   const { data: emp, error } = await supabase
     .from("employees")
-    .select("employee_code, start_date, avatar_path, departments(name)")
+    .select(
+      "employee_code, start_date, avatar_path, departments(name), preferred_name, phone, date_of_birth, address_line1, address_line2, city, state_region, postcode, country, linkedin_url, portfolio_url",
+    )
     .eq("id", user.id)
     .maybeSingle();
 
@@ -46,6 +50,29 @@ export default async function StaffProfilePage() {
         <p role="alert" className="text-sm text-muted-foreground">
           Your employee record isn&apos;t available yet. Please contact your administrator.
         </p>
+      ) : null}
+      {emp ? (
+        <section aria-labelledby="profile-personal" className="flex flex-col gap-2">
+          <h2 id="profile-personal" className="text-sm font-medium">
+            Personal details
+          </h2>
+          <PersonalDetailsForm
+            action={updateMyPersonalDetails}
+            values={{
+              preferredName: emp.preferred_name ?? "",
+              phone: emp.phone ?? "",
+              dateOfBirth: emp.date_of_birth ?? "",
+              addressLine1: emp.address_line1 ?? "",
+              addressLine2: emp.address_line2 ?? "",
+              city: emp.city ?? "",
+              stateRegion: emp.state_region ?? "",
+              postcode: emp.postcode ?? "",
+              country: emp.country ?? "",
+              linkedinUrl: emp.linkedin_url ?? "",
+              portfolioUrl: emp.portfolio_url ?? "",
+            }}
+          />
+        </section>
       ) : null}
       <section aria-labelledby="profile-documents" className="flex flex-col gap-2">
         <h2 id="profile-documents" className="text-sm font-medium">

@@ -28,14 +28,26 @@ type Props = {
   triggerVariant?: "default" | "outline" | "ghost";
   /** Set when uploading a new version: the type and title are fixed. */
   existing?: { documentId: string; type: DocumentType; title: string };
+  /** Limits the type choice; with one type the selector is hidden. */
+  allowedTypes?: DocumentType[];
 };
 
 const ACCEPT = ".pdf,.docx,.png,.jpg,.jpeg";
 
-export function UploadDialog({ employeeId, triggerLabel, triggerVariant = "default", existing }: Props) {
+export function UploadDialog({
+  employeeId,
+  triggerLabel,
+  triggerVariant = "default",
+  existing,
+  allowedTypes,
+}: Props) {
+  const typeOptions = (Object.keys(DOCUMENT_TYPE_LABELS) as DocumentType[]).filter(
+    (t) => !allowedTypes || allowedTypes.includes(t),
+  );
+  const initialType = existing?.type ?? typeOptions[0] ?? "resume";
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [type, setType] = useState<DocumentType>(existing?.type ?? "resume");
+  const [type, setType] = useState<DocumentType>(initialType);
   const [title, setTitle] = useState(existing?.title ?? "");
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +56,7 @@ export function UploadDialog({ employeeId, triggerLabel, triggerVariant = "defau
   const busy = progress !== null;
 
   function reset() {
-    setType(existing?.type ?? "resume");
+    setType(initialType);
     setTitle(existing?.title ?? "");
     setFile(null);
     setError(null);
@@ -116,7 +128,7 @@ export function UploadDialog({ employeeId, triggerLabel, triggerVariant = "defau
             <DialogDescription>PDF, Word, PNG or JPEG, up to 10 MB.</DialogDescription>
           </DialogHeader>
 
-          {existing ? null : (
+          {existing || typeOptions.length < 2 ? null : (
             <div className="grid gap-1.5">
               <Label htmlFor="doc-type">Type</Label>
               <select
@@ -126,9 +138,9 @@ export function UploadDialog({ employeeId, triggerLabel, triggerVariant = "defau
                 disabled={busy}
                 className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
               >
-                {Object.entries(DOCUMENT_TYPE_LABELS).map(([value, label]) => (
+                {typeOptions.map((value) => (
                   <option key={value} value={value}>
-                    {label}
+                    {DOCUMENT_TYPE_LABELS[value]}
                   </option>
                 ))}
               </select>

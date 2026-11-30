@@ -175,6 +175,8 @@ describe("prepare and finalize guards", () => {
   it("limits employees to their own resume while onboarding or active", async () => {
     expect((await prepareUpload(db, a.actor, docInput(a.id, { type: "nda" }))).ok).toBe(false);
     expect((await prepareUpload(db, a.actor, docInput(b.id))).ok).toBe(false);
+    expect((await prepareUpload(db, a.actor, docInput(a.id, { type: "other", title: "Certificate" }))).ok).toBe(true);
+    expect((await prepareUpload(db, a.actor, docInput(b.id, { type: "other" }))).ok).toBe(false);
     expect((await prepareUpload(db, { ...a.actor, status: "suspended" }, docInput(a.id))).ok).toBe(false);
     expect((await prepareUpload(db, { ...a.actor, status: "invited" }, docInput(a.id))).ok).toBe(false);
 
