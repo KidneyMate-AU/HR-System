@@ -783,31 +783,47 @@ export type Database = {
         Row: {
           attempts: number
           claimed_until: string | null
+          destination: string | null
+          document_version_id: string | null
           id: string
           last_error_code: string | null
+          meta: Json
           next_attempt_at: string
           status: string
-          work_update_id: string
+          work_update_id: string | null
         }
         Insert: {
           attempts?: number
           claimed_until?: string | null
+          destination?: string | null
+          document_version_id?: string | null
           id?: string
           last_error_code?: string | null
+          meta?: Json
           next_attempt_at?: string
           status?: string
-          work_update_id: string
+          work_update_id?: string | null
         }
         Update: {
           attempts?: number
           claimed_until?: string | null
+          destination?: string | null
+          document_version_id?: string | null
           id?: string
           last_error_code?: string | null
+          meta?: Json
           next_attempt_at?: string
           status?: string
-          work_update_id?: string
+          work_update_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "drive_sync_jobs_document_version_id_fkey"
+            columns: ["document_version_id"]
+            isOneToOne: true
+            referencedRelation: "employee_document_versions"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "drive_sync_jobs_work_update_id_fkey"
             columns: ["work_update_id"]
@@ -2424,7 +2440,7 @@ export type Database = {
         Returns: boolean
       }
       claim_drive_sync_job: {
-        Args: { p_work_update: string }
+        Args: { p_work_update?: string; p_document_version?: string }
         Returns: {
           attempts: number
           next_attempt_at: string

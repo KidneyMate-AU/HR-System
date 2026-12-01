@@ -59,6 +59,9 @@ class FakeDrive implements DriveClient {
   async isPubliclyShared() {
     return false;
   }
+  async listPermissions() {
+    return [];
+  }
 }
 
 async function save(summary: string) {

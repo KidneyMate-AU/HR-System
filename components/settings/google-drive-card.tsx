@@ -4,38 +4,19 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { getPickerToken, saveDriveFolder, testDriveConnection } from "@/lib/drive/actions";
+import { saveDriveFolder, testDriveConnection } from "@/lib/drive/actions";
+import { pickDriveFolder } from "./drive-picker";
+import { RestrictedFolders } from "./restricted-folders";
 
-export type DriveCardProps = { configured: boolean; connected: boolean; folderId: string; notice?: string };
-
-type PickerApi = {
-  picker: {
-    PickerBuilder: new () => {
-      addView(v: unknown): unknown;
-      setOAuthToken(t: string): unknown;
-      setDeveloperKey(k: string): unknown;
-      setCallback(cb: (d: { action: string; docs?: { id: string }[] }) => void): unknown;
-      build(): { setVisible(v: boolean): void };
-    };
-    DocsView: new (id: string) => { setIncludeFolders(b: boolean): unknown; setSelectFolderEnabled(b: boolean): unknown; setMimeTypes(m: string): unknown };
-    ViewId: { FOLDERS: string };
-  };
+export type DriveCardProps = {
+  configured: boolean;
+  connected: boolean;
+  folderId: string;
+  restricted?: Record<string, { folderId: string; verifiedAt: string }>;
+  notice?: string;
 };
 
-function loadPicker(): Promise<PickerApi> {
-  return new Promise((resolve, reject) => {
-    const w = window as unknown as { gapi?: { load(n: string, cb: () => void): void }; google?: PickerApi };
-    const ready = () => w.gapi!.load("picker", () => resolve(w.google!));
-    if (w.gapi) return ready();
-    const s = document.createElement("script");
-    s.src = "https://apis.google.com/js/api.js";
-    s.onload = ready;
-    s.onerror = () => reject(new Error("Could not load the Google Picker."));
-    document.head.appendChild(s);
-  });
-}
-
-export function GoogleDriveCard({ configured, connected, folderId, notice }: DriveCardProps) {
+export function GoogleDriveCard({ configured, connected, folderId, restricted = {}, notice }: DriveCardProps) {
   const [pending, start] = useTransition();
   const [warn, setWarn] = useState(false);
 
@@ -50,29 +31,12 @@ export function GoogleDriveCard({ configured, connected, folderId, notice }: Dri
 
   function pick() {
     start(async () => {
-      try {
-        const t = await getPickerToken();
-        if (!t.ok || !t.token || !t.apiKey) return void toast.error(t.ok ? "Picker unavailable" : t.error);
-        const g = await loadPicker();
-        const view = new g.picker.DocsView(g.picker.ViewId.FOLDERS);
-        view.setIncludeFolders(true);
-        view.setSelectFolderEnabled(true);
-        view.setMimeTypes("application/vnd.google-apps.folder");
-        const b = new g.picker.PickerBuilder();
-        b.addView(view);
-        b.setOAuthToken(t.token);
-        b.setDeveloperKey(t.apiKey);
-        b.setCallback(async (d) => {
-          const id = d.action === "picked" ? d.docs?.[0]?.id : undefined;
-          if (!id) return;
-          const res = await saveDriveFolder(id);
-          if (res.ok) toast.success("Drive folder saved");
-          else toast.error(res.error);
-        });
-        b.build().setVisible(true);
-      } catch (e) {
-        toast.error(e instanceof Error ? e.message : "Could not open the picker");
-      }
+      const r = await pickDriveFolder();
+      if (!r.ok) return void toast.error(r.error);
+      if (!r.id) return;
+      const res = await saveDriveFolder(r.id);
+      if (res.ok) toast.success("Drive folder saved");
+      else toast.error(res.error);
     });
   }
 
@@ -103,6 +67,7 @@ export function GoogleDriveCard({ configured, connected, folderId, notice }: Dri
         </span>
       </div>
       {connected ? <p className="text-xs text-muted-foreground">Folder id: {folderId}</p> : null}
+      {connected ? <RestrictedFolders restricted={restricted} /> : null}
       {notice ? <p role="status" className="text-xs">{notice}</p> : null}
       {warn ? (
         <p role="alert" className="text-xs text-destructive">
