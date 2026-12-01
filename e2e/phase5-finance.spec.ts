@@ -180,3 +180,16 @@ test("the admin pays the invoice in two parts; the contractor downloads the conf
   await row.getByRole("button", { name: "I received this payment" }).click();
   await expect(row.getByTestId("verification")).toHaveText("Receipt confirmed by you");
 });
+
+test("the admin sees the finance report totals per currency, a CSV download and the retention policies", async ({ browser }) => {
+  const admin = await (await browser.newContext({ acceptDownloads: true })).newPage();
+  await signInAdmin(admin);
+  await admin.goto(`${ADMIN_ORIGIN}/reports`);
+  await expect(admin.getByTestId("totals-BDT")).toContainText("Invoiced");
+  const res = await admin.request.get(`${ADMIN_ORIGIN}/api/reports/payments?from=${prev}-01&to=2099-12-31`);
+  expect(res.headers()["content-disposition"]).toContain("attachment");
+  expect(res.headers()["cache-control"]).toContain("no-store");
+  expect(await res.text()).toContain("confirmation_no");
+  await admin.goto(`${ADMIN_ORIGIN}/settings?tab=retention`);
+  await expect(admin.getByTestId("retention-table")).toContainText("invoices");
+});

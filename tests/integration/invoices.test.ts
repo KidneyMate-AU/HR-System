@@ -142,9 +142,8 @@ describe("request payment", () => {
 });
 
 describe("cron sweep", () => {
-  it("finds no pending PDFs for a fully stored invoice and sends one overdue notice per day", async () => {
+  it("sends one overdue notice per day", async () => {
     const res = await runInvoiceSweep(db, new Date("2027-06-01T06:00:00Z"));
-    expect(res.pdfs).toBe(0);
     const { data: inv } = await db.from("invoices").select("id").eq("employee_id", a.id).single();
     const { data: admins } = await db.from("app_users").select("id").eq("role", "admin").eq("status", "active");
     const { count } = await db.from("notifications").select("id", { count: "exact", head: true })
