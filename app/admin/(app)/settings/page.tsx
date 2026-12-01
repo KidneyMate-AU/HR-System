@@ -7,6 +7,8 @@ import { IntegrationsTab } from "@/components/settings/integrations-tab";
 import { LegalEntityForm } from "@/components/settings/legal-entity-form";
 import { LogoUpload } from "@/components/settings/logo-upload";
 import { OrganisationForm } from "@/components/settings/organisation-form";
+import { Assessments } from "@/components/compliance/assessments";
+import { loadAssessments } from "@/lib/compliance/queries";
 import { TemplatesTab, type EmailTemplateView } from "@/components/settings/templates-tab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { connectionStatus } from "@/lib/drive/connect";
@@ -62,7 +64,7 @@ export default async function AdminSettingsPage({
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
-      <Tabs defaultValue={["departments", "templates", "integrations", "attendance", "legal-entity"].includes(tab ?? "") ? tab : "organisation"}>
+      <Tabs defaultValue={["departments", "templates", "integrations", "attendance", "legal-entity", "compliance"].includes(tab ?? "") ? tab : "organisation"}>
         <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="organisation">Organisation</TabsTrigger>
           <TabsTrigger value="departments">Departments</TabsTrigger>
@@ -70,6 +72,7 @@ export default async function AdminSettingsPage({
           <TabsTrigger value="integrations">Integrations</TabsTrigger>
           <TabsTrigger value="attendance">Attendance</TabsTrigger>
           <TabsTrigger value="legal-entity">Legal entity &amp; billing</TabsTrigger>
+          <TabsTrigger value="compliance">Compliance</TabsTrigger>
         </TabsList>
         <TabsContent value="organisation" className="pt-2">
           {org.error || !org.data ? (
@@ -177,6 +180,9 @@ export default async function AdminSettingsPage({
           ) : (
             <p role="alert" className="text-sm text-destructive">Couldn&apos;t load legal entity details. Refresh to try again.</p>
           )}
+        </TabsContent>
+        <TabsContent value="compliance" className="pt-2">
+          <Assessments rows={await loadAssessments()} />
         </TabsContent>
         <TabsContent value="attendance" className="pt-2">
           <AttendanceRulesForm values={parseAttendanceRules(org.data?.attendance_rules)} action={updateAttendanceRules} />

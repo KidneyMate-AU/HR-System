@@ -9,6 +9,10 @@ import { ContractorDetails } from "@/components/employees/contractor-details";
 import { AvatarUpload } from "@/components/employees/avatar-upload";
 import { EmploymentDetailsForm } from "@/components/employees/employment-details-form";
 import { terms } from "@/lib/terms";
+import { AccessRegister } from "@/components/compliance/access-register";
+import { Checklist } from "@/components/compliance/checklist";
+import { IpRegister } from "@/components/compliance/ip-register";
+import { loadAccessRegister, loadChecklist, loadIpRegister } from "@/lib/compliance/queries";
 import { OfferList } from "@/components/offers/offer-list";
 import { OnboardingReview } from "@/components/employees/onboarding-review";
 import { PersonalDetailsForm } from "@/components/employees/personal-details-form";
@@ -16,6 +20,7 @@ import { StatusBadge } from "@/components/employees/status-badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDate } from "@/components/documents/format";
 import { listDocuments } from "@/lib/documents/queries";
+import { TRACKING_ONLY } from "@/lib/compliance/types";
 import { requireAdmin } from "@/lib/auth/guards";
 import { resendActivation, sendPasswordReset, setAccountStatus } from "@/lib/employees/account-actions";
 import { updateContractorDetails, updateEmploymentDetails, updatePersonalDetailsAsAdmin } from "@/lib/employees/actions";
@@ -32,7 +37,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: employee?.fullName ?? "Employee not found" };
 }
 
-const TABS = ["personal", "employment", "documents", "offers", "account", "onboarding"] as const;
+const TABS = ["personal", "employment", "documents", "offers", "compliance", "account", "onboarding"] as const;
 type Tab = (typeof TABS)[number];
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -65,11 +70,14 @@ export default async function EmployeeProfilePage({
   const bank = contractor ? (await supabase.rpc("bank_details_masked", { p_employee: employee.id })).data?.[0] : undefined;
   const documents = await listDocuments(employee.id);
   const offers = await listOffersWith(supabase, employee.id);
+  const [checklist, ipRows, accessRows] = contractor
+    ? await Promise.all([loadChecklist(employee.id), loadIpRegister(employee.id), loadAccessRegister(employee.id)])
+    : [[], [], []];
 
   const requested = first(query.tab);
   const onboarding = employee.status === "onboarding";
   const tab: Tab =
-    TABS.includes(requested as Tab) && (requested !== "onboarding" || onboarding)
+    TABS.includes(requested as Tab) && (requested !== "onboarding" || onboarding) && (requested !== "compliance" || contractor)
       ? (requested as Tab)
       : onboarding
         ? "onboarding"
@@ -110,6 +118,7 @@ export default async function EmployeeProfilePage({
           <TabsTrigger value="employment">{terms(employee.engagement_type).engagement}</TabsTrigger>
           <TabsTrigger value="documents">Documents</TabsTrigger>
           <TabsTrigger value="offers">{terms(employee.engagement_type).offerPlural}</TabsTrigger>
+          {contractor ? <TabsTrigger value="compliance">Compliance</TabsTrigger> : null}
           <TabsTrigger value="account">Account</TabsTrigger>
           {onboarding ? <TabsTrigger value="onboarding">Onboarding</TabsTrigger> : null}
         </TabsList>
@@ -198,6 +207,23 @@ export default async function EmployeeProfilePage({
             defaultType={employee.engagement_type === "contractor" ? "independent_contractor_agreement" : "offer_letter"}
           />
         </TabsContent>
+        {contractor ? (
+          <TabsContent value="compliance" className="flex max-w-3xl flex-col gap-6 pt-2">
+            <p role="note" className="text-sm text-muted-foreground">{TRACKING_ONLY}</p>
+            <section aria-labelledby="c-check" className="grid gap-2">
+              <h2 id="c-check" className="text-sm font-medium">Checklist</h2>
+              <Checklist employeeId={employee.id} rows={checklist} mode="admin" />
+            </section>
+            <section aria-labelledby="c-ip" className="grid gap-2">
+              <h2 id="c-ip" className="text-sm font-medium">IP contribution register</h2>
+              <IpRegister employeeId={employee.id} rows={ipRows} mode="admin" />
+            </section>
+            <section aria-labelledby="c-access" className="grid gap-2">
+              <h2 id="c-access" className="text-sm font-medium">Access register</h2>
+              <AccessRegister employeeId={employee.id} rows={accessRows} mode="admin" />
+            </section>
+          </TabsContent>
+        ) : null}
         <TabsContent value="account" className="pt-2">
           <AccountPanel
             // Remount when the status changes so a stale link or error doesn't linger.

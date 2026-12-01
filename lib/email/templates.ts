@@ -4,6 +4,15 @@ import { escapeHtml, renderMergeFields, type MergeValues } from "./merge";
 
 export type EmailTemplateKey = "account_activation" | "password_reset" | "offer_letter_issued" | "agreement_issued";
 
+/** Fixed-wording emails that admins don't edit (no row in email_templates). Nothing confidential goes in them. */
+export type SystemEmailKey = "compliance_item_requested";
+export const SYSTEM_EMAILS: Record<SystemEmailKey, { subject: string; body_md: string }> = {
+  compliance_item_requested: {
+    subject: "{{org_name}}: an item on your profile needs your attention",
+    body_md: "Hi {{employee_name}},\n\nPlease open your profile in the staff portal to see what is needed:\n\n{{profile_link}}",
+  },
+};
+
 export const EMAIL_TEMPLATE_FIELDS: Record<EmailTemplateKey, string[]> = {
   account_activation: ["employee_name", "org_name", "activation_link", "expires_in"],
   password_reset: ["employee_name", "org_name", "reset_link", "expires_in"],
@@ -34,7 +43,8 @@ export const DEFAULT_EMAIL_TEMPLATES: Record<EmailTemplateKey, { subject: string
   },
 };
 
-async function loadTemplate(key: EmailTemplateKey): Promise<{ subject: string; body_md: string }> {
+async function loadTemplate(key: EmailTemplateKey | SystemEmailKey): Promise<{ subject: string; body_md: string }> {
+  if (key in SYSTEM_EMAILS) return SYSTEM_EMAILS[key as SystemEmailKey];
   try {
     const { data, error } = await createAdminSupabase()
       .from("email_templates")
@@ -47,7 +57,7 @@ async function loadTemplate(key: EmailTemplateKey): Promise<{ subject: string; b
   } catch {
     // Missing table/row or no DB: fall back to the built-in default.
   }
-  return DEFAULT_EMAIL_TEMPLATES[key];
+  return DEFAULT_EMAIL_TEMPLATES[key as EmailTemplateKey];
 }
 
 /** Input is already HTML-escaped; wrap bare URLs in anchors. */
@@ -70,7 +80,7 @@ function linkify(escaped: string): string {
 }
 
 export async function renderEmail(
-  key: EmailTemplateKey,
+  key: EmailTemplateKey | SystemEmailKey,
   values: MergeValues,
 ): Promise<{ subject: string; html: string; text: string }> {
   const tpl = await loadTemplate(key);

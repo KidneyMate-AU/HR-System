@@ -1,5 +1,5 @@
 import "server-only";
-import { renderEmail, EMAIL_TEMPLATE_FIELDS, type EmailTemplateKey } from "@/lib/email/templates";
+import { renderEmail, EMAIL_TEMPLATE_FIELDS, SYSTEM_EMAILS, type EmailTemplateKey } from "@/lib/email/templates";
 import { isEmailConfigured, sendEmail } from "@/lib/email/send";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { backoffMs, MAX_ATTEMPTS } from "./backoff";
@@ -33,7 +33,7 @@ export async function drainOutbox(limit = 20): Promise<{ sent: number; failed: n
 
     let code: string | null = null;
     try {
-      if (!(row.template_key in EMAIL_TEMPLATE_FIELDS)) throw Object.assign(new Error(), { code: "unknown_template" });
+      if (!(row.template_key in EMAIL_TEMPLATE_FIELDS) && !(row.template_key in SYSTEM_EMAILS)) throw Object.assign(new Error(), { code: "unknown_template" });
       const { data: u } = await db.auth.admin.getUserById(row.to_user);
       const to = u.user?.email;
       if (!to) throw Object.assign(new Error(), { code: "no_address" });

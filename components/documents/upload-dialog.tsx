@@ -24,7 +24,7 @@ import { DOCUMENT_TYPE_LABELS } from "@/lib/employees/labels";
 // none is offered here unless the caller asks for it by name.
 type DocumentType = Exclude<
   keyof typeof DOCUMENT_TYPE_LABELS,
-  "offer_letter" | "invoice" | "service_statement" | "payment_confirmation" | "transfer_receipt" | "compliance_evidence" | "reimbursement_receipt"
+  "offer_letter" | "invoice" | "service_statement" | "payment_confirmation" | "transfer_receipt" | "reimbursement_receipt"
 >;
 /** Whether a document of this type can be given new versions by hand. */
 export const isUploadType = (t: string): t is DocumentType =>

@@ -34,6 +34,73 @@ export type Database = {
   }
   public: {
     Tables: {
+      access_grants: {
+        Row: {
+          employee_id: string
+          granted_by: string | null
+          granted_on: string
+          id: string
+          justification: string | null
+          notes: string | null
+          permission_level: string | null
+          production_patient_data: boolean
+          revoked_by: string | null
+          revoked_on: string | null
+          system: Database["public"]["Enums"]["access_system"]
+          system_label: string | null
+        }
+        Insert: {
+          employee_id: string
+          granted_by?: string | null
+          granted_on?: string
+          id?: string
+          justification?: string | null
+          notes?: string | null
+          permission_level?: string | null
+          production_patient_data?: boolean
+          revoked_by?: string | null
+          revoked_on?: string | null
+          system: Database["public"]["Enums"]["access_system"]
+          system_label?: string | null
+        }
+        Update: {
+          employee_id?: string
+          granted_by?: string | null
+          granted_on?: string
+          id?: string
+          justification?: string | null
+          notes?: string | null
+          permission_level?: string | null
+          production_patient_data?: boolean
+          revoked_by?: string | null
+          revoked_on?: string | null
+          system?: Database["public"]["Enums"]["access_system"]
+          system_label?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "access_grants_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "access_grants_granted_by_fkey"
+            columns: ["granted_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "access_grants_revoked_by_fkey"
+            columns: ["revoked_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       app_users: {
         Row: {
           created_at: string
@@ -612,6 +679,67 @@ export type Database = {
           },
         ]
       }
+      compliance_items: {
+        Row: {
+          confirmed_by: string | null
+          employee_id: string
+          evidence_document_version_id: string | null
+          expires_on: string | null
+          id: string
+          item: Database["public"]["Enums"]["compliance_item"]
+          notes: string | null
+          reviewed_at: string | null
+          status: Database["public"]["Enums"]["compliance_status"]
+          updated_at: string
+        }
+        Insert: {
+          confirmed_by?: string | null
+          employee_id: string
+          evidence_document_version_id?: string | null
+          expires_on?: string | null
+          id?: string
+          item: Database["public"]["Enums"]["compliance_item"]
+          notes?: string | null
+          reviewed_at?: string | null
+          status?: Database["public"]["Enums"]["compliance_status"]
+          updated_at?: string
+        }
+        Update: {
+          confirmed_by?: string | null
+          employee_id?: string
+          evidence_document_version_id?: string | null
+          expires_on?: string | null
+          id?: string
+          item?: Database["public"]["Enums"]["compliance_item"]
+          notes?: string | null
+          reviewed_at?: string | null
+          status?: Database["public"]["Enums"]["compliance_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compliance_items_confirmed_by_fkey"
+            columns: ["confirmed_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compliance_items_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compliance_items_evidence_document_version_id_fkey"
+            columns: ["evidence_document_version_id"]
+            isOneToOne: false
+            referencedRelation: "employee_document_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       departments: {
         Row: {
           archived_at: string | null
@@ -998,6 +1126,109 @@ export type Database = {
           },
         ]
       }
+      ip_contributions: {
+        Row: {
+          agreement_id: string | null
+          component: string
+          contributed_on: string
+          created_at: string
+          created_by: string | null
+          description: string
+          employee_id: string
+          id: string
+          pre_existing_ip: string | null
+          project: string
+          references: string[]
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          task_id: string | null
+          third_party_materials: string | null
+          work_update_id: string | null
+        }
+        Insert: {
+          agreement_id?: string | null
+          component: string
+          contributed_on: string
+          created_at?: string
+          created_by?: string | null
+          description: string
+          employee_id: string
+          id?: string
+          pre_existing_ip?: string | null
+          project: string
+          references?: string[]
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          task_id?: string | null
+          third_party_materials?: string | null
+          work_update_id?: string | null
+        }
+        Update: {
+          agreement_id?: string | null
+          component?: string
+          contributed_on?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          employee_id?: string
+          id?: string
+          pre_existing_ip?: string | null
+          project?: string
+          references?: string[]
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          task_id?: string | null
+          third_party_materials?: string | null
+          work_update_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ip_contributions_agreement_id_fkey"
+            columns: ["agreement_id"]
+            isOneToOne: false
+            referencedRelation: "offer_letters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ip_contributions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ip_contributions_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ip_contributions_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ip_contributions_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ip_contributions_work_update_id_fkey"
+            columns: ["work_update_id"]
+            isOneToOne: false
+            referencedRelation: "work_updates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
           created_at: string
@@ -1229,6 +1460,48 @@ export type Database = {
             columns: ["signed_document_version_id"]
             isOneToOne: false
             referencedRelation: "employee_document_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      org_compliance_assessments: {
+        Row: {
+          evidence_document_version_id: string | null
+          notes: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: Database["public"]["Enums"]["compliance_status"]
+          topic: Database["public"]["Enums"]["org_assessment_topic"]
+        }
+        Insert: {
+          evidence_document_version_id?: string | null
+          notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["compliance_status"]
+          topic: Database["public"]["Enums"]["org_assessment_topic"]
+        }
+        Update: {
+          evidence_document_version_id?: string | null
+          notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["compliance_status"]
+          topic?: Database["public"]["Enums"]["org_assessment_topic"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_compliance_assessments_evidence_document_version_id_fkey"
+            columns: ["evidence_document_version_id"]
+            isOneToOne: false
+            referencedRelation: "employee_document_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "org_compliance_assessments_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
             referencedColumns: ["id"]
           },
         ]
@@ -1954,6 +2227,10 @@ export type Database = {
         Args: { p_task: string; p_body: string }
         Returns: string
       }
+      all_https_urls: {
+        Args: { p_urls: string[] }
+        Returns: boolean
+      }
       approve_attendance_day: {
         Args: { p_employee: string; p_date: string }
         Returns: undefined
@@ -2050,6 +2327,10 @@ export type Database = {
       entity_issue_blockers: {
         Args: Record<PropertyKey, never>
         Returns: string[]
+      }
+      expire_compliance_items: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       flag_missing_clock_offs: {
         Args: Record<PropertyKey, never>
@@ -2180,6 +2461,13 @@ export type Database = {
         }
         Returns: string
       }
+      submit_compliance_evidence: {
+        Args: {
+          p_item: Database["public"]["Enums"]["compliance_item"]
+          p_version: string
+        }
+        Returns: undefined
+      }
       submit_onboarding: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -2194,6 +2482,14 @@ export type Database = {
       }
     }
     Enums: {
+      access_system:
+        | "github"
+        | "figma"
+        | "discord"
+        | "google_drive"
+        | "dev_infrastructure"
+        | "staging_infrastructure"
+        | "other"
       account_status:
         | "invited"
         | "onboarding"
@@ -2225,6 +2521,24 @@ export type Database = {
         | "changes_requested"
       business_status: "individual" | "registered_business"
       compensation_period: "hourly" | "monthly" | "annual"
+      compliance_item:
+        | "classification_assessment"
+        | "identity"
+        | "tax_residency"
+        | "signed_agreement"
+        | "ip_assignment"
+        | "confidentiality"
+        | "information_security"
+        | "statement_of_work"
+        | "payment_details_verified"
+        | "access_permissions"
+        | "offboarding"
+      compliance_status:
+        | "pending"
+        | "completed"
+        | "requires_review"
+        | "not_applicable"
+        | "expired"
       document_type:
         | "resume"
         | "offer_letter"
@@ -2255,6 +2569,17 @@ export type Database = {
       engagement_type: "employee" | "contractor"
       gst_status: "unknown" | "registered" | "not_registered"
       offer_status: "draft" | "issued" | "accepted" | "declined"
+      org_assessment_topic:
+        | "contractor_classification"
+        | "au_employment_obligations"
+        | "bd_employment_obligations"
+        | "payg_withholding"
+        | "superannuation"
+        | "gst"
+        | "tpar"
+        | "overseas_taxation"
+        | "international_payments"
+        | "cross_border_privacy"
       payment_method: "bank_transfer" | "wise" | "other"
       request_type:
         | "attendance_correction"
@@ -2396,6 +2721,15 @@ export const Constants = {
   },
   public: {
     Enums: {
+      access_system: [
+        "github",
+        "figma",
+        "discord",
+        "google_drive",
+        "dev_infrastructure",
+        "staging_infrastructure",
+        "other",
+      ],
       account_status: [
         "invited",
         "onboarding",
@@ -2431,6 +2765,26 @@ export const Constants = {
       ],
       business_status: ["individual", "registered_business"],
       compensation_period: ["hourly", "monthly", "annual"],
+      compliance_item: [
+        "classification_assessment",
+        "identity",
+        "tax_residency",
+        "signed_agreement",
+        "ip_assignment",
+        "confidentiality",
+        "information_security",
+        "statement_of_work",
+        "payment_details_verified",
+        "access_permissions",
+        "offboarding",
+      ],
+      compliance_status: [
+        "pending",
+        "completed",
+        "requires_review",
+        "not_applicable",
+        "expired",
+      ],
       document_type: [
         "resume",
         "offer_letter",
@@ -2464,6 +2818,18 @@ export const Constants = {
       engagement_type: ["employee", "contractor"],
       gst_status: ["unknown", "registered", "not_registered"],
       offer_status: ["draft", "issued", "accepted", "declined"],
+      org_assessment_topic: [
+        "contractor_classification",
+        "au_employment_obligations",
+        "bd_employment_obligations",
+        "payg_withholding",
+        "superannuation",
+        "gst",
+        "tpar",
+        "overseas_taxation",
+        "international_payments",
+        "cross_border_privacy",
+      ],
       payment_method: ["bank_transfer", "wise", "other"],
       request_type: [
         "attendance_correction",

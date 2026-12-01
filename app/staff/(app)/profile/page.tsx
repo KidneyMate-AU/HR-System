@@ -6,6 +6,10 @@ import { PersonalDetailsForm } from "@/components/employees/personal-details-for
 import { AvatarUpload } from "@/components/employees/avatar-upload";
 import { SignOutButton } from "@/components/shell/sign-out-button";
 import { TimezoneSelect } from "@/components/shell/timezone-select";
+import { AccessRegister } from "@/components/compliance/access-register";
+import { Checklist } from "@/components/compliance/checklist";
+import { IpRegister, type IpPrefill } from "@/components/compliance/ip-register";
+import { loadAccessRegister, loadChecklist, loadIpRegister } from "@/lib/compliance/queries";
 import { requireEmployee } from "@/lib/auth/guards";
 import { terms } from "@/lib/terms";
 import { listDocuments } from "@/lib/documents/queries";
@@ -15,7 +19,7 @@ import { createServerSupabase } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Profile" };
 
-export default async function StaffProfilePage() {
+export default async function StaffProfilePage({ searchParams }: { searchParams: Promise<{ ip?: string }> }) {
   const user = await requireEmployee();
   const supabase = await createServerSupabase();
   const { data: emp, error } = await supabase
@@ -30,6 +34,25 @@ export default async function StaffProfilePage() {
 
   const bank =
     emp?.engagement_type === "contractor" ? ((await supabase.rpc("my_bank_details")).data?.[0] ?? null) : null;
+
+  const contractor = emp?.engagement_type === "contractor";
+  const [checklist, ipRows, accessRows] = contractor
+    ? await Promise.all([loadChecklist(user.id), loadIpRegister(user.id), loadAccessRegister(user.id)])
+    : [[], [], []];
+  // "Add to IP register" from a work update: pre-fill the date, summary and task link so nothing is typed twice.
+  const { ip } = await searchParams;
+  let prefill: IpPrefill | undefined;
+  if (contractor && ip && /^[0-9a-f-]{36}$/.test(ip)) {
+    const { data: wu } = await supabase
+      .from("work_updates")
+      .select("id, work_date, summary, work_update_tasks(task_id)")
+      .eq("id", ip)
+      .eq("employee_id", user.id)
+      .maybeSingle();
+    if (wu) {
+      prefill = { contributedOn: wu.work_date, description: wu.summary.slice(0, 2000), workUpdateId: wu.id, taskId: wu.work_update_tasks[0]?.task_id ?? null };
+    }
+  }
 
   const startDate = emp?.start_date
     ? new Date(`${emp.start_date}T00:00:00Z`).toLocaleDateString("en-AU", {
@@ -89,6 +112,16 @@ export default async function StaffProfilePage() {
             summary={{ last4: bank?.last4 ?? null, approvedOn: null, pendingLast4: bank?.pending_last4 ?? null }}
             action={requestBankChange}
           />
+        </section>
+      ) : null}
+      {contractor ? (
+        <section id="compliance" aria-labelledby="profile-compliance" className="flex flex-col gap-3">
+          <h2 id="profile-compliance" className="text-sm font-medium">Compliance</h2>
+          <Checklist employeeId={user.id} rows={checklist} mode="staff" />
+          <h3 className="text-sm font-medium">IP contributions</h3>
+          <IpRegister employeeId={user.id} rows={ipRows} mode="staff" prefill={prefill} />
+          <h3 className="text-sm font-medium">Your access</h3>
+          <AccessRegister employeeId={user.id} rows={accessRows} mode="staff" />
         </section>
       ) : null}
       <section aria-labelledby="profile-documents" className="flex flex-col gap-2">
