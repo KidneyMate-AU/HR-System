@@ -13,8 +13,10 @@ export async function notifyEach(userIds: string[], n: Note): Promise<void> {
   }
 }
 
+/** Every active admin's user id: the one lookup for admin notifications (empty if it can't be read). */
 export async function activeAdminIds(): Promise<string[]> {
-  const { data } = await createAdminSupabase().from("app_users").select("id").eq("role", "admin").eq("status", "active");
+  const { data, error } = await createAdminSupabase().from("app_users").select("id").eq("role", "admin").eq("status", "active");
+  if (error) console.error("Could not load admins for notifications:", error.message);
   return (data ?? []).map((u) => u.id);
 }
 
@@ -36,10 +38,14 @@ export async function availabilityDecided(submissionId: string, decision: keyof 
   if (data) await notifyEach([data.employee_id], { kind: "availability_decision", title: DECISION_TITLE[decision], link: "/availability", dedupeKey: `availability-decision:${submissionId}` });
 }
 
-export const attendanceReviewed = (employeeId: string, date: string, status: "rejected" | "correction_requested") =>
-  notifyEach([employeeId], {
+/** Keyed by the version the review created, so a second review of the same day notifies again. */
+export async function attendanceReviewed(employeeId: string, date: string, status: "rejected" | "correction_requested") {
+  const { data } = await createAdminSupabase().from("attendance_days").select("current_version_id")
+    .eq("employee_id", employeeId).eq("work_date", date).maybeSingle();
+  await notifyEach([employeeId], {
     kind: `attendance_${status}`,
     title: status === "rejected" ? `Attendance rejected for ${date}` : `Correction requested for ${date}`,
     link: "/attendance",
-    dedupeKey: `attendance:${employeeId}:${date}:${status}`,
+    dedupeKey: `attendance:${employeeId}:${date}:${status}:${data?.current_version_id ?? "none"}`,
   });
+}

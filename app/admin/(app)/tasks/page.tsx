@@ -4,9 +4,11 @@ import { z } from "zod";
 import { TaskDetail } from "@/components/tasks/task-detail";
 import { TaskFormDialog } from "@/components/tasks/task-form";
 import { requireAdmin } from "@/lib/auth/guards";
+import { getReportingTz } from "@/lib/settings/reporting-tz";
 import { getTask, getTaskThread, listTasks } from "@/lib/tasks/queries";
 import { PRIORITY_LABELS, STATUS_LABELS, TASK_STATUSES } from "@/lib/tasks/schema";
 import { createAdminSupabase } from "@/lib/supabase/admin";
+import { workDateFor } from "@/lib/time/work-date";
 
 export const metadata: Metadata = { title: "Tasks" };
 type SP = Record<string, string | string[] | undefined>;
@@ -27,8 +29,7 @@ export default async function AdminTasksPage({ searchParams }: { searchParams: P
   ]);
   const employees = (emps.data ?? []).map((e) => ({ id: e.id, name: e.full_name }));
   const departments = (depts.data ?? []).map((d) => ({ id: d.id, name: d.name }));
-  const { data: org } = await db.from("org_settings").select("reporting_tz").eq("id", true).maybeSingle();
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: org?.reporting_tz ?? "UTC" }).format(new Date());
+  const today = workDateFor(new Date(), await getReportingTz());
   const rows = first(p.overdue) ? tasks.filter((t) => t.dueDate && t.dueDate < today && t.status !== "completed") : tasks;
   const selectedId = first(p.id);
   const selected = selectedId && z.uuid().safeParse(selectedId).success ? await getTask(selectedId) : null;

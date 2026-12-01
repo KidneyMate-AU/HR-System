@@ -78,11 +78,25 @@ describe("Phase 3 notifications", () => {
     expect(await count(emp, `availability-decision:${sub!.id}`)).toBe(1);
     await db.from("availability_submissions").delete().eq("id", sub!.id);
 
+    const version = async () => {
+      const { data: v, error } = await db.rpc("record_attendance_evaluation", {
+        p_employee: emp, p_date: "2026-11-05", p_status: "pending_review", p_scheduled_min: 0, p_net_min: 0, p_break_min: 0, p_results: [],
+        ...(await db.from("attendance_days").select("eval_generation, current_version_id").eq("employee_id", emp).eq("work_date", "2026-11-05").maybeSingle()
+          .then(({ data: d }) => (d ? { p_expected_generation: d.eval_generation, p_expected_version: d.current_version_id ?? undefined } : {}))),
+      });
+      if (error || !v) throw error ?? new Error("not recorded");
+      return v;
+    };
+    const v1 = await version();
     await attendanceReviewed(emp, "2026-11-05", "rejected");
     await attendanceReviewed(emp, "2026-11-05", "rejected");
     await attendanceReviewed(emp, "2026-11-05", "correction_requested");
-    expect(await count(emp, `attendance:${emp}:2026-11-05:rejected`)).toBe(1);
-    expect(await count(emp, `attendance:${emp}:2026-11-05:correction_requested`)).toBe(1);
+    expect(await count(emp, `attendance:${emp}:2026-11-05:rejected:${v1}`)).toBe(1);
+    expect(await count(emp, `attendance:${emp}:2026-11-05:correction_requested:${v1}`)).toBe(1);
+    // A later review of the same day (a new version) notifies again.
+    const v2 = await version();
+    await attendanceReviewed(emp, "2026-11-05", "rejected");
+    expect(await count(emp, `attendance:${emp}:2026-11-05:rejected:${v2}`)).toBe(1);
     // Cleanup of keys without the tag.
     await db.from("notifications").delete().like("dedupe_key", `attendance:${emp}:%`);
   });
@@ -103,6 +117,33 @@ describe("Phase 3 notifications", () => {
     expect(await count(admin.id, key)).toBe(1);
     const { data: n } = await db.from("notifications").select("title, link").eq("user_id", emp).eq("dedupe_key", key).single();
     expect(n).toEqual({ title: `Missing clock-off on ${date}`, link: "/attendance" });
+    await db.from("notifications").delete().eq("dedupe_key", key);
+  });
+});
+
+describe("flag_missing_clock_offs on a day already incomplete", () => {
+  it("still notifies for its open shift, once", async () => {
+    const date = "2026-11-07";
+    const { data: dept } = await db.from("departments").select("id").is("archived_at", null).limit(1).single();
+    const res = await createEmployeeRecord(
+      db,
+      { fullName: "Integ B", email: `zzintegb.${tag}@kidneymate.test`, employeeCode: `ZIB-${tag}`.toUpperCase(), jobTitle: "Test", departmentId: dept!.id, startDate: "2026-11-01" },
+      admin.id,
+    );
+    if (!res.ok) throw new Error(res.error);
+    const emp = res.employeeId; // one open shift per person: emp A already has one
+    employees.push(emp);
+    await db.from("app_users").update({ status: "active" }).eq("id", emp);
+    const { data: shift, error } = await db.from("shifts")
+      .insert({ employee_id: emp, work_date: date, clock_on_at: at(date, "09:00"), original_clock_on_at: at(date, "09:00") }).select("id").single();
+    if (error) throw error;
+    // An evaluation already marked the day incomplete, so the sweep has no status to change.
+    await db.from("attendance_days").upsert({ employee_id: emp, work_date: date, status: "incomplete", needs_evaluation: false });
+    const key = `missing-clock-off:${shift.id}`;
+    await db.rpc("flag_missing_clock_offs");
+    await db.rpc("flag_missing_clock_offs");
+    expect(await count(emp, key)).toBe(1);
+    expect(await count(admin.id, key)).toBe(1);
     await db.from("notifications").delete().eq("dedupe_key", key);
   });
 });

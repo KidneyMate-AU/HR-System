@@ -1,9 +1,9 @@
 import type { Database } from "@/lib/database.types";
 import { requireEmployee } from "@/lib/auth/guards";
 import { createAdminSupabase } from "@/lib/supabase/admin";
+import { getReportingTz } from "@/lib/settings/reporting-tz";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { workDateFor } from "@/lib/time/work-date";
-import { isSupportedTimeZone } from "@/lib/time/zones";
 
 export type DayStatus = Database["public"]["Enums"]["attendance_day_status"];
 export type Outstanding = { shiftId: string; kind: "clock_on" | "clock_off"; workDate: string };
@@ -32,9 +32,8 @@ async function eventsForShifts(employeeId: string, shiftIds: string[]) {
 
 export async function getAttendanceSnapshot(userId: string): Promise<AttendanceSnapshot> {
   const supabase = await createServerSupabase();
-  const { data: org } = await supabase.from("org_settings").select("reporting_tz").maybeSingle();
   const now = Date.now();
-  const today = workDateFor(new Date(now), isSupportedTimeZone(org?.reporting_tz) ? org.reporting_tz : "Australia/Melbourne");
+  const today = workDateFor(new Date(now), await getReportingTz());
 
   // An open shift can be from an earlier work date (overnight, forgotten): it still blocks Clock On.
   const openShift = await supabase.from("shifts").select("work_date").eq("employee_id", userId).is("clock_off_at", null).maybeSingle();

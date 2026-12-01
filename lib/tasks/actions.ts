@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/auth/actions";
 import { getCurrentAppUser, requireAdmin, requireEmployee } from "@/lib/auth/guards";
 import { signPending, verifyPending } from "@/lib/documents/pending";
+import { activeAdminIds } from "@/lib/notifications/events";
 import { notifyUser } from "@/lib/notifications/notify";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -102,10 +103,9 @@ export async function setTaskStatus(taskId: string, status: string, comment?: st
   if (status === "submitted") {
     try {
       const { data: task } = await db.from("tasks").select("title").eq("id", taskId).maybeSingle();
-      const { data: admins } = await createAdminSupabase().from("app_users").select("id").eq("role", "admin").eq("status", "active");
       await Promise.all(
-        (admins ?? []).map((a) =>
-          notifyUser(a.id, { kind: "task_submitted", title: `Task submitted: ${task?.title ?? ""}`.slice(0, 160), link: "/tasks", dedupeKey: `task:${taskId}:submitted:${Date.now()}` }),
+        (await activeAdminIds()).map((id) =>
+          notifyUser(id, { kind: "task_submitted", title: `Task submitted: ${task?.title ?? ""}`.slice(0, 160), link: "/tasks", dedupeKey: `task:${taskId}:submitted:${Date.now()}` }),
         ),
       );
     } catch (e) {

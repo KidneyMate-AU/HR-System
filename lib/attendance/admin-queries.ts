@@ -1,18 +1,13 @@
 import "server-only";
 import type { RuleResult } from "@/lib/attendance/rules";
 import type { Database } from "@/lib/database.types";
+import { getReportingTz } from "@/lib/settings/reporting-tz";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { workDateFor } from "@/lib/time/work-date";
-import { formatInZone, isSupportedTimeZone, type SupportedTimeZone } from "@/lib/time/zones";
+import { formatInZone, type SupportedTimeZone } from "@/lib/time/zones";
 
 export type DayStatus = Database["public"]["Enums"]["attendance_day_status"];
 type Person = "employee" | "contractor";
-
-async function reportingTz(): Promise<SupportedTimeZone> {
-  const supabase = await createServerSupabase();
-  const { data } = await supabase.from("org_settings").select("reporting_tz").maybeSingle();
-  return isSupportedTimeZone(data?.reporting_tz) ? data.reporting_tz : "Australia/Melbourne";
-}
 
 const hhmm = (iso: string | null, tz: SupportedTimeZone) => (iso ? formatInZone(new Date(iso), tz, "HH:mm") : null);
 
@@ -25,7 +20,7 @@ export type LiveRow = {
 /** Every active person with today's punch state (open shifts from earlier days included). */
 export async function getLiveRows(displayTz: SupportedTimeZone): Promise<LiveRow[]> {
   const supabase = await createServerSupabase();
-  const today = workDateFor(new Date(), await reportingTz());
+  const today = workDateFor(new Date(), await getReportingTz());
   const [people, shifts, days] = await Promise.all([
     supabase.from("employees").select("id, engagement_type, app_users!inner(full_name, status)").eq("app_users.status", "active"),
     supabase.from("shifts").select("employee_id, work_date, clock_on_at, clock_off_at, breaks(start_at, end_at)")
@@ -152,7 +147,7 @@ export type WaitingRow = { employeeId: string; date: string; name: string; statu
 /** Rejected and correction-requested days from the last 30 days. */
 export async function getWaitingDays(): Promise<WaitingRow[]> {
   const supabase = await createServerSupabase();
-  const since = workDateFor(new Date(Date.now() - 30 * 86400000), await reportingTz());
+  const since = workDateFor(new Date(Date.now() - 30 * 86400000), await getReportingTz());
   const { data, error } = await supabase.from("attendance_days").select("employee_id, work_date, status")
     .in("status", ["rejected", "correction_requested"]).gte("work_date", since).order("work_date", { ascending: false }).limit(200);
   if (error) throw new Error(`Could not load days: ${error.message}`);

@@ -2,15 +2,16 @@ import type { Metadata } from "next";
 import { History } from "@/components/work-updates/history";
 import { WorkUpdateForm } from "@/components/work-updates/work-update-form";
 import { requireEmployee } from "@/lib/auth/guards";
+import { getReportingTz } from "@/lib/settings/reporting-tz";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { workDateFor } from "@/lib/time/work-date";
 
 export const metadata: Metadata = { title: "Work Updates" };
 
 export default async function StaffWorkUpdatesPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
   const user = await requireEmployee();
   const supabase = await createServerSupabase();
-  const { data: org } = await supabase.from("org_settings").select("reporting_tz").maybeSingle();
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: org?.reporting_tz ?? "UTC" }).format(new Date());
+  const today = workDateFor(new Date(), await getReportingTz());
   const { date } = await searchParams;
   const workDate = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : today;
 

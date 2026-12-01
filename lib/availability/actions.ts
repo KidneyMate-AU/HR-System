@@ -7,7 +7,7 @@ import { requireAdmin, requireEmployee } from "@/lib/auth/guards";
 import { availabilityDecided, availabilityRequested, availabilitySubmitted } from "@/lib/notifications/events";
 import { availabilitySchema, toRpcWindows } from "@/lib/availability/schema";
 import { createServerSupabase } from "@/lib/supabase/server";
-import { isSupportedTimeZone } from "@/lib/time/zones";
+import { getReportingTz } from "@/lib/settings/reporting-tz";
 
 const GENERIC_ERROR = "Something went wrong. Please try again.";
 
@@ -18,8 +18,7 @@ export async function submitAvailability(input: unknown): Promise<ActionResult> 
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the availability." };
   const v = parsed.data;
   const supabase = await createServerSupabase();
-  const { data: org } = await supabase.from("org_settings").select("reporting_tz").maybeSingle();
-  const reportingTz = isSupportedTimeZone(org?.reporting_tz) ? org.reporting_tz : "Australia/Melbourne";
+  const reportingTz = await getReportingTz();
   const windows = toRpcWindows(v, reportingTz);
   if (windows.some((w) => w.work_date < v.periodStart || w.work_date > v.periodEnd)) {
     return { ok: false, error: `A window falls outside the period once converted to ${reportingTz}. Move it earlier or later.` };

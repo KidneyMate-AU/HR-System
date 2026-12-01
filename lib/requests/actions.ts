@@ -6,6 +6,7 @@ import type { ActionResult } from "@/lib/auth/actions";
 import { getCurrentAppUser, requireAdmin, requireEmployee } from "@/lib/auth/guards";
 import { signPending, verifyPending } from "@/lib/documents/pending";
 import type { LinkDelivery } from "@/lib/employees/account-service";
+import { activeAdminIds } from "@/lib/notifications/events";
 import { notifyUser } from "@/lib/notifications/notify";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -32,10 +33,6 @@ async function notify(userIds: string[], kind: string, title: string, dedupeKey:
     console.error("Could not send request notifications:", e);
   }
 }
-async function adminIds(): Promise<string[]> {
-  const { data } = await createAdminSupabase().from("app_users").select("id").eq("role", "admin").eq("status", "active");
-  return (data ?? []).map((a) => a.id);
-}
 
 export async function createRequest(input: RequestInput): Promise<ActionResult & { id?: string }> {
   const user = await requireEmployee();
@@ -47,7 +44,7 @@ export async function createRequest(input: RequestInput): Promise<ActionResult &
     p_work_date: r.workDate, p_start: localInputToUtc(r.requestedStart, user.displayTz), p_end: localInputToUtc(r.requestedEnd, user.displayTz), p_claimed_minutes: r.claimedMinutes,
   });
   if (error || !data) return fail();
-  await notify(await adminIds(), "request_new", "New employee request", `request:${data}:new`);
+  await notify(await activeAdminIds(), "request_new", "New employee request", `request:${data}:new`);
   revalidatePath("/", "layout");
   return { ok: true, id: data };
 }
@@ -62,7 +59,7 @@ export async function replyToRequest(requestId: string, body: string): Promise<A
   const { data: msgId, error } = await db.rpc("add_request_message", { p_request: requestId, p_body: text.data });
   if (error || !msgId || !req) return fail(error?.code === "22023" ? "This request is closed." : GENERIC);
   if (user.role === "admin") await notify([req.employee_id], "request_reply", "An admin replied to your request", `request:${requestId}:msg:${msgId}`);
-  else await notify(await adminIds(), "request_reply", "An employee replied to a request", `request:${requestId}:msg:${msgId}`);
+  else await notify(await activeAdminIds(), "request_reply", "An employee replied to a request", `request:${requestId}:msg:${msgId}`);
   revalidatePath("/", "layout");
   return { ok: true };
 }
