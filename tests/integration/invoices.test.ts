@@ -143,7 +143,7 @@ describe("request payment", () => {
 
 describe("cron sweep", () => {
   it("sends one overdue notice per day", async () => {
-    const res = await runInvoiceSweep(db, new Date("2027-06-01T06:00:00Z"));
+    await runInvoiceSweep(db, new Date("2027-06-01T06:00:00Z"));
     const { data: inv } = await db.from("invoices").select("id").eq("employee_id", a.id).single();
     const { data: admins } = await db.from("app_users").select("id").eq("role", "admin").eq("status", "active");
     const { count } = await db.from("notifications").select("id", { count: "exact", head: true })
