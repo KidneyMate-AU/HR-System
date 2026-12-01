@@ -6,6 +6,8 @@ import { UploadDialog } from "@/components/documents/upload-dialog";
 import { AccountPanel } from "@/components/employees/account-panel";
 import { BankDetailsPanel } from "@/components/employees/bank-details-panel";
 import { ContractorDetails } from "@/components/employees/contractor-details";
+import { PeriodPicker } from "@/components/finance/period-picker";
+import { StatementView } from "@/components/finance/statement-view";
 import { ServiceFeeTerms } from "@/components/finance/service-fee-terms";
 import { AvatarUpload } from "@/components/employees/avatar-upload";
 import { EmploymentDetailsForm } from "@/components/employees/employment-details-form";
@@ -27,6 +29,9 @@ import { createOfferDraft } from "@/lib/offers/actions";
 import { listOffersWith } from "@/lib/offers/queries";
 import { requestOnboardingCorrections } from "@/lib/onboarding/actions";
 import { fromDraft } from "@/lib/onboarding/schema";
+import { MONTH_RE, getStatement, recentMonths } from "@/lib/finance/statement";
+import { getReportingTz } from "@/lib/settings/reporting-tz";
+import { workDateFor } from "@/lib/time/work-date";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -34,7 +39,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: employee?.fullName ?? "Employee not found" };
 }
 
-const TABS = ["personal", "employment", "fees", "documents", "offers", "account", "onboarding"] as const;
+const TABS = ["personal", "employment", "fees", "finance", "documents", "offers", "account", "onboarding"] as const;
 type Tab = (typeof TABS)[number];
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -45,7 +50,7 @@ export default async function EmployeeProfilePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string | string[]; notice?: string | string[] }>;
+  searchParams: Promise<{ tab?: string | string[]; month?: string | string[]; notice?: string | string[] }>;
 }) {
   const admin = await requireAdmin();
   const [{ id }, query] = await Promise.all([params, searchParams]);
@@ -72,11 +77,16 @@ export default async function EmployeeProfilePage({
   const requested = first(query.tab);
   const onboarding = employee.status === "onboarding";
   const tab: Tab =
-    TABS.includes(requested as Tab) && (requested !== "onboarding" || onboarding) && (requested !== "fees" || contractor)
+    TABS.includes(requested as Tab) && (requested !== "onboarding" || onboarding) && (requested !== "fees" || contractor) && (requested !== "finance" || contractor)
       ? (requested as Tab)
       : onboarding
         ? "onboarding"
         : "personal";
+
+  const financeMonths = recentMonths(workDateFor(new Date(), await getReportingTz()).slice(0, 7));
+  const askedMonth = first(query.month);
+  const financeMonth = askedMonth && MONTH_RE.test(askedMonth) && askedMonth <= financeMonths[0]! ? askedMonth : financeMonths[0]!;
+  const statement = contractor && tab === "finance" ? await getStatement(employee.id, financeMonth) : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -112,6 +122,7 @@ export default async function EmployeeProfilePage({
           <TabsTrigger value="personal">Personal</TabsTrigger>
           <TabsTrigger value="employment">{terms(employee.engagement_type).engagement}</TabsTrigger>
           {contractor ? <TabsTrigger value="fees">Service fees</TabsTrigger> : null}
+          {contractor ? <TabsTrigger value="finance">Finance</TabsTrigger> : null}
           <TabsTrigger value="documents">Documents</TabsTrigger>
           <TabsTrigger value="offers">{terms(employee.engagement_type).offerPlural}</TabsTrigger>
           <TabsTrigger value="account">Account</TabsTrigger>
@@ -185,6 +196,12 @@ export default async function EmployeeProfilePage({
             </>
           ) : null}
         </TabsContent>
+        {statement ? (
+          <TabsContent value="finance" className="flex flex-col gap-3 pt-2">
+            <PeriodPicker months={[...new Set([...financeMonths, financeMonth])]} value={financeMonth} tab="finance" />
+            <StatementView data={statement} />
+          </TabsContent>
+        ) : null}
         {fees ? (
           <TabsContent value="fees" className="pt-2">
             <ServiceFeeTerms
