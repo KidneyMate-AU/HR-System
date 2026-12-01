@@ -44,7 +44,7 @@ export default async function AdminSettingsPage({
 }) {
   await requireAdmin();
   const { tab, drive } = await searchParams;
-  const driveStatus = await connectionStatus().catch(() => ({ configured: false, connected: false, folderId: "" }));
+  const driveStatus = await connectionStatus().catch(() => ({ configured: false, connected: false, folderId: "", restricted: {} }));
   const supabase = await createServerSupabase();
   const [org, depts, templateRows, offerRows, blockers] = await Promise.all([
     supabase.from("org_settings").select("*").maybeSingle(),

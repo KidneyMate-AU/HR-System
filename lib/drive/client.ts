@@ -14,6 +14,8 @@ export interface DriveClient {
   trashFile(fileId: string): Promise<void>;
   /** Whether "anyone with the link" can open the folder. */
   isPubliclyShared(folderId: string): Promise<boolean>;
+  /** Who can open the folder (type is user, group, domain or anyone). */
+  listPermissions(folderId: string): Promise<{ type: string; label: string }[]>;
 }
 
 const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
@@ -58,6 +60,10 @@ export function googleDriveClient(auth: OAuth2Client): DriveClient {
     async isPubliclyShared(folderId) {
       const res = await d.permissions.list({ fileId: folderId, fields: "permissions(type)" });
       return (res.data.permissions ?? []).some((p) => p.type === "anyone");
+    },
+    async listPermissions(folderId) {
+      const res = await d.permissions.list({ fileId: folderId, fields: "permissions(type,emailAddress,displayName)", supportsAllDrives: true });
+      return (res.data.permissions ?? []).map((p) => ({ type: p.type ?? "unknown", label: p.emailAddress ?? p.displayName ?? p.type ?? "unknown" }));
     },
   };
 }
