@@ -1487,6 +1487,136 @@ export type Database = {
           },
         ]
       }
+      service_fee_terms: {
+        Row: {
+          additional_hours_policy: Database["public"]["Enums"]["additional_hours_policy"]
+          additional_rate: number | null
+          agreement_id: string | null
+          created_at: string
+          created_by: string | null
+          currency: string
+          effective_from: string
+          employee_id: string
+          hourly_rate: number | null
+          id: string
+          method: Database["public"]["Enums"]["fee_method"]
+          monthly_fee: number | null
+          monthly_target_hours: number | null
+          payment_frequency: Database["public"]["Enums"]["payment_frequency"]
+          payment_terms_days: number | null
+          reason: string
+          reimbursements_allowed: boolean
+          target_basis: Database["public"]["Enums"]["fee_target_basis"]
+          weekly_target_hours: number | null
+        }
+        Insert: {
+          additional_hours_policy?: Database["public"]["Enums"]["additional_hours_policy"]
+          additional_rate?: number | null
+          agreement_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency: string
+          effective_from: string
+          employee_id: string
+          hourly_rate?: number | null
+          id?: string
+          method: Database["public"]["Enums"]["fee_method"]
+          monthly_fee?: number | null
+          monthly_target_hours?: number | null
+          payment_frequency?: Database["public"]["Enums"]["payment_frequency"]
+          payment_terms_days?: number | null
+          reason: string
+          reimbursements_allowed?: boolean
+          target_basis?: Database["public"]["Enums"]["fee_target_basis"]
+          weekly_target_hours?: number | null
+        }
+        Update: {
+          additional_hours_policy?: Database["public"]["Enums"]["additional_hours_policy"]
+          additional_rate?: number | null
+          agreement_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          effective_from?: string
+          employee_id?: string
+          hourly_rate?: number | null
+          id?: string
+          method?: Database["public"]["Enums"]["fee_method"]
+          monthly_fee?: number | null
+          monthly_target_hours?: number | null
+          payment_frequency?: Database["public"]["Enums"]["payment_frequency"]
+          payment_terms_days?: number | null
+          reason?: string
+          reimbursements_allowed?: boolean
+          target_basis?: Database["public"]["Enums"]["fee_target_basis"]
+          weekly_target_hours?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_fee_terms_agreement_id_fkey"
+            columns: ["agreement_id"]
+            isOneToOne: false
+            referencedRelation: "offer_letters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_fee_terms_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_fee_terms_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      service_month_targets: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          employee_id: string
+          month: string
+          reason: string
+          target_hours: number
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          employee_id: string
+          month: string
+          reason: string
+          target_hours: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          employee_id?: string
+          month?: string
+          reason?: string
+          target_hours?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_month_targets_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_month_targets_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       shifts: {
         Row: {
           clock_off_at: string | null
@@ -2119,6 +2249,22 @@ export type Database = {
         }
         Returns: string
       }
+      service_segments: {
+        Args: { p_employee: string; p_start: string; p_end: string }
+        Returns: {
+          seg_start: string
+          seg_end: string
+          seg_days: number
+          month_days: number
+          term_id: string
+          month_target: number
+          target_missing: boolean
+        }[]
+      }
+      service_statement: {
+        Args: { p_employee: string; p_start: string; p_end: string }
+        Returns: Json
+      }
       set_display_tz: {
         Args: { p_tz: string }
         Returns: undefined
@@ -2161,6 +2307,11 @@ export type Database = {
         | "active"
         | "suspended"
         | "archived"
+      additional_hours_policy:
+        | "standard_rate"
+        | "separate_rate"
+        | "included"
+        | "requires_approval"
       attendance_day_status:
         | "in_progress"
         | "pending_review"
@@ -2196,8 +2347,11 @@ export type Database = {
         | "contractor"
         | "intern"
       engagement_type: "employee" | "contractor"
+      fee_method: "proportional_monthly" | "fixed_monthly" | "hourly"
+      fee_target_basis: "fixed" | "calendar" | "agreed"
       gst_status: "unknown" | "registered" | "not_registered"
       offer_status: "draft" | "issued" | "accepted" | "declined"
+      payment_frequency: "monthly"
       payment_method: "bank_transfer" | "wise" | "other"
       request_type:
         | "attendance_correction"
@@ -2346,6 +2500,12 @@ export const Constants = {
         "suspended",
         "archived",
       ],
+      additional_hours_policy: [
+        "standard_rate",
+        "separate_rate",
+        "included",
+        "requires_approval",
+      ],
       attendance_day_status: [
         "in_progress",
         "pending_review",
@@ -2386,8 +2546,11 @@ export const Constants = {
         "intern",
       ],
       engagement_type: ["employee", "contractor"],
+      fee_method: ["proportional_monthly", "fixed_monthly", "hourly"],
+      fee_target_basis: ["fixed", "calendar", "agreed"],
       gst_status: ["unknown", "registered", "not_registered"],
       offer_status: ["draft", "issued", "accepted", "declined"],
+      payment_frequency: ["monthly"],
       payment_method: ["bank_transfer", "wise", "other"],
       request_type: [
         "attendance_correction",

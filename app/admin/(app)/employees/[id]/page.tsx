@@ -6,6 +6,7 @@ import { UploadDialog } from "@/components/documents/upload-dialog";
 import { AccountPanel } from "@/components/employees/account-panel";
 import { BankDetailsPanel } from "@/components/employees/bank-details-panel";
 import { ContractorDetails } from "@/components/employees/contractor-details";
+import { ServiceFeeTerms } from "@/components/finance/service-fee-terms";
 import { AvatarUpload } from "@/components/employees/avatar-upload";
 import { EmploymentDetailsForm } from "@/components/employees/employment-details-form";
 import { terms } from "@/lib/terms";
@@ -21,6 +22,7 @@ import { resendActivation, sendPasswordReset, setAccountStatus } from "@/lib/emp
 import { updateContractorDetails, updateEmploymentDetails, updatePersonalDetailsAsAdmin } from "@/lib/employees/actions";
 import { getEmployeeProfile } from "@/lib/employees/queries";
 import { decideBankChange, revealBankDetails } from "@/lib/finance/bank-actions";
+import { createFeeTerms, setMonthTarget } from "@/lib/finance/fee-actions";
 import { createOfferDraft } from "@/lib/offers/actions";
 import { listOffersWith } from "@/lib/offers/queries";
 import { requestOnboardingCorrections } from "@/lib/onboarding/actions";
@@ -32,7 +34,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: employee?.fullName ?? "Employee not found" };
 }
 
-const TABS = ["personal", "employment", "documents", "offers", "account", "onboarding"] as const;
+const TABS = ["personal", "employment", "fees", "documents", "offers", "account", "onboarding"] as const;
 type Tab = (typeof TABS)[number];
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -65,11 +67,12 @@ export default async function EmployeeProfilePage({
   const bank = contractor ? (await supabase.rpc("bank_details_masked", { p_employee: employee.id })).data?.[0] : undefined;
   const documents = await listDocuments(employee.id);
   const offers = await listOffersWith(supabase, employee.id);
+  const fees = contractor ? await loadFees(supabase, employee.id) : null;
 
   const requested = first(query.tab);
   const onboarding = employee.status === "onboarding";
   const tab: Tab =
-    TABS.includes(requested as Tab) && (requested !== "onboarding" || onboarding)
+    TABS.includes(requested as Tab) && (requested !== "onboarding" || onboarding) && (requested !== "fees" || contractor)
       ? (requested as Tab)
       : onboarding
         ? "onboarding"
@@ -108,6 +111,7 @@ export default async function EmployeeProfilePage({
         <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="personal">Personal</TabsTrigger>
           <TabsTrigger value="employment">{terms(employee.engagement_type).engagement}</TabsTrigger>
+          {contractor ? <TabsTrigger value="fees">Service fees</TabsTrigger> : null}
           <TabsTrigger value="documents">Documents</TabsTrigger>
           <TabsTrigger value="offers">{terms(employee.engagement_type).offerPlural}</TabsTrigger>
           <TabsTrigger value="account">Account</TabsTrigger>
@@ -181,6 +185,23 @@ export default async function EmployeeProfilePage({
             </>
           ) : null}
         </TabsContent>
+        {fees ? (
+          <TabsContent value="fees" className="pt-2">
+            <ServiceFeeTerms
+              employeeId={employee.id}
+              rows={fees.terms.map(({ creator, created_at, agreement_id, ...t }) => ({
+                ...t,
+                agreementLabel: ((o) => (o ? offerLabel(o, admin.displayTz) : null))(offers.find((o) => o.id === agreement_id)),
+                createdBy: creator?.full_name ?? "—",
+                createdOn: formatDate(created_at, admin.displayTz),
+              }))}
+              monthTargets={fees.targets.map(({ creator, ...t }) => ({ ...t, createdBy: creator?.full_name ?? "—" }))}
+              agreements={offers.map((o) => ({ id: o.id, label: offerLabel(o, admin.displayTz) }))}
+              createAction={createFeeTerms}
+              setTargetAction={setMonthTarget}
+            />
+          </TabsContent>
+        ) : null}
         <TabsContent value="documents" className="flex max-w-3xl flex-col gap-4 pt-2">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-medium">Documents</h2>
@@ -243,4 +264,27 @@ export default async function EmployeeProfilePage({
       </Tabs>
     </div>
   );
+}
+
+const offerLabel = (o: { createdAt: string; status: string }, tz: string) => `Agreement of ${formatDate(o.createdAt, tz)} (${o.status})`;
+
+// Numerics are selected as text so money never passes through a float.
+async function loadFees(supabase: Awaited<ReturnType<typeof createServerSupabase>>, employeeId: string) {
+  const [terms, targets] = await Promise.all([
+    supabase
+      .from("service_fee_terms")
+      .select(
+        "id, effective_from, method, monthly_fee::text, hourly_rate::text, currency, weekly_target_hours::text, monthly_target_hours::text, target_basis, additional_hours_policy, additional_rate::text, reimbursements_allowed, payment_terms_days, reason, agreement_id, created_at, creator:app_users!created_by(full_name)",
+      )
+      .eq("employee_id", employeeId)
+      .order("effective_from", { ascending: false }),
+    supabase
+      .from("service_month_targets")
+      .select("month, target_hours::text, reason, creator:app_users!created_by(full_name)")
+      .eq("employee_id", employeeId)
+      .order("month", { ascending: false }),
+  ]);
+  if (terms.error) throw new Error(`Could not load service fee terms: ${terms.error.message}`);
+  if (targets.error) throw new Error(`Could not load month targets: ${targets.error.message}`);
+  return { terms: terms.data, targets: targets.data };
 }
