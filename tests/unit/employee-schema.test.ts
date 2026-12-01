@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   employmentDetailsSchema,
   newEmployeeSchema,
+  parseTaxIdentifiers,
   personalDetailsPatch,
   personalDetailsSchema,
 } from "@/lib/employees/schema";
@@ -157,5 +158,17 @@ describe("labels", () => {
       "identification",
       "other",
     ]);
+  });
+});
+
+describe("parseTaxIdentifiers", () => {
+  it("parses Label: value lines and keeps colons in values", () => {
+    expect(parseTaxIdentifiers("TIN: 123\n\nVAT: A:B")).toEqual({ TIN: "123", VAT: "A:B" });
+    expect(parseTaxIdentifiers("")).toEqual({});
+  });
+  it("rejects lines without a label or value", () => {
+    expect(parseTaxIdentifiers("just text")).toBeNull();
+    expect(parseTaxIdentifiers("TIN:")).toBeNull();
+    expect(parseTaxIdentifiers(": 5")).toBeNull();
   });
 });

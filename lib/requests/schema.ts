@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { terms, type EngagementType } from "@/lib/terms";
 import { zonedTimeToUtc } from "@/lib/time/work-date";
 import type { SupportedTimeZone } from "@/lib/time/zones";
 
@@ -15,6 +16,9 @@ export const TYPE_LABELS: Record<RequestType, string> = {
   payment: "Payment request",
   general: "General",
 };
+/** The label shown to a person: the payment request is worded by engagement type. */
+export const typeLabel = (type: RequestType, engagement: EngagementType = "employee") =>
+  type === "payment" ? terms(engagement).paymentRequest : TYPE_LABELS[type];
 export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
   open: "Open",
   awaiting_response: "Awaiting response",

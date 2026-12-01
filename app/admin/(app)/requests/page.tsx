@@ -5,7 +5,7 @@ import { RequestThread } from "@/components/requests/request-thread";
 import { getDayDetail } from "@/lib/attendance/admin-queries";
 import { requireAdmin } from "@/lib/auth/guards";
 import { getRequest, getRequestThread, listRequests } from "@/lib/requests/queries";
-import { REQUEST_STATUS_LABELS, REQUEST_STATUSES, TYPE_LABELS } from "@/lib/requests/schema";
+import { REQUEST_STATUS_LABELS, REQUEST_STATUSES, typeLabel } from "@/lib/requests/schema";
 
 export const metadata: Metadata = { title: "Requests" };
 type SP = Record<string, string | string[] | undefined>;
@@ -39,7 +39,7 @@ export default async function AdminRequestsPage({ searchParams }: { searchParams
           {requests.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
               <Link href={`/requests?id=${r.id}`} className="font-medium underline-offset-2 hover:underline">{r.subject}</Link>
-              <span className="text-xs text-muted-foreground">{r.employeeName} · {TYPE_LABELS[r.type]} · {REQUEST_STATUS_LABELS[r.status]}</span>
+              <span className="text-xs text-muted-foreground">{r.employeeName} · {typeLabel(r.type, r.engagement)} · {REQUEST_STATUS_LABELS[r.status]}</span>
             </li>
           ))}
         </ul>

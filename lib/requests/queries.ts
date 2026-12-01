@@ -2,6 +2,7 @@ import "server-only";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { isSupportedTimeZone, type SupportedTimeZone } from "@/lib/time/zones";
+import type { EngagementType } from "@/lib/terms";
 import type { RequestStatus, RequestType } from "./schema";
 
 export type RequestRow = {
@@ -11,6 +12,7 @@ export type RequestRow = {
   /** The requester's display zone: claimed times were entered, and are shown, in it. */
   employeeTz: SupportedTimeZone;
   type: RequestType;
+  engagement: EngagementType;
   subject: string;
   body: string;
   workDate: string | null;
@@ -48,7 +50,10 @@ export async function getRequest(id: string): Promise<RequestRow | null> {
 }
 
 async function withNames(rows: Array<Record<string, unknown>>): Promise<RequestRow[]> {
-  const who = await people(rows.map((r) => r.employee_id as string));
+  const ids = rows.map((r) => r.employee_id as string);
+  const who = await people(ids);
+  const { data: eng } = await createAdminSupabase().from("employees").select("id, engagement_type").in("id", [...new Set(ids)]);
+  const engagement = new Map((eng ?? []).map((e) => [e.id, e.engagement_type]));
   return rows.map((r) => {
     const p = who.get(r.employee_id as string);
     return {
@@ -57,6 +62,7 @@ async function withNames(rows: Array<Record<string, unknown>>): Promise<RequestR
     employeeName: p?.full_name ?? "Unknown",
     employeeTz: isSupportedTimeZone(p?.display_tz) ? p.display_tz : "Asia/Dhaka",
     type: r.type as RequestType,
+    engagement: engagement.get(r.employee_id as string) ?? "employee",
     subject: r.subject as string,
     body: r.body as string,
     workDate: r.work_date as string | null,

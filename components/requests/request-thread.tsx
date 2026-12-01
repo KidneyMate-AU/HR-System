@@ -12,7 +12,7 @@ import {
   approveResetRequest, finalizeRequestAttachment, getRequestAttachmentUrl, prepareRequestAttachment, replyToRequest, resolveRequest,
 } from "@/lib/requests/actions";
 import type { RequestAttachment, RequestMessage, RequestRow } from "@/lib/requests/queries";
-import { REQUEST_STATUS_LABELS, TYPE_LABELS } from "@/lib/requests/schema";
+import { REQUEST_STATUS_LABELS, typeLabel } from "@/lib/requests/schema";
 import type { SupportedTimeZone } from "@/lib/time/zones";
 import { formatInZone, zoneShortLabel } from "@/lib/time/zones";
 import { validateTaskFile } from "@/lib/tasks/schema";
@@ -79,7 +79,7 @@ export function RequestThread({
       <div>
         <h2 className="text-base font-semibold">{request.subject}</h2>
         <p className="text-xs text-muted-foreground">
-          {TYPE_LABELS[request.type]} · {REQUEST_STATUS_LABELS[request.status]}
+          {typeLabel(request.type, request.engagement)} · {REQUEST_STATUS_LABELS[request.status]}
           {isAdmin ? ` · ${request.employeeName}` : ""} · {when(request.createdAt)}
         </p>
         <p className="mt-2 whitespace-pre-wrap text-sm">{request.body}</p>

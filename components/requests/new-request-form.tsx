@@ -4,13 +4,14 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import type { EngagementType } from "@/lib/terms";
 import { createRequest } from "@/lib/requests/actions";
-import { REQUEST_TYPES, TYPE_LABELS, type RequestInput } from "@/lib/requests/schema";
+import { REQUEST_TYPES, typeLabel, type RequestInput } from "@/lib/requests/schema";
 
 const field = "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm dark:bg-input/30";
 
 /** `zone`: the requester's display zone label; claimed times are entered in it. */
-export function NewRequestForm({ zone }: { zone: string }) {
+export function NewRequestForm({ zone, engagement }: { zone: string; engagement: EngagementType }) {
   const router = useRouter();
   const [type, setType] = useState<RequestInput["type"]>("general");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -44,7 +45,7 @@ export function NewRequestForm({ zone }: { zone: string }) {
       <h2 className="text-base font-semibold">New request</h2>
       <label className="flex flex-col gap-1 text-sm">Type
         <select value={type} onChange={(e) => setType(e.target.value as RequestInput["type"])} className={field}>
-          {REQUEST_TYPES.map((t) => <option key={t} value={t}>{TYPE_LABELS[t]}</option>)}
+          {REQUEST_TYPES.map((t) => <option key={t} value={t}>{typeLabel(t, engagement)}</option>)}
         </select>
       </label>
       <label className="flex flex-col gap-1 text-sm">Subject

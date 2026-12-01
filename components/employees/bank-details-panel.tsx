@@ -23,6 +23,14 @@ export type BankSummary = {
   pendingLast4: string | null;
 };
 
+const FIELD_LABELS: Record<keyof BankDetails, string> = {
+  holderName: "Account holder",
+  bankName: "Bank",
+  branch: "Branch",
+  accountNumber: "Account number",
+  swiftBic: "SWIFT/BIC",
+  routing: "Routing",
+};
 const mask = (last4: string | null) => (last4 ? `Account ending ${last4}` : "No approved bank details");
 
 /** Admin: the masked value, the pending change with Approve/Reject, and Reveal (audited). */
@@ -67,7 +75,7 @@ export function BankDetailsPanel({
           <dl className="grid gap-2 sm:grid-cols-2">
             {Object.entries(details).map(([k, v]) => (
               <div key={k}>
-                <dt className="text-xs text-muted-foreground">{k}</dt>
+                <dt className="text-xs text-muted-foreground">{FIELD_LABELS[k as keyof BankDetails]}</dt>
                 <dd className="break-words font-medium">{v || "—"}</dd>
               </div>
             ))}

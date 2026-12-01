@@ -1,5 +1,5 @@
 begin;
-select plan(16);
+select plan(23);
 
 select tests.create_user('p5a@t.test', 'employee', 'active', 'P5A') as a \gset
 select tests.create_user('p5b@t.test', 'employee', 'active', 'P5B') as b \gset
@@ -49,6 +49,38 @@ select is((select last4 from public.bank_details_masked(:'a'::uuid)), '1111', 'a
 select tests.clear_authentication();
 select is((select ciphertext from public.bank_details where employee_id = :'a'), 'CIPHER-A1', 'approving copies the ciphertext into bank_details');
 select is((select status::text from public.bank_detail_changes where id = :'chg'), 'approved', 'the change is marked approved');
+
+-- Review guards: self-approval, null, already decided, contractor masked read, reject path.
+select tests.authenticate_as(:'adm'::uuid, 'aal2');
+select throws_ok(format($q$select public.decide_bank_change(%L, null, null)$q$, :'chg'), '22004', null, 'a null decision is refused');
+select throws_ok(format($q$select public.decide_bank_change(%L, true, null)$q$, :'chg'), '55000', null, 'an already-decided change raises 55000');
+select tests.clear_authentication();
+set local role service_role;
+insert into public.bank_detail_changes (employee_id, ciphertext, last4, requested_by)
+values (:'b', 'CIPHER-B2', '2222', :'adm');
+reset role;
+select id as selfchg from public.bank_detail_changes where employee_id = :'b' and status = 'pending' \gset
+select tests.authenticate_as(:'adm'::uuid, 'aal2');
+select throws_ok(format($q$select public.decide_bank_change(%L, true, null)$q$, :'selfchg'), '42501', null, 'an admin cannot decide their own request');
+select tests.clear_authentication();
+update public.bank_detail_changes set requested_by = :'b' where id = :'selfchg';
+select tests.authenticate_as(:'adm'::uuid, 'aal2');
+select public.decide_bank_change(:'selfchg'::uuid, false, 'no');
+select tests.clear_authentication();
+select is((select status from public.bank_detail_changes where id = :'selfchg'), 'rejected', 'reject sets status rejected');
+select is((select ciphertext from public.bank_details where employee_id = :'b'), 'CIPHER-B', 'and leaves bank_details unchanged');
+select tests.authenticate_as(:'a'::uuid, 'aal2');
+select throws_ok(format($q$select * from public.bank_details_masked(%L)$q$, :'a'), '42501', null, 'a contractor cannot call bank_details_masked');
+select tests.clear_authentication();
+set local role service_role;
+insert into public.bank_detail_changes (employee_id, ciphertext, last4, requested_by)
+values (:'b', 'CIPHER-B3', '3333', :'b');
+reset role;
+update public.app_users set status = 'suspended' where id = :'b';
+select id as susp from public.bank_detail_changes where employee_id = :'b' and status = 'pending' \gset
+select tests.authenticate_as(:'adm'::uuid, 'aal2');
+select throws_ok(format($q$select public.decide_bank_change(%L, true, null)$q$, :'susp'), '55000', null, 'approving for a non-active contractor raises 55000');
+select tests.clear_authentication();
 
 -- Audit rows never carry ciphertext.
 select is((select count(*)::int from public.audit_log
