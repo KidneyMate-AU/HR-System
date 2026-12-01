@@ -34,7 +34,7 @@ select is((select count(*)::int from public.attendance_corrections where shift_i
 select is((select source from public.shifts where id = :'sh'), 'correction', 'a break correction keeps the shift marked as corrected');
 
 set local role service_role;
-select public.record_attendance_evaluation(:'a'::uuid, '2026-11-03', 'pending_review', 480, 450, 30, '[]'::jsonb);
+select public.record_attendance_evaluation(:'a'::uuid, '2026-11-03', 'pending_review', 480, 450, 30, '[]'::jsonb, null, null);
 reset role;
 select tests.authenticate_as(:'adm'::uuid, 'aal2');
 select public.request_attendance_correction(:'a'::uuid, '2026-11-03', 'Please add your break');

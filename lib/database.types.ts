@@ -207,6 +207,7 @@ export type Database = {
         Row: {
           current_version_id: string | null
           employee_id: string
+          eval_generation: number
           needs_evaluation: boolean
           status: Database["public"]["Enums"]["attendance_day_status"]
           work_date: string
@@ -214,6 +215,7 @@ export type Database = {
         Insert: {
           current_version_id?: string | null
           employee_id: string
+          eval_generation?: number
           needs_evaluation?: boolean
           status?: Database["public"]["Enums"]["attendance_day_status"]
           work_date: string
@@ -221,6 +223,7 @@ export type Database = {
         Update: {
           current_version_id?: string | null
           employee_id?: string
+          eval_generation?: number
           needs_evaluation?: boolean
           status?: Database["public"]["Enums"]["attendance_day_status"]
           work_date?: string
@@ -551,6 +554,7 @@ export type Database = {
       drive_sync_jobs: {
         Row: {
           attempts: number
+          claimed_until: string | null
           id: string
           last_error_code: string | null
           next_attempt_at: string
@@ -559,6 +563,7 @@ export type Database = {
         }
         Insert: {
           attempts?: number
+          claimed_until?: string | null
           id?: string
           last_error_code?: string | null
           next_attempt_at?: string
@@ -567,6 +572,7 @@ export type Database = {
         }
         Update: {
           attempts?: number
+          claimed_until?: string | null
           id?: string
           last_error_code?: string | null
           next_attempt_at?: string
@@ -1862,6 +1868,8 @@ export type Database = {
           p_net_min: number
           p_break_min: number
           p_results: Json
+          p_expected_generation?: number
+          p_expected_version?: string
         }
         Returns: string
       }
@@ -1910,8 +1918,8 @@ export type Database = {
           p_work_date: string
           p_summary: string
           p_links: Json
-          p_task_ids: string[]
-          p_submit: boolean
+          p_task_ids?: string[]
+          p_submit?: boolean
         }
         Returns: string
       }
