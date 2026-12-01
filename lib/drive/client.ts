@@ -10,6 +10,8 @@ export interface DriveClient {
   createFile(parentId: string, name: string, mimeType: string, body: Buffer | string): Promise<string>;
   updateFile(fileId: string, mimeType: string, body: Buffer | string): Promise<void>;
   deleteFile(fileId: string): Promise<void>;
+  /** Moves a file or folder to the Drive trash (recoverable for 30 days). */
+  trashFile(fileId: string): Promise<void>;
   /** Whether "anyone with the link" can open the folder. */
   isPubliclyShared(folderId: string): Promise<boolean>;
 }
@@ -49,6 +51,9 @@ export function googleDriveClient(auth: OAuth2Client): DriveClient {
     },
     async deleteFile(fileId) {
       await d.files.delete({ fileId });
+    },
+    async trashFile(fileId) {
+      await d.files.update({ fileId, requestBody: { trashed: true } });
     },
     async isPubliclyShared(folderId) {
       const res = await d.permissions.list({ fileId: folderId, fields: "permissions(type)" });

@@ -1805,6 +1805,13 @@ export type Database = {
         Args: { p_task: string }
         Returns: boolean
       }
+      claim_drive_sync_job: {
+        Args: { p_work_update: string }
+        Returns: {
+          attempts: number
+          next_attempt_at: string
+        }[]
+      }
       create_request: {
         Args: {
           p_type: Database["public"]["Enums"]["request_type"]

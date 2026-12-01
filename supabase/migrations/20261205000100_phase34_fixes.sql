@@ -7,6 +7,20 @@
 -- sets and clears claimed_until, so a save during a sync can't let a second sync in.
 alter table public.drive_sync_jobs add column claimed_until timestamptz;
 
+-- Claims a due job for five minutes. Returns the job's attempts and next_attempt_at as claimed,
+-- or no row if it isn't due or another sync holds it.
+create function public.claim_drive_sync_job(p_work_update uuid)
+returns table (attempts int, next_attempt_at timestamptz)
+language sql set search_path = ''
+as $$
+  update public.drive_sync_jobs j set claimed_until = now() + interval '5 minutes'
+   where j.work_update_id = p_work_update and j.status = 'queued' and j.next_attempt_at <= now()
+     and (j.claimed_until is null or j.claimed_until < now())
+  returning j.attempts, j.next_attempt_at;
+$$;
+revoke execute on function public.claim_drive_sync_job(uuid) from public, anon, authenticated;
+grant execute on function public.claim_drive_sync_job(uuid) to service_role;
+
 -- ---------------------------------------------------------------------------
 -- 2. Evaluation: optimistic write guarded by a generation
 -- ---------------------------------------------------------------------------

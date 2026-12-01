@@ -11,19 +11,6 @@ export type SyncDeps = { db?: Db; drive?: DriveContext | null };
 export type SyncResult = "synced" | "failed" | "not_configured" | "skipped";
 
 const STAGING = "work-update-staging";
-const CLAIM_MS = 5 * 60_000;
-
-/** The newest revision id: changes whenever the update is saved (updated_at also moves on sync writes). */
-async function latestRevision(db: Db, id: string): Promise<string | null> {
-  const { data } = await db
-    .from("work_update_revisions")
-    .select("id")
-    .eq("work_update_id", id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  return data?.id ?? null;
-}
 
 function must(r: { error: { message: string } | null }): void {
   if (r.error) throw r.error;
@@ -86,17 +73,12 @@ export async function syncWorkUpdate(id: string, deps: SyncDeps = {}): Promise<S
       must(await db.from("work_updates").update({ drive_status: "not_configured" }).eq("id", id));
       return "not_configured";
     }
-    // Claim the job: only one caller (after(), cron, retry) wins a due job; the others return.
-    const { data: claimed, error: claimError } = await db
-      .from("drive_sync_jobs")
-      .update({ next_attempt_at: new Date(Date.now() + CLAIM_MS).toISOString() })
-      .eq("work_update_id", id)
-      .eq("status", "queued")
-      .lte("next_attempt_at", new Date().toISOString())
-      .select("attempts");
+    // Claim the job: only one caller (after(), cron, retry) wins. A save re-queues by moving
+    // next_attempt_at only, so it can't release a claim another sync holds.
+    const { data: claimed, error: claimError } = await db.rpc("claim_drive_sync_job", { p_work_update: id });
     if (claimError) throw claimError;
     if (!claimed?.length) return "skipped";
-    const attemptsBefore = claimed[0]!.attempts;
+    const { attempts: attemptsBefore, next_attempt_at: queuedAt } = claimed[0]!;
 
     try {
       const { data: u, error: readError } = await db
@@ -108,7 +90,6 @@ export async function syncWorkUpdate(id: string, deps: SyncDeps = {}): Promise<S
         .maybeSingle();
       if (readError) throw readError;
       if (!u) return "skipped";
-      const revisionAtStart = await latestRevision(db, id);
       must(await db.from("work_updates").update({ drive_status: "queued" }).eq("id", id).neq("drive_status", "synced"));
 
       const emp = one(u.employees);
@@ -151,25 +132,18 @@ export async function syncWorkUpdate(id: string, deps: SyncDeps = {}): Promise<S
         await db.storage.from(STAGING).remove([a.storage_path]);
       }
 
-      // A save during the sync re-queues the job; leave it queued so the newer text goes out too.
-      const { count: unsent } = await db
-        .from("work_update_attachments")
-        .select("id", { count: "exact", head: true })
+      // Done only if nothing re-queued the job while it was claimed; otherwise it stays queued
+      // (and due) so the newer text or file goes out on the next run.
+      const { data: done, error: doneError } = await db
+        .from("drive_sync_jobs")
+        .update({ status: "done", last_error_code: null, claimed_until: null })
         .eq("work_update_id", id)
-        .is("drive_file_id", null);
-      const unchanged = (await latestRevision(db, id)) === revisionAtStart && !unsent;
-      must(await db.from("work_updates").update({ drive_status: unchanged ? "synced" : "queued" }).eq("id", id));
-      must(
-        await db
-          .from("drive_sync_jobs")
-          .update(
-            unchanged
-              ? { status: "done", last_error_code: null }
-              : { status: "queued", attempts: 0, next_attempt_at: new Date().toISOString() },
-          )
-          .eq("work_update_id", id),
-      );
-      return unchanged ? "synced" : "skipped";
+        .eq("next_attempt_at", queuedAt)
+        .select("id");
+      if (doneError) throw doneError;
+      if (!done.length) must(await db.from("drive_sync_jobs").update({ claimed_until: null }).eq("work_update_id", id));
+      must(await db.from("work_updates").update({ drive_status: done.length ? "synced" : "queued" }).eq("id", id));
+      return done.length ? "synced" : "skipped";
     } catch (e) {
       const code = ((e as { code?: unknown }).code ?? (e as Error).message ?? "error").toString().slice(0, 60);
       const attempts = attemptsBefore + 1;
@@ -181,6 +155,7 @@ export async function syncWorkUpdate(id: string, deps: SyncDeps = {}): Promise<S
             last_error_code: code,
             status: attempts >= MAX_ATTEMPTS ? "failed" : "queued",
             next_attempt_at: new Date(Date.now() + backoffMs(attempts)).toISOString(),
+            claimed_until: null,
           })
           .eq("work_update_id", id),
       );
@@ -199,11 +174,13 @@ export async function drainDriveJobs(limit = 10, deps: SyncDeps = {}): Promise<{
   const db = deps.db ?? createAdminSupabase();
   const drive = deps.drive === undefined ? await getDriveContext() : deps.drive;
   if (!drive) return out;
+  const now = new Date().toISOString();
   const { data: jobs } = await db
     .from("drive_sync_jobs")
     .select("work_update_id")
     .eq("status", "queued")
-    .lte("next_attempt_at", new Date().toISOString())
+    .lte("next_attempt_at", now)
+    .or(`claimed_until.is.null,claimed_until.lt.${now}`)
     .order("next_attempt_at")
     .limit(limit);
   for (const j of jobs ?? []) {

@@ -3,7 +3,8 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/database.types";
 import type { DriveClient } from "@/lib/drive/client";
-import { drainDriveJobs, syncWorkUpdate } from "@/lib/drive/sync";
+import { resolveFolder } from "@/lib/drive/folders";
+import { drainDriveJobs, syncWorkUpdate, type SyncResult } from "@/lib/drive/sync";
 import { createEmployeeRecord } from "@/lib/employees/account-service";
 import { finalizeAttachment, prepareAttachment } from "@/lib/work-updates/attachments";
 import { localServiceClient } from "../support/local-supabase";
@@ -19,19 +20,28 @@ let wuId: string;
 let globalN = 0; // unique ids across fakes, like Drive
 class FakeDrive implements DriveClient {
   folders: string[] = [];
+  folderIds: string[] = [];
+  trashed: string[] = [];
   files = new Map<string, string>();
   fail = false;
+  slow = false;
+  /** Runs inside createFile, before it returns: a stand-in for work landing mid-sync. */
+  onCreateFile?: () => Promise<void>;
   n = 0;
   private check() {
     if (this.fail) throw Object.assign(new Error("boom"), { code: "drive_down" });
   }
   async createFolder(parent: string, name: string) {
     this.check();
+    if (this.slow) await new Promise((r) => setTimeout(r, 30));
     this.folders.push(`${parent}/${name}`);
-    return `f${++globalN}`;
+    const id = `f${++globalN}`;
+    this.folderIds.push(id);
+    return id;
   }
   async createFile(_p: string, name: string, _m: string, body: Buffer | string) {
     this.check();
+    await this.onCreateFile?.();
     const id = `file${++globalN}`;
     this.files.set(id, `${name}:${body.toString().slice(0, 200)}`);
     return id;
@@ -42,6 +52,9 @@ class FakeDrive implements DriveClient {
   }
   async deleteFile(id: string) {
     this.files.delete(id);
+  }
+  async trashFile(id: string) {
+    this.trashed.push(id);
   }
   async isPubliclyShared() {
     return false;
@@ -156,6 +169,42 @@ describe("Drive sync", () => {
     const results = await Promise.all([run(), run()]);
     expect(results.sort()).toEqual(["skipped", "synced"]);
     expect([...drive.files.values()].filter((f) => f.startsWith("work-update.md"))).toHaveLength(1);
+  });
+
+  it("a save that lands during a sync leaves the job queued and still produces one summary file", async () => {
+    await db.from("work_updates").update({ drive_summary_file_id: null }).eq("id", wuId);
+    await due();
+    const drive = new FakeDrive();
+    const ctx = { drive, rootFolderId: ROOT };
+    let second: SyncResult | undefined;
+    drive.onCreateFile = async () => {
+      if (second) return;
+      await save("Saved mid-sync");
+      second = await syncWorkUpdate(wuId, { db, drive: ctx }); // the save's own after() sync
+    };
+    expect(await syncWorkUpdate(wuId, { db, drive: ctx })).toBe("skipped");
+    expect(second).toBe("skipped");
+    const { data: job } = await db.from("drive_sync_jobs").select("status, claimed_until").eq("work_update_id", wuId).single();
+    expect(job).toEqual({ status: "queued", claimed_until: null });
+    expect((await row()).drive_status).toBe("queued");
+
+    await due();
+    expect(await syncWorkUpdate(wuId, { db, drive: ctx })).toBe("synced");
+    expect(drive.files.size).toBe(1);
+    expect([...drive.files.values()][0]).toContain("Saved mid-sync");
+  });
+
+  it("two concurrent first syncs for the same path keep one folder per level", async () => {
+    const drive = new FakeDrive();
+    drive.slow = true;
+    const segments = ["Race", `Path ${tag}`];
+    const [a, b] = await Promise.all([resolveFolder(db, drive, ROOT, segments), resolveFolder(db, drive, ROOT, segments)]);
+    expect(a).toBe(b);
+    const live = drive.folderIds.filter((id) => !drive.trashed.includes(id));
+    expect(live).toHaveLength(2);
+    expect(live).toContain(a);
+    const { data: cached } = await db.from("drive_folders").select("folder_id").like("path", `${ROOT}:Race%`);
+    expect(cached!.map((c) => c.folder_id).sort()).toEqual([...live].sort());
   });
 
   it("uploads an attachment once and deletes its staging object", async () => {
