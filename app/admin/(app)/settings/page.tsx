@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
+import { AttendanceRulesForm } from "@/components/settings/attendance-rules-form";
+import { parseAttendanceRules } from "@/lib/attendance/rules-config";
+import { updateAttendanceRules } from "@/lib/attendance/rules-actions";
 import { DepartmentsTable } from "@/components/settings/departments-table";
 import { IntegrationsTab } from "@/components/settings/integrations-tab";
 import { LogoUpload } from "@/components/settings/logo-upload";
 import { OrganisationForm } from "@/components/settings/organisation-form";
 import { TemplatesTab, type EmailTemplateView } from "@/components/settings/templates-tab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { connectionStatus } from "@/lib/drive/connect";
 import { requireAdmin } from "@/lib/auth/guards";
 import { DEFAULT_EMAIL_TEMPLATES, EMAIL_TEMPLATE_FIELDS, type EmailTemplateKey } from "@/lib/email/templates";
 import { isEmailConfigured } from "@/lib/email/send";
@@ -30,10 +34,11 @@ const TEMPLATE_META: Record<EmailTemplateKey, { title: string; description: stri
 export default async function AdminSettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; drive?: string }>;
 }) {
   await requireAdmin();
-  const { tab } = await searchParams;
+  const { tab, drive } = await searchParams;
+  const driveStatus = await connectionStatus().catch(() => ({ configured: false, connected: false, folderId: "" }));
   const supabase = await createServerSupabase();
   const [org, depts, templateRows, offerRows] = await Promise.all([
     supabase.from("org_settings").select("*").maybeSingle(),
@@ -53,12 +58,13 @@ export default async function AdminSettingsPage({
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
-      <Tabs defaultValue={["departments", "templates", "integrations"].includes(tab ?? "") ? tab : "organisation"}>
-        <TabsList>
+      <Tabs defaultValue={["departments", "templates", "integrations", "attendance"].includes(tab ?? "") ? tab : "organisation"}>
+        <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="organisation">Organisation</TabsTrigger>
           <TabsTrigger value="departments">Departments</TabsTrigger>
           <TabsTrigger value="templates">Templates</TabsTrigger>
           <TabsTrigger value="integrations">Integrations</TabsTrigger>
+          <TabsTrigger value="attendance">Attendance</TabsTrigger>
         </TabsList>
         <TabsContent value="organisation" className="pt-2">
           {org.error || !org.data ? (
@@ -126,7 +132,24 @@ export default async function AdminSettingsPage({
           )}
         </TabsContent>
         <TabsContent value="integrations" className="pt-2">
-          <IntegrationsTab emailConfigured={isEmailConfigured()} sendTestAction={sendTestEmail} />
+          <IntegrationsTab
+            emailConfigured={isEmailConfigured()}
+            sendTestAction={sendTestEmail}
+            drive={{
+              ...driveStatus,
+              notice:
+                drive === "connected"
+                  ? "Google Drive connected."
+                  : drive === "no_refresh_token"
+                    ? "Google did not return a refresh token. Remove the app's access in your Google account and connect again."
+                    : drive === "error"
+                      ? "Google Drive could not be connected."
+                      : undefined,
+            }}
+          />
+        </TabsContent>
+        <TabsContent value="attendance" className="pt-2">
+          <AttendanceRulesForm values={parseAttendanceRules(org.data?.attendance_rules)} action={updateAttendanceRules} />
         </TabsContent>
       </Tabs>
     </div>

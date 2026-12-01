@@ -6,6 +6,7 @@ import { AvatarUpload } from "@/components/employees/avatar-upload";
 import { SignOutButton } from "@/components/shell/sign-out-button";
 import { TimezoneSelect } from "@/components/shell/timezone-select";
 import { requireEmployee } from "@/lib/auth/guards";
+import { terms } from "@/lib/terms";
 import { listDocuments } from "@/lib/documents/queries";
 import { respondToOffer } from "@/lib/offers/actions";
 import { listOffersWith } from "@/lib/offers/queries";
@@ -21,7 +22,7 @@ export default async function StaffProfilePage() {
   const { data: emp, error } = await supabase
     .from("employees")
     .select(
-      "employee_code, start_date, avatar_path, departments(name), preferred_name, phone, date_of_birth, address_line1, address_line2, city, state_region, postcode, country, linkedin_url, portfolio_url",
+      "employee_code, engagement_type, start_date, avatar_path, departments(name), preferred_name, phone, date_of_birth, address_line1, address_line2, city, state_region, postcode, country, linkedin_url, portfolio_url",
     )
     .eq("id", user.id)
     .maybeSingle();
@@ -47,7 +48,7 @@ export default async function StaffProfilePage() {
         <Item label="Full name" value={user.fullName} />
         <Item label="Username" value={user.username} />
         <Item label="Email" value={user.email} />
-        <Item label="Employee ID" value={emp?.employee_code} />
+        <Item label={`${terms(emp?.engagement_type ?? "employee").person} ID`} value={emp?.employee_code} />
         <Item label="Department" value={embeddedDepartmentName(emp?.departments)} />
         <Item label="Start date" value={startDate} />
       </dl>
@@ -82,7 +83,7 @@ export default async function StaffProfilePage() {
       {offer ? (
         <section id="offer" aria-labelledby="profile-offer" className="flex scroll-mt-4 flex-col gap-2">
           <h2 id="profile-offer" className="text-sm font-medium">
-            Offer letter
+            {terms(emp?.engagement_type ?? "employee").offer}
           </h2>
           <OfferResponse offer={offer} displayTz={user.displayTz} respondAction={respondToOffer} />
         </section>

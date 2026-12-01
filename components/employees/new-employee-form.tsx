@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { createEmployee } from "@/lib/employees/actions";
+import { terms, ENGAGEMENT_TYPES } from "@/lib/terms";
 import { newEmployeeSchema, type NewEmployeeInput } from "@/lib/employees/schema";
 
 type Props = {
@@ -26,7 +27,7 @@ type Props = {
 };
 
 const TEXT_FIELDS: {
-  name: Exclude<keyof NewEmployeeInput, "departmentId">;
+  name: Exclude<keyof NewEmployeeInput, "departmentId" | "engagementType">;
   label: string;
   type?: string;
   description?: string;
@@ -51,6 +52,7 @@ const EMPTY: NewEmployeeInput = {
   jobTitle: "",
   departmentId: "",
   startDate: "",
+  engagementType: "employee",
 };
 
 export function NewEmployeeForm({ departments, action }: Props) {
@@ -109,6 +111,28 @@ export function NewEmployeeForm({ departments, action }: Props) {
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="max-w-2xl">
       <FieldGroup>
+        <Field data-invalid={!!errors.engagementType}>
+          <FieldLabel htmlFor="new-engagementType">Type</FieldLabel>
+          <Controller
+            control={form.control}
+            name="engagementType"
+            render={({ field }) => (
+              <Select value={field.value ?? "employee"} onValueChange={(v) => v && field.onChange(v)} disabled={pending}>
+                <SelectTrigger id="new-engagementType" className="w-full">
+                  <SelectValue>{(v: "employee" | "contractor") => terms(v).person}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {ENGAGEMENT_TYPES.map((t) => (
+                    <SelectItem key={t} value={t}>
+                      {terms(t).person}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          />
+          <FieldError errors={[errors.engagementType]} />
+        </Field>
         {TEXT_FIELDS.map(({ name, label, type, description, autoComplete }) => (
           <Field key={name} data-invalid={!!errors[name]}>
             <FieldLabel htmlFor={`new-${name}`}>{label}</FieldLabel>
@@ -154,7 +178,7 @@ export function NewEmployeeForm({ departments, action }: Props) {
         </Field>
         <div className="flex gap-2">
           <Button type="submit" disabled={pending}>
-            {pending ? "Creating…" : "Create employee"}
+            {pending ? "Creating…" : "Create person"}
           </Button>
           <Link href="/employees" className={buttonVariants({ variant: "outline" })}>
             Cancel

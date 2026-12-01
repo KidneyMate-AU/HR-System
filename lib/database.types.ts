@@ -85,6 +85,201 @@ export type Database = {
         }
         Relationships: []
       }
+      attendance_corrections: {
+        Row: {
+          actor_id: string
+          after_value: string | null
+          before_value: string | null
+          break_id: string | null
+          created_at: string
+          field: string
+          id: string
+          reason: string
+          shift_id: string | null
+        }
+        Insert: {
+          actor_id: string
+          after_value?: string | null
+          before_value?: string | null
+          break_id?: string | null
+          created_at?: string
+          field: string
+          id?: string
+          reason: string
+          shift_id?: string | null
+        }
+        Update: {
+          actor_id?: string
+          after_value?: string | null
+          before_value?: string | null
+          break_id?: string | null
+          created_at?: string
+          field?: string
+          id?: string
+          reason?: string
+          shift_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_corrections_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_corrections_break_id_fkey"
+            columns: ["break_id"]
+            isOneToOne: false
+            referencedRelation: "breaks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_corrections_shift_id_fkey"
+            columns: ["shift_id"]
+            isOneToOne: false
+            referencedRelation: "shifts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      attendance_day_versions: {
+        Row: {
+          approval_mode: string | null
+          approved_at: string | null
+          approved_by: string | null
+          break_min: number | null
+          employee_id: string
+          evaluated_at: string
+          id: string
+          net_min: number | null
+          rule_results: Json
+          scheduled_min: number | null
+          status: Database["public"]["Enums"]["attendance_day_status"]
+          work_date: string
+        }
+        Insert: {
+          approval_mode?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          break_min?: number | null
+          employee_id: string
+          evaluated_at?: string
+          id?: string
+          net_min?: number | null
+          rule_results?: Json
+          scheduled_min?: number | null
+          status: Database["public"]["Enums"]["attendance_day_status"]
+          work_date: string
+        }
+        Update: {
+          approval_mode?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          break_min?: number | null
+          employee_id?: string
+          evaluated_at?: string
+          id?: string
+          net_min?: number | null
+          rule_results?: Json
+          scheduled_min?: number | null
+          status?: Database["public"]["Enums"]["attendance_day_status"]
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_day_versions_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_day_versions_employee_id_work_date_fkey"
+            columns: ["employee_id", "work_date"]
+            isOneToOne: false
+            referencedRelation: "attendance_days"
+            referencedColumns: ["employee_id", "work_date"]
+          },
+        ]
+      }
+      attendance_days: {
+        Row: {
+          current_version_id: string | null
+          employee_id: string
+          eval_generation: number
+          needs_evaluation: boolean
+          status: Database["public"]["Enums"]["attendance_day_status"]
+          work_date: string
+        }
+        Insert: {
+          current_version_id?: string | null
+          employee_id: string
+          eval_generation?: number
+          needs_evaluation?: boolean
+          status?: Database["public"]["Enums"]["attendance_day_status"]
+          work_date: string
+        }
+        Update: {
+          current_version_id?: string | null
+          employee_id?: string
+          eval_generation?: number
+          needs_evaluation?: boolean
+          status?: Database["public"]["Enums"]["attendance_day_status"]
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_days_current_version_id_fkey"
+            columns: ["current_version_id"]
+            isOneToOne: false
+            referencedRelation: "attendance_day_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_days_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      attendance_events: {
+        Row: {
+          action: string
+          created_at: string
+          employee_id: string
+          id: string
+          idempotency_key: string
+          result: Json
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          employee_id: string
+          id?: string
+          idempotency_key: string
+          result: Json
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          employee_id?: string
+          id?: string
+          idempotency_key?: string
+          result?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_events_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_log: {
         Row: {
           action: string
@@ -156,6 +351,167 @@ export type Database = {
           },
         ]
       }
+      availability_requests: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          message: string | null
+          period_end: string
+          period_start: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          message?: string | null
+          period_end: string
+          period_start: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          message?: string | null
+          period_end?: string
+          period_start?: string
+        }
+        Relationships: []
+      }
+      availability_submissions: {
+        Row: {
+          created_at: string
+          employee_id: string
+          entry_tz: string
+          id: string
+          period_end: string
+          period_start: string
+          request_id: string | null
+          review_reason: string | null
+          reviewed_at: string | null
+          reviewer_id: string | null
+          status: Database["public"]["Enums"]["availability_status"]
+        }
+        Insert: {
+          created_at?: string
+          employee_id: string
+          entry_tz: string
+          id?: string
+          period_end: string
+          period_start: string
+          request_id?: string | null
+          review_reason?: string | null
+          reviewed_at?: string | null
+          reviewer_id?: string | null
+          status?: Database["public"]["Enums"]["availability_status"]
+        }
+        Update: {
+          created_at?: string
+          employee_id?: string
+          entry_tz?: string
+          id?: string
+          period_end?: string
+          period_start?: string
+          request_id?: string | null
+          review_reason?: string | null
+          reviewed_at?: string | null
+          reviewer_id?: string | null
+          status?: Database["public"]["Enums"]["availability_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "availability_submissions_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "availability_submissions_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "availability_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      availability_windows: {
+        Row: {
+          ends_at: string | null
+          id: string
+          starts_at: string | null
+          submission_id: string
+          unavailable: boolean
+          work_date: string
+        }
+        Insert: {
+          ends_at?: string | null
+          id?: string
+          starts_at?: string | null
+          submission_id: string
+          unavailable?: boolean
+          work_date: string
+        }
+        Update: {
+          ends_at?: string | null
+          id?: string
+          starts_at?: string | null
+          submission_id?: string
+          unavailable?: boolean
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "availability_windows_submission_id_fkey"
+            columns: ["submission_id"]
+            isOneToOne: false
+            referencedRelation: "availability_submissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "availability_windows_submission_id_fkey"
+            columns: ["submission_id"]
+            isOneToOne: false
+            referencedRelation: "effective_availability"
+            referencedColumns: ["submission_id"]
+          },
+        ]
+      }
+      breaks: {
+        Row: {
+          end_at: string | null
+          id: string
+          original_end_at: string | null
+          original_start_at: string
+          shift_id: string
+          start_at: string
+        }
+        Insert: {
+          end_at?: string | null
+          id?: string
+          original_end_at?: string | null
+          original_start_at: string
+          shift_id: string
+          start_at: string
+        }
+        Update: {
+          end_at?: string | null
+          id?: string
+          original_end_at?: string | null
+          original_start_at?: string
+          shift_id?: string
+          start_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "breaks_shift_id_fkey"
+            columns: ["shift_id"]
+            isOneToOne: false
+            referencedRelation: "shifts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       departments: {
         Row: {
           archived_at: string | null
@@ -179,6 +535,59 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      drive_folders: {
+        Row: {
+          folder_id: string
+          path: string
+        }
+        Insert: {
+          folder_id: string
+          path: string
+        }
+        Update: {
+          folder_id?: string
+          path?: string
+        }
+        Relationships: []
+      }
+      drive_sync_jobs: {
+        Row: {
+          attempts: number
+          claimed_until: string | null
+          id: string
+          last_error_code: string | null
+          next_attempt_at: string
+          status: string
+          work_update_id: string
+        }
+        Insert: {
+          attempts?: number
+          claimed_until?: string | null
+          id?: string
+          last_error_code?: string | null
+          next_attempt_at?: string
+          status?: string
+          work_update_id: string
+        }
+        Update: {
+          attempts?: number
+          claimed_until?: string | null
+          id?: string
+          last_error_code?: string | null
+          next_attempt_at?: string
+          status?: string
+          work_update_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "drive_sync_jobs_work_update_id_fkey"
+            columns: ["work_update_id"]
+            isOneToOne: true
+            referencedRelation: "work_updates"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       email_templates: {
         Row: {
@@ -314,6 +723,7 @@ export type Database = {
           employee_code: string
           employment_type: Database["public"]["Enums"]["employment_type"] | null
           end_date: string | null
+          engagement_type: Database["public"]["Enums"]["engagement_type"]
           id: string
           job_title: string
           linkedin_url: string | null
@@ -349,6 +759,7 @@ export type Database = {
             | Database["public"]["Enums"]["employment_type"]
             | null
           end_date?: string | null
+          engagement_type?: Database["public"]["Enums"]["engagement_type"]
           id: string
           job_title: string
           linkedin_url?: string | null
@@ -384,6 +795,7 @@ export type Database = {
             | Database["public"]["Enums"]["employment_type"]
             | null
           end_date?: string | null
+          engagement_type?: Database["public"]["Enums"]["engagement_type"]
           id?: string
           job_title?: string
           linkedin_url?: string | null
@@ -412,6 +824,79 @@ export type Database = {
             foreignKeyName: "employees_id_fkey"
             columns: ["id"]
             isOneToOne: true
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      integration_credentials: {
+        Row: {
+          ciphertext: string
+          config: Json
+          provider: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          ciphertext: string
+          config?: Json
+          provider: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          ciphertext?: string
+          config?: Json
+          provider?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "integration_credentials_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          created_at: string
+          dedupe_key: string
+          id: string
+          kind: string
+          link: string | null
+          read_at: string | null
+          title: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          dedupe_key: string
+          id?: string
+          kind: string
+          link?: string | null
+          read_at?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          dedupe_key?: string
+          id?: string
+          kind?: string
+          link?: string | null
+          read_at?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "app_users"
             referencedColumns: ["id"]
           },
@@ -633,6 +1118,56 @@ export type Database = {
         }
         Relationships: []
       }
+      outbound_messages: {
+        Row: {
+          attempts: number
+          channel: string
+          created_at: string
+          dedupe_key: string
+          id: string
+          last_error_code: string | null
+          next_attempt_at: string
+          payload: Json
+          status: string
+          template_key: string
+          to_user: string
+        }
+        Insert: {
+          attempts?: number
+          channel?: string
+          created_at?: string
+          dedupe_key: string
+          id?: string
+          last_error_code?: string | null
+          next_attempt_at?: string
+          payload?: Json
+          status?: string
+          template_key: string
+          to_user: string
+        }
+        Update: {
+          attempts?: number
+          channel?: string
+          created_at?: string
+          dedupe_key?: string
+          id?: string
+          last_error_code?: string | null
+          next_attempt_at?: string
+          payload?: Json
+          status?: string
+          template_key?: string
+          to_user?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outbound_messages_to_user_fkey"
+            columns: ["to_user"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rate_limits: {
         Row: {
           count: number
@@ -651,11 +1186,612 @@ export type Database = {
         }
         Relationships: []
       }
+      request_attachments: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          file_name: string
+          id: string
+          mime_type: string
+          request_id: string
+          size_bytes: number
+          storage_path: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          file_name: string
+          id?: string
+          mime_type: string
+          request_id: string
+          size_bytes: number
+          storage_path: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          file_name?: string
+          id?: string
+          mime_type?: string
+          request_id?: string
+          size_bytes?: number
+          storage_path?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "request_attachments_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "request_attachments_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      request_messages: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          id: string
+          request_id: string
+        }
+        Insert: {
+          author_id: string
+          body: string
+          created_at?: string
+          id?: string
+          request_id: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          created_at?: string
+          id?: string
+          request_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "request_messages_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "request_messages_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      requests: {
+        Row: {
+          body: string
+          claimed_minutes: number | null
+          created_at: string
+          employee_id: string
+          id: string
+          requested_end: string | null
+          requested_start: string | null
+          status: Database["public"]["Enums"]["employee_request_status"]
+          subject: string
+          type: Database["public"]["Enums"]["request_type"]
+          updated_at: string
+          work_date: string | null
+        }
+        Insert: {
+          body: string
+          claimed_minutes?: number | null
+          created_at?: string
+          employee_id: string
+          id?: string
+          requested_end?: string | null
+          requested_start?: string | null
+          status?: Database["public"]["Enums"]["employee_request_status"]
+          subject: string
+          type: Database["public"]["Enums"]["request_type"]
+          updated_at?: string
+          work_date?: string | null
+        }
+        Update: {
+          body?: string
+          claimed_minutes?: number | null
+          created_at?: string
+          employee_id?: string
+          id?: string
+          requested_end?: string | null
+          requested_start?: string | null
+          status?: Database["public"]["Enums"]["employee_request_status"]
+          subject?: string
+          type?: Database["public"]["Enums"]["request_type"]
+          updated_at?: string
+          work_date?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "requests_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shifts: {
+        Row: {
+          clock_off_at: string | null
+          clock_off_explanation: string | null
+          clock_on_at: string
+          clock_on_explanation: string | null
+          created_at: string
+          employee_id: string
+          explanation_outstanding: boolean
+          id: string
+          original_clock_off_at: string | null
+          original_clock_on_at: string
+          source: string
+          work_date: string
+        }
+        Insert: {
+          clock_off_at?: string | null
+          clock_off_explanation?: string | null
+          clock_on_at: string
+          clock_on_explanation?: string | null
+          created_at?: string
+          employee_id: string
+          explanation_outstanding?: boolean
+          id?: string
+          original_clock_off_at?: string | null
+          original_clock_on_at: string
+          source?: string
+          work_date: string
+        }
+        Update: {
+          clock_off_at?: string | null
+          clock_off_explanation?: string | null
+          clock_on_at?: string
+          clock_on_explanation?: string | null
+          created_at?: string
+          employee_id?: string
+          explanation_outstanding?: boolean
+          id?: string
+          original_clock_off_at?: string | null
+          original_clock_on_at?: string
+          source?: string
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shifts_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_attachments: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          file_name: string
+          id: string
+          mime_type: string
+          size_bytes: number
+          storage_path: string
+          task_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          file_name: string
+          id?: string
+          mime_type: string
+          size_bytes: number
+          storage_path: string
+          task_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          file_name?: string
+          id?: string
+          mime_type?: string
+          size_bytes?: number
+          storage_path?: string
+          task_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_attachments_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_attachments_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_comments: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          id: string
+          task_id: string
+        }
+        Insert: {
+          author_id: string
+          body: string
+          created_at?: string
+          id?: string
+          task_id: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          created_at?: string
+          id?: string
+          task_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_comments_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_comments_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tasks: {
+        Row: {
+          assignee_department_id: string | null
+          assignee_employee_id: string | null
+          created_at: string
+          created_by: string | null
+          description: string
+          due_date: string | null
+          id: string
+          priority: Database["public"]["Enums"]["task_priority"]
+          start_date: string | null
+          status: Database["public"]["Enums"]["task_status"]
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          assignee_department_id?: string | null
+          assignee_employee_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          due_date?: string | null
+          id?: string
+          priority?: Database["public"]["Enums"]["task_priority"]
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["task_status"]
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          assignee_department_id?: string | null
+          assignee_employee_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          due_date?: string | null
+          id?: string
+          priority?: Database["public"]["Enums"]["task_priority"]
+          start_date?: string | null
+          status?: Database["public"]["Enums"]["task_status"]
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tasks_assignee_department_id_fkey"
+            columns: ["assignee_department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_assignee_employee_id_fkey"
+            columns: ["assignee_employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      work_update_attachments: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          drive_file_id: string | null
+          file_name: string
+          id: string
+          mime_type: string
+          size_bytes: number
+          storage_path: string
+          work_update_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          drive_file_id?: string | null
+          file_name: string
+          id?: string
+          mime_type: string
+          size_bytes: number
+          storage_path: string
+          work_update_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          drive_file_id?: string | null
+          file_name?: string
+          id?: string
+          mime_type?: string
+          size_bytes?: number
+          storage_path?: string
+          work_update_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_update_attachments_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_update_attachments_work_update_id_fkey"
+            columns: ["work_update_id"]
+            isOneToOne: false
+            referencedRelation: "work_updates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      work_update_revisions: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          links: Json
+          summary: string
+          task_ids: string[]
+          work_update_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          links: Json
+          summary: string
+          task_ids?: string[]
+          work_update_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          links?: Json
+          summary?: string
+          task_ids?: string[]
+          work_update_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_update_revisions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_update_revisions_work_update_id_fkey"
+            columns: ["work_update_id"]
+            isOneToOne: false
+            referencedRelation: "work_updates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      work_update_tasks: {
+        Row: {
+          task_id: string
+          work_update_id: string
+        }
+        Insert: {
+          task_id: string
+          work_update_id: string
+        }
+        Update: {
+          task_id?: string
+          work_update_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_update_tasks_task_fk"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_update_tasks_work_update_id_fkey"
+            columns: ["work_update_id"]
+            isOneToOne: false
+            referencedRelation: "work_updates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      work_updates: {
+        Row: {
+          created_at: string
+          drive_folder_id: string | null
+          drive_status: Database["public"]["Enums"]["drive_status"]
+          drive_summary_file_id: string | null
+          employee_id: string
+          id: string
+          links: Json
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: Database["public"]["Enums"]["work_update_status"]
+          submitted_at: string | null
+          summary: string
+          updated_at: string
+          work_date: string
+        }
+        Insert: {
+          created_at?: string
+          drive_folder_id?: string | null
+          drive_status?: Database["public"]["Enums"]["drive_status"]
+          drive_summary_file_id?: string | null
+          employee_id: string
+          id?: string
+          links?: Json
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["work_update_status"]
+          submitted_at?: string | null
+          summary?: string
+          updated_at?: string
+          work_date: string
+        }
+        Update: {
+          created_at?: string
+          drive_folder_id?: string | null
+          drive_status?: Database["public"]["Enums"]["drive_status"]
+          drive_summary_file_id?: string | null
+          employee_id?: string
+          id?: string
+          links?: Json
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["work_update_status"]
+          submitted_at?: string | null
+          summary?: string
+          updated_at?: string
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_updates_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_updates_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
-      [_ in never]: never
+      effective_availability: {
+        Row: {
+          employee_id: string | null
+          ends_at: string | null
+          starts_at: string | null
+          submission_id: string | null
+          work_date: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "availability_submissions_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
+      add_request_message: {
+        Args: { p_request: string; p_body: string }
+        Returns: string
+      }
+      add_task_comment: {
+        Args: { p_task: string; p_body: string }
+        Returns: string
+      }
+      approve_attendance_day: {
+        Args: { p_employee: string; p_date: string }
+        Returns: undefined
+      }
+      attendance_correct: {
+        Args: {
+          p_shift_id: string
+          p_field: string
+          p_value: string
+          p_reason: string
+        }
+        Returns: string
+      }
+      attendance_correct_break: {
+        Args: {
+          p_break_id: string
+          p_field: string
+          p_value: string
+          p_reason: string
+        }
+        Returns: string
+      }
+      attendance_explain: {
+        Args: { p_shift_id: string; p_kind: string; p_text: string }
+        Returns: undefined
+      }
+      attendance_punch: {
+        Args: { p_action: string; p_key: string; p_end_open_break?: boolean }
+        Returns: Json
+      }
+      attendance_work_date: {
+        Args: { p_at: string }
+        Returns: string
+      }
       auth_email_for_username: {
         Args: { p_username: string }
         Returns: {
@@ -665,12 +1801,39 @@ export type Database = {
           status: Database["public"]["Enums"]["account_status"]
         }[]
       }
+      can_see_task: {
+        Args: { p_task: string }
+        Returns: boolean
+      }
+      claim_drive_sync_job: {
+        Args: { p_work_update: string }
+        Returns: {
+          attempts: number
+          next_attempt_at: string
+        }[]
+      }
+      create_request: {
+        Args: {
+          p_type: Database["public"]["Enums"]["request_type"]
+          p_subject: string
+          p_body: string
+          p_work_date?: string
+          p_start?: string
+          p_end?: string
+          p_claimed_minutes?: number
+        }
+        Returns: string
+      }
       current_app_user_status: {
         Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["account_status"]
       }
       document_current_version_no: {
         Args: { p_document: string }
+        Returns: number
+      }
+      flag_missing_clock_offs: {
+        Args: Record<PropertyKey, never>
         Returns: number
       }
       is_active_user: {
@@ -681,12 +1844,72 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      mark_attendance_day: {
+        Args: { p_employee: string; p_date: string }
+        Returns: undefined
+      }
+      my_department_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      notify: {
+        Args: {
+          p_user: string
+          p_kind: string
+          p_title: string
+          p_link: string
+          p_dedupe: string
+        }
+        Returns: string
+      }
       rate_limit_hit: {
         Args: { p_key: string; p_limit: number; p_window_seconds: number }
         Returns: boolean
       }
+      record_attendance_evaluation: {
+        Args: {
+          p_employee: string
+          p_date: string
+          p_status: Database["public"]["Enums"]["attendance_day_status"]
+          p_scheduled_min: number
+          p_net_min: number
+          p_break_min: number
+          p_results: Json
+          p_expected_generation?: number
+          p_expected_version?: string
+        }
+        Returns: string
+      }
+      reject_attendance_day: {
+        Args: { p_employee: string; p_date: string; p_reason: string }
+        Returns: undefined
+      }
+      request_attendance_correction: {
+        Args: { p_employee: string; p_date: string; p_note: string }
+        Returns: undefined
+      }
+      resolve_request: {
+        Args: {
+          p_request: string
+          p_status: Database["public"]["Enums"]["employee_request_status"]
+          p_body: string
+        }
+        Returns: undefined
+      }
       respond_to_offer: {
         Args: { p_offer_id: string; p_version_id: string; p_accept: boolean }
+        Returns: undefined
+      }
+      review_availability: {
+        Args: {
+          p_submission_id: string
+          p_decision: Database["public"]["Enums"]["availability_status"]
+          p_reason: string
+        }
+        Returns: undefined
+      }
+      review_work_update: {
+        Args: { p_id: string; p_decision: string; p_note: string }
         Returns: undefined
       }
       revoke_user_sessions: {
@@ -697,13 +1920,45 @@ export type Database = {
         Args: { p: Json }
         Returns: undefined
       }
+      save_work_update: {
+        Args: {
+          p_work_date: string
+          p_summary: string
+          p_links: Json
+          p_task_ids?: string[]
+          p_submit?: boolean
+        }
+        Returns: string
+      }
       set_display_tz: {
         Args: { p_tz: string }
         Returns: undefined
       }
+      set_task_status: {
+        Args: {
+          p_task: string
+          p_status: Database["public"]["Enums"]["task_status"]
+          p_comment?: string
+        }
+        Returns: undefined
+      }
+      submit_availability: {
+        Args: {
+          p_period_start: string
+          p_period_end: string
+          p_entry_tz: string
+          p_windows: Json
+          p_request_id: string
+        }
+        Returns: string
+      }
       submit_onboarding: {
         Args: Record<PropertyKey, never>
         Returns: undefined
+      }
+      task_reminders: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       update_my_profile: {
         Args: { p: Json }
@@ -717,6 +1972,18 @@ export type Database = {
         | "active"
         | "suspended"
         | "archived"
+      attendance_day_status:
+        | "in_progress"
+        | "pending_review"
+        | "approved"
+        | "rejected"
+        | "incomplete"
+        | "correction_requested"
+      availability_status:
+        | "pending"
+        | "approved"
+        | "rejected"
+        | "changes_requested"
       compensation_period: "hourly" | "monthly" | "annual"
       document_type:
         | "resume"
@@ -726,15 +1993,41 @@ export type Database = {
         | "nda"
         | "identification"
         | "other"
+      drive_status: "not_configured" | "queued" | "synced" | "failed"
+      employee_request_status:
+        | "open"
+        | "awaiting_response"
+        | "resolved"
+        | "rejected"
       employment_type:
         | "full_time"
         | "part_time"
         | "casual"
         | "contractor"
         | "intern"
+      engagement_type: "employee" | "contractor"
       offer_status: "draft" | "issued" | "accepted" | "declined"
+      request_type:
+        | "attendance_correction"
+        | "availability_change"
+        | "password_reset"
+        | "document_request"
+        | "general"
+      task_priority: "low" | "normal" | "high"
+      task_status:
+        | "upcoming"
+        | "todo"
+        | "in_progress"
+        | "blocked"
+        | "submitted"
+        | "completed"
       token_kind: "activation" | "password_reset"
       user_role: "admin" | "employee"
+      work_update_status:
+        | "pending"
+        | "submitted"
+        | "changes_requested"
+        | "reviewed"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -860,6 +2153,20 @@ export const Constants = {
         "suspended",
         "archived",
       ],
+      attendance_day_status: [
+        "in_progress",
+        "pending_review",
+        "approved",
+        "rejected",
+        "incomplete",
+        "correction_requested",
+      ],
+      availability_status: [
+        "pending",
+        "approved",
+        "rejected",
+        "changes_requested",
+      ],
       compensation_period: ["hourly", "monthly", "annual"],
       document_type: [
         "resume",
@@ -870,6 +2177,13 @@ export const Constants = {
         "identification",
         "other",
       ],
+      drive_status: ["not_configured", "queued", "synced", "failed"],
+      employee_request_status: [
+        "open",
+        "awaiting_response",
+        "resolved",
+        "rejected",
+      ],
       employment_type: [
         "full_time",
         "part_time",
@@ -877,9 +2191,32 @@ export const Constants = {
         "contractor",
         "intern",
       ],
+      engagement_type: ["employee", "contractor"],
       offer_status: ["draft", "issued", "accepted", "declined"],
+      request_type: [
+        "attendance_correction",
+        "availability_change",
+        "password_reset",
+        "document_request",
+        "general",
+      ],
+      task_priority: ["low", "normal", "high"],
+      task_status: [
+        "upcoming",
+        "todo",
+        "in_progress",
+        "blocked",
+        "submitted",
+        "completed",
+      ],
       token_kind: ["activation", "password_reset"],
       user_role: ["admin", "employee"],
+      work_update_status: [
+        "pending",
+        "submitted",
+        "changes_requested",
+        "reviewed",
+      ],
     },
   },
 } as const

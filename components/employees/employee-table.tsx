@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/table";
 import type { AccountStatus } from "@/lib/auth/guards";
 import { STATUS_LABELS } from "@/lib/employees/labels";
+import { terms } from "@/lib/terms";
 import type { EmployeeListRow } from "@/lib/employees/queries";
 
 // The browser URL is portal-relative: the proxy rewrites this host to /admin/*.
@@ -31,6 +32,12 @@ const DIRECTORY_PATH = "/employees";
 const SEARCH_DEBOUNCE_MS = 300;
 const ALL_ACTIVE = "default";
 const ALL_DEPARTMENTS = "all";
+const ALL_TYPES = "all";
+const TYPE_OPTIONS = [
+  { value: ALL_TYPES, label: "All" },
+  { value: "employee", label: terms("employee").people },
+  { value: "contractor", label: terms("contractor").people },
+];
 
 const STATUS_OPTIONS: { value: string; label: string }[] = [
   { value: ALL_ACTIVE, label: "All active" },
@@ -55,6 +62,7 @@ export function EmployeeTable({ employees, departments }: Props) {
 
   const status = searchParams.get("status") ?? ALL_ACTIVE;
   const departmentId = searchParams.get("department") ?? ALL_DEPARTMENTS;
+  const type = searchParams.get("type") ?? ALL_TYPES;
 
   function navigate(changes: Record<string, string | null>) {
     const params = new URLSearchParams(searchParams.toString());
@@ -84,7 +92,7 @@ export function EmployeeTable({ employees, departments }: Props) {
           />
           <Input
             type="search"
-            aria-label="Search employees"
+            aria-label="Search people"
             placeholder="Search name, username, ID or job title"
             className="pl-8"
             value={q}
@@ -92,6 +100,18 @@ export function EmployeeTable({ employees, departments }: Props) {
             onChange={(e) => onSearchChange(e.target.value)}
           />
         </div>
+        <Select value={type} onValueChange={(v) => v && navigate({ type: v === ALL_TYPES ? null : v })}>
+          <SelectTrigger aria-label="Type" className="sm:w-36">
+            <SelectValue>{(v: string) => TYPE_OPTIONS.find((o) => o.value === v)?.label ?? "All"}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {TYPE_OPTIONS.map((o) => (
+              <SelectItem key={o.value} value={o.value}>
+                {o.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <Select
           value={status}
           onValueChange={(v) => v && navigate({ status: v === ALL_ACTIVE ? null : v })}
@@ -134,7 +154,7 @@ export function EmployeeTable({ employees, departments }: Props) {
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>
-              <TableHead>Employee ID</TableHead>
+              <TableHead>ID</TableHead>
               <TableHead>Job title</TableHead>
               <TableHead>Department</TableHead>
               <TableHead>Status</TableHead>
@@ -167,7 +187,7 @@ export function EmployeeTable({ employees, departments }: Props) {
             {employees.length === 0 && (
               <TableRow>
                 <TableCell colSpan={6} className="text-muted-foreground">
-                  No employees match these filters.
+                  No people match these filters.
                 </TableCell>
               </TableRow>
             )}

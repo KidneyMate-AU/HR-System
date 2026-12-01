@@ -7,7 +7,8 @@ One Next.js 16 codebase that serves two portals, backed by Supabase (Postgres, A
 
 `proxy.ts` maps `admin.*` to `/admin/*` and everything else to `/staff/*`. A path from the other portal answers 404.
 
-Phase 1 (foundation) and Phase 2 (HR management) are built. See [docs/checklist.md](docs/checklist.md) for what is verified and what is still to come.
+Phases 1 (foundation), 2 (HR management) and 3 (availability and attendance) are built. See [docs/checklist.md](docs/checklist.md) for what is verified and what is still to come.
+Phases 1 (foundation), 2 (HR management) and 4 (workforce operations) are built. See [docs/checklist.md](docs/checklist.md) for what is verified and what is still to come.
 
 ## Prerequisites
 
@@ -127,6 +128,61 @@ Migrations create two private buckets, so there is nothing to set up by hand: `h
 
 After changing a migration, regenerate the typed client with `npm run db:types` (it runs `supabase gen types` against the local database and rewrites `lib/database.types.ts`).
 
+## Phase 3: availability and attendance
+
+Staff submit availability windows on **Availability**; an admin approves, rejects or asks for changes under **Approvals**. Staff clock on, break and clock off on **Attendance**; the open shift lives in the database, so any device shows the same state.
+
+### Attendance rules
+
+Set under Settings (Attendance rules). Defaults: clock-on and clock-off within 30 minutes of the approved window, net duration within 60 minutes of the scheduled time, an optional absolute range (off by default), and a missing clock-off flagged 120 minutes after the window ends (14 hours when there is no window). Outside the clock-on or clock-off tolerance the person is asked for a reason. After a clock-off, the day is evaluated: a day inside every rule is **auto-approved**; any other day goes to the admin's **Approvals** queue. Corrections keep the original punch and require a reason.
+
+### Attendance jobs
+
+Attendance evaluation and missing clock-offs run with the other jobs: see [Scheduled jobs](#scheduled-jobs) under Phase 4.
+
+## Phase 4: Workforce operations
+
+Daily **work updates**, **tasks**, **requests** (with threaded replies and file attachments) and an in-app **notification bell** in both portals. Work updates sync to Google Drive when it is connected; until then they are stored in the app and show "Drive not configured".
+
+### Google Drive
+
+1. In [Google Cloud Console](https://console.cloud.google.com) create a project and enable the **Google Drive API** and the **Google Picker API**.
+2. **OAuth consent screen:** user type External, publishing status **In production** (a "Testing" app expires refresh tokens after 7 days). The only scope is `https://www.googleapis.com/auth/drive.file`, which is not a restricted scope.
+3. **Credentials → OAuth client ID** (Web application). Authorised redirect URI: `<NEXT_PUBLIC_ADMIN_ORIGIN>/api/integrations/google/callback`, for example `https://admin.example.com/api/integrations/google/callback`. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+4. **Credentials → API key** for the Picker. Restrict it to the Picker API and to your admin origin (HTTP referrer), then set `GOOGLE_PICKER_API_KEY`.
+5. In Settings → Integrations choose **Connect**, then pick the Drive folder that will hold the updates. Until the first two variables are set the card shows "Awaiting configuration".
+
+### Scheduled jobs
+
+There is one app scheduler: `POST /api/cron/tick`, called every 5 to 10 minutes. Each call drains the email outbox, syncs due Drive jobs (up to 10) and re-evaluates attendance days flagged for evaluation (up to 50 days or about 8 seconds, so it stays inside a scheduled function's 30-second limit; the rest wait for the next call). It needs `Authorization: Bearer <CRON_SECRET>` and answers 401 otherwise or when `CRON_SECRET` is not set. Set `CRON_SECRET` to a long random value (for example `openssl rand -base64 32`). The end-to-end run sets its own through the Playwright web server.
+
+On Netlify, `netlify/functions/cron-tick.mts` is a Scheduled Function (`schedule: "*/5 * * * *"`, UTC) that posts to `<URL>/api/cron/tick`, where `URL` is the site's main address set by Netlify. Give `CRON_SECRET` the **Functions** scope. Scheduled functions run only on published deploys; use **Run now** in the Netlify UI to test one. Any other scheduler can post to the same URL with the same header.
+
+Two jobs run inside the database with **pg_cron** (times are UTC):
+
+| Job | Schedule | What it does |
+| --- | --- | --- |
+| `flag-missing-clock-offs` | `*/10 * * * *` (every 10 minutes) | Marks the day of an open shift past its deadline incomplete and notifies the person and the admins, once per shift. |
+| `task-reminders` | `0 22 * * *` (22:00 UTC, 04:00 Dhaka) | Daily reminders for tasks due soon or overdue. |
+
+The local stack enables pg_cron in the migrations. On a hosted Supabase project, enable the **pg_cron** extension (Database, Extensions) before `supabase db push`; without it the task-reminders migration logs a notice and skips, and you must call `select public.task_reminders()` and `select public.flag_missing_clock_offs()` from your own scheduler.
+
+**Rotating `APP_ENCRYPTION_KEY`** makes the stored Google refresh token unreadable (it is encrypted with that key). Drive sync then fails until an admin reconnects: Settings, Integrations, **Connect**, and pick the folder again.
+
+**Stale Drive folder cache.** Folder ids are cached in `drive_folders`, keyed by root folder and path. If someone deletes or moves folders in Drive, syncs into them fail. Clear the cache and requeue the failed jobs in the SQL editor:
+
+```sql
+delete from public.drive_folders;
+update public.drive_sync_jobs set status = 'queued', attempts = 0, next_attempt_at = now(), claimed_until = null
+ where status in ('queued', 'failed');
+```
+
+The next tick recreates the folders and retries. If a summary file itself was deleted, also set that update's `work_updates.drive_summary_file_id` to null so the next sync creates it again.
+
+### Storage buckets
+
+Three more private buckets are created by migrations, each 10 MB (PDF, Word, PNG, JPEG, text, CSV): `work-update-staging`, `task-attachments` and `request-attachments`. Like the others they have no browser policies; access is by the server or short-lived signed URLs.
+
 ## Creating an administrator
 
 ```bash
@@ -141,6 +197,7 @@ See `.env.example` for the full list. Two need care:
 
 - **`APP_ENCRYPTION_KEY` is required.** Use a random secret of at least 32 characters, for example `openssl rand -base64 48`. It is the HMAC key that signs upload and offer-issue requests; without it, uploads and offer issue fail. Rotating it invalidates uploads in progress (they expire after 15 minutes anyway).
 - **`RESEND_API_KEY` / `RESEND_FROM`** are optional (see "Email with Resend").
+- **`CRON_SECRET`** and the three `GOOGLE_*` variables are described under "Phase 4".
 
 ## Hosted Supabase settings (production)
 
@@ -181,4 +238,5 @@ At their next sign-in the admin's password step leads to `/mfa`, which shows a n
 - [Platform design](docs/superpowers/specs/2026-11-30-kidneymate-hr-platform-design.md)
 - [Phase 1 implementation plan](docs/superpowers/plans/2026-11-30-phase-1-foundation.md)
 - [Phase 2 implementation plan](docs/superpowers/plans/2026-11-30-phase-2-hr-management.md)
+- [Phase 4 implementation plan](docs/superpowers/plans/2026-12-01-phase-4-operations.md)
 - [Implementation checklist and test results](docs/checklist.md)

@@ -57,7 +57,7 @@ test("an admin creates an employee, who shows as Invited with an activation link
   await adminPage.getByLabel("Start date").fill("2026-12-01");
   await adminPage.getByRole("combobox", { name: "Department" }).click();
   await adminPage.getByRole("option").first().click();
-  await adminPage.getByRole("button", { name: "Create employee" }).click();
+  await adminPage.getByRole("button", { name: "Create person" }).click();
 
   await expect(adminPage.getByText(NOT_EMAILED)).toBeVisible({ timeout: 20_000 });
   await expect(adminPage.getByLabel("One-time link")).toHaveValue(/\/activate\?token=/);
@@ -77,7 +77,7 @@ test("an admin creates an employee, who shows as Invited with an activation link
 
 test("the directory search finds the employee", async () => {
   await adminPage.goto(`${ADMIN_ORIGIN}/employees`);
-  await adminPage.getByLabel("Search employees").fill("e2e person");
+  await adminPage.getByLabel("Search people").fill("e2e person");
   await expect(adminPage).toHaveURL(/q=e2e\+person|q=e2e%20person/);
   await expect(adminPage.getByRole("link", { name: "E2E Person" })).toBeVisible();
 });
@@ -114,7 +114,7 @@ test("archiving removes the row from the default list and shows it under Archive
   await expect(adminPage.locator('[data-status="archived"]').first()).toBeVisible();
 
   await adminPage.goto(`${ADMIN_ORIGIN}/employees?q=e2e+person`);
-  await expect(adminPage.getByLabel("Search employees")).toHaveValue("e2e person");
+  await expect(adminPage.getByLabel("Search people")).toHaveValue("e2e person");
   await expect(adminPage.getByRole("link", { name: "E2E Person" })).toHaveCount(0);
 
   await adminPage.getByRole("combobox", { name: "Status" }).click();

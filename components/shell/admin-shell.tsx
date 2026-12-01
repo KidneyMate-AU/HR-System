@@ -21,6 +21,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { LiveClock } from "@/components/shell/live-clock";
 import { ADMIN_NAV, isNavItemActive } from "@/components/shell/nav-config";
 import { TimezoneSelect } from "@/components/shell/timezone-select";
+import { NotificationBell } from "@/components/shell/notification-bell";
 import { UserMenu } from "@/components/shell/user-menu";
 import type { SupportedTimeZone } from "@/lib/time/zones";
 
@@ -106,6 +107,7 @@ export function AdminShell({ orgName, logoPath, user, defaultSidebarOpen, childr
               <div className="max-sm:[&_[data-slot=select-value]]:hidden">
                 <TimezoneSelect value={user.displayTz} />
               </div>
+              <NotificationBell />
               <UserMenu name={user.name} email={user.email} />
             </div>
           </header>
