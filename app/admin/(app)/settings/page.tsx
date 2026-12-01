@@ -4,6 +4,7 @@ import { parseAttendanceRules } from "@/lib/attendance/rules-config";
 import { updateAttendanceRules } from "@/lib/attendance/rules-actions";
 import { DepartmentsTable } from "@/components/settings/departments-table";
 import { IntegrationsTab } from "@/components/settings/integrations-tab";
+import { LegalEntityForm } from "@/components/settings/legal-entity-form";
 import { LogoUpload } from "@/components/settings/logo-upload";
 import { OrganisationForm } from "@/components/settings/organisation-form";
 import { TemplatesTab, type EmailTemplateView } from "@/components/settings/templates-tab";
@@ -16,6 +17,7 @@ import {
   createDepartment,
   renameDepartment,
   setDepartmentArchived,
+  updateLegalEntity,
   updateOrganisation,
 } from "@/lib/settings/actions";
 import { resetEmailTemplate, sendTestEmail, updateEmailTemplate } from "@/lib/settings/template-actions";
@@ -40,11 +42,12 @@ export default async function AdminSettingsPage({
   const { tab, drive } = await searchParams;
   const driveStatus = await connectionStatus().catch(() => ({ configured: false, connected: false, folderId: "" }));
   const supabase = await createServerSupabase();
-  const [org, depts, templateRows, offerRows] = await Promise.all([
+  const [org, depts, templateRows, offerRows, blockers] = await Promise.all([
     supabase.from("org_settings").select("*").maybeSingle(),
     supabase.from("departments").select("id, name, archived_at").order("name"),
     supabase.from("email_templates").select("key, subject, body_md"),
     supabase.from("offer_letter_templates").select("id, name, body_md, is_default").order("name"),
+    supabase.rpc("entity_issue_blockers"),
   ]);
   const stored = new Map((templateRows.data ?? []).map((r) => [r.key, r]));
   const templates: EmailTemplateView[] = (Object.keys(TEMPLATE_META) as EmailTemplateKey[]).map((key) => ({
@@ -58,13 +61,14 @@ export default async function AdminSettingsPage({
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
-      <Tabs defaultValue={["departments", "templates", "integrations", "attendance"].includes(tab ?? "") ? tab : "organisation"}>
+      <Tabs defaultValue={["departments", "templates", "integrations", "attendance", "legal-entity"].includes(tab ?? "") ? tab : "organisation"}>
         <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="organisation">Organisation</TabsTrigger>
           <TabsTrigger value="departments">Departments</TabsTrigger>
           <TabsTrigger value="templates">Templates</TabsTrigger>
           <TabsTrigger value="integrations">Integrations</TabsTrigger>
           <TabsTrigger value="attendance">Attendance</TabsTrigger>
+          <TabsTrigger value="legal-entity">Legal entity &amp; billing</TabsTrigger>
         </TabsList>
         <TabsContent value="organisation" className="pt-2">
           {org.error || !org.data ? (
@@ -147,6 +151,31 @@ export default async function AdminSettingsPage({
                       : undefined,
             }}
           />
+        </TabsContent>
+        <TabsContent value="legal-entity" className="pt-2">
+          {org.data ? (
+            <LegalEntityForm
+              action={updateLegalEntity}
+              blockers={blockers.data ?? []}
+              values={{
+                legalName: org.data.legal_name ?? "",
+                abn: org.data.abn ?? "",
+                acn: org.data.acn ?? "",
+                companyAddress: org.data.company_address ?? "",
+                registeredCountry: org.data.registered_country ?? "",
+                signatoryName: org.data.signatory_name ?? "",
+                signatoryTitle: org.data.signatory_title ?? "",
+                gstStatus: org.data.gst_status,
+                billingEmail: org.data.billing_email ?? "",
+                reportingCurrency: org.data.reporting_currency,
+                defaultPaymentTermsDays: String(org.data.default_payment_terms_days),
+                invoiceNumberPattern: org.data.invoice_number_pattern,
+                invoiceRequestOpensDaysBefore: String(org.data.invoice_request_opens_days_before),
+              }}
+            />
+          ) : (
+            <p role="alert" className="text-sm text-destructive">Couldn&apos;t load legal entity details. Refresh to try again.</p>
+          )}
         </TabsContent>
         <TabsContent value="attendance" className="pt-2">
           <AttendanceRulesForm values={parseAttendanceRules(org.data?.attendance_rules)} action={updateAttendanceRules} />

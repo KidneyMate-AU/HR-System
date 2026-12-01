@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/auth/actions";
 import { requireAdmin } from "@/lib/auth/guards";
 import { createEmployeeRecord, GENERIC_ERROR, type LinkDelivery } from "@/lib/employees/account-service";
-import { CHECK_FIELDS, updateEmploymentRecord } from "@/lib/employees/details-service";
+import { CHECK_FIELDS, updateContractorRecord, updateEmploymentRecord } from "@/lib/employees/details-service";
 import { PERSONAL_DETAIL_COLUMNS, personalDetailsPatch } from "@/lib/employees/schema";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -93,4 +93,27 @@ export async function updatePersonalDetailsAsAdmin(
   if (error || !data.length) return { ok: false, error: GENERIC_ERROR };
   revalidatePath("/admin", "layout");
   return { ok: true };
+}
+
+/** Contractor profile fields (legal name, tax identifiers, service description), admin only. */
+export async function updateContractorDetails(
+  employeeId: string,
+  _prev: ActionResult | null,
+  form: FormData,
+): Promise<ActionResult> {
+  await requireAdmin();
+  if (!employeeIdSchema.safeParse(employeeId).success) return { ok: false, error: GENERIC_ERROR };
+  const res = await updateContractorRecord(await createServerSupabase(), employeeId, {
+    legalName: text(form, "legalName"),
+    taxResidency: text(form, "taxResidency"),
+    businessStatus: text(form, "businessStatus"),
+    businessName: text(form, "businessName"),
+    taxIdentifiers: text(form, "taxIdentifiers"),
+    serviceTitle: text(form, "serviceTitle"),
+    serviceScope: text(form, "serviceScope"),
+    agreementReference: text(form, "agreementReference"),
+    preferredPaymentMethod: text(form, "preferredPaymentMethod"),
+  });
+  if (res.ok) revalidatePath("/admin", "layout");
+  return res;
 }

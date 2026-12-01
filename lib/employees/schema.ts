@@ -167,3 +167,51 @@ export function personalDetailsPatch(
   for (const k of keys) patch[PERSONAL_DETAIL_COLUMNS[k]] = parsed.data[k] ?? null;
   return { success: true, patch };
 }
+
+export const BUSINESS_STATUSES = ["individual", "registered_business"] as const;
+export const PAYMENT_METHODS = ["bank_transfer", "wise", "other"] as const;
+export const BUSINESS_STATUS_LABELS: Record<(typeof BUSINESS_STATUSES)[number], string> = {
+  individual: "Individual",
+  registered_business: "Registered business",
+};
+export const PAYMENT_METHOD_LABELS: Record<(typeof PAYMENT_METHODS)[number], string> = {
+  bank_transfer: "Bank transfer",
+  wise: "Wise",
+  other: "Other",
+};
+
+/** One "Label: value" per line; identifiers are typed by an admin and never generated. */
+export function parseTaxIdentifiers(text: string): Record<string, string> | null {
+  const out: Record<string, string> = {};
+  for (const line of text.split("\n").map((l) => l.trim()).filter(Boolean)) {
+    const i = line.indexOf(":");
+    const label = line.slice(0, i).trim();
+    const value = line.slice(i + 1).trim();
+    if (i < 1 || !label || !value || label.length > 60 || value.length > 100) return null;
+    out[label] = value;
+  }
+  return out;
+}
+
+const optionalEnum = <T extends readonly [string, ...string[]]>(values: T) =>
+  z.preprocess((v) => blankToUndefined(v) ?? null, z.enum(values).nullable());
+
+/** Contractor-only profile fields; a blank one is stored as null. */
+export const contractorDetailsSchema = z.object({
+  legalName: optionalText(200),
+  taxResidency: optionalMatching(2, /^[A-Z]{2}$/, "Use a two-letter country code such as BD."),
+  businessStatus: optionalEnum(BUSINESS_STATUSES),
+  businessName: optionalText(200),
+  taxIdentifiers: z
+    .preprocess((v) => (typeof v === "string" ? v : ""), z.string())
+    .transform((v, ctx) => {
+      const parsed = parseTaxIdentifiers(v);
+      if (!parsed) ctx.addIssue({ code: "custom", message: "Use one “Label: value” per line." });
+      return parsed ?? {};
+    }),
+  serviceTitle: optionalText(200),
+  serviceScope: optionalText(2000),
+  agreementReference: optionalText(200),
+  preferredPaymentMethod: optionalEnum(PAYMENT_METHODS),
+});
+export type ContractorDetails = z.output<typeof contractorDetailsSchema>;

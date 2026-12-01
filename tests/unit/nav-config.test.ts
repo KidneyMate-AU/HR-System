@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ADMIN_NAV, isNavItemActive, STAFF_NAV } from "@/components/shell/nav-config";
+import { ADMIN_NAV, isNavItemActive, STAFF_NAV, staffNavFor } from "@/components/shell/nav-config";
 
 describe("nav config", () => {
   it("lists the sections in order", () => {
@@ -11,7 +11,9 @@ describe("nav config", () => {
       ["/approvals", "Approvals"],
       ["/work-updates", "Work Updates"],
       ["/tasks", "Tasks"],
+      ["/finance", "Finance"],
       ["/requests", "Requests"],
+      ["/reports", "Reports"],
       ["/settings", "Settings"],
     ]);
     expect(STAFF_NAV.map((i) => [i.href, i.label])).toEqual([
@@ -20,9 +22,16 @@ describe("nav config", () => {
       ["/availability", "Availability"],
       ["/tasks", "Tasks"],
       ["/work-updates", "Work Updates"],
+      ["/payments", "Payments"],
+      ["/agreements", "Agreements"],
       ["/requests", "Requests"],
       ["/profile", "Profile"],
     ]);
+  });
+
+  it("hides contractor-only items from employees", () => {
+    expect(staffNavFor("employee").map((i) => i.href)).not.toContain("/payments");
+    expect(staffNavFor("contractor").map((i) => i.href)).toContain("/payments");
   });
 
   it("matches home exactly and other sections by prefix", () => {

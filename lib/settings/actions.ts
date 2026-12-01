@@ -9,6 +9,7 @@ import {
   departmentArchivedSchema,
   departmentIdSchema,
   departmentNameSchema,
+  legalEntitySchema,
   organisationSchema,
 } from "@/lib/settings/schema";
 import { fieldErrorsOf } from "@/lib/validation";
@@ -137,6 +138,37 @@ export async function setDisplayTimeZone(tz: string): Promise<ActionResult> {
   const { error } = await supabase.rpc("set_display_tz", { p_tz: tz });
   if (error) return { ok: false, error: GENERIC_ERROR };
   revalidatePath("/staff", "layout");
+  revalidatePath("/admin", "layout");
+  return { ok: true };
+}
+
+export async function updateLegalEntity(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = legalEntitySchema.safeParse(Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === "string")));
+  if (!parsed.success) {
+    return { ok: false, error: "Check the highlighted fields.", fieldErrors: fieldErrorsOf(parsed.error) };
+  }
+  const v = parsed.data;
+  const { data, error } = await (await createServerSupabase())
+    .from("org_settings")
+    .update({
+      legal_name: v.legalName ?? null,
+      abn: v.abn ?? null,
+      acn: v.acn ?? null,
+      company_address: v.companyAddress ?? null,
+      registered_country: v.registeredCountry ?? null,
+      signatory_name: v.signatoryName ?? null,
+      signatory_title: v.signatoryTitle ?? null,
+      gst_status: v.gstStatus,
+      billing_email: v.billingEmail ?? null,
+      reporting_currency: v.reportingCurrency,
+      default_payment_terms_days: v.defaultPaymentTermsDays,
+      invoice_number_pattern: v.invoiceNumberPattern,
+      invoice_request_opens_days_before: v.invoiceRequestOpensDaysBefore,
+    })
+    .eq("id", true)
+    .select("id");
+  if (error || !data?.length) return { ok: false, error: GENERIC_ERROR };
   revalidatePath("/admin", "layout");
   return { ok: true };
 }

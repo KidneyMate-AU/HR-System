@@ -14,18 +14,20 @@ import {
   SidebarMenuItem,
   SidebarProvider,
 } from "@/components/ui/sidebar";
-import { isNavItemActive, STAFF_NAV } from "@/components/shell/nav-config";
+import { isNavItemActive, staffNavFor } from "@/components/shell/nav-config";
 import { NotificationBell } from "@/components/shell/notification-bell";
 import { UserMenu } from "@/components/shell/user-menu";
 
 type StaffShellProps = {
   orgName: string;
+  engagementType: "employee" | "contractor";
   user: { name: string; email: string };
   children: React.ReactNode;
 };
 
-export function StaffShell({ orgName, user, children }: StaffShellProps) {
+export function StaffShell({ orgName, engagementType, user, children }: StaffShellProps) {
   const pathname = usePathname();
+  const nav = staffNavFor(engagementType);
 
   return (
     <SidebarProvider>
@@ -42,7 +44,7 @@ export function StaffShell({ orgName, user, children }: StaffShellProps) {
           <SidebarGroup>
             <SidebarGroupContent>
               <SidebarMenu className="gap-0.5">
-                {STAFF_NAV.map((item) => {
+                {nav.map((item) => {
                   const active = isNavItemActive(item.href, pathname);
                   return (
                     <SidebarMenuItem key={item.href}>
@@ -80,8 +82,8 @@ export function StaffShell({ orgName, user, children }: StaffShellProps) {
         data-slot="staff-tab-bar"
         className="fixed inset-x-0 bottom-0 z-20 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        <ul className="grid" style={{ gridTemplateColumns: `repeat(${STAFF_NAV.length}, minmax(0, 1fr))` }}>
-          {STAFF_NAV.map((item) => {
+        <ul className="grid" style={{ gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }}>
+          {nav.map((item) => {
             const active = isNavItemActive(item.href, pathname);
             return (
               <li key={item.href}>

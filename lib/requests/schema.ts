@@ -2,7 +2,7 @@ import { z } from "zod";
 import { zonedTimeToUtc } from "@/lib/time/work-date";
 import type { SupportedTimeZone } from "@/lib/time/zones";
 
-export const REQUEST_TYPES = ["attendance_correction", "availability_change", "password_reset", "document_request", "general"] as const;
+export const REQUEST_TYPES = ["attendance_correction", "availability_change", "password_reset", "document_request", "payment", "general"] as const;
 export const REQUEST_STATUSES = ["open", "awaiting_response", "resolved", "rejected"] as const;
 export type RequestType = (typeof REQUEST_TYPES)[number];
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
@@ -12,6 +12,7 @@ export const TYPE_LABELS: Record<RequestType, string> = {
   availability_change: "Availability change",
   password_reset: "Password reset",
   document_request: "Document request",
+  payment: "Payment request",
   general: "General",
 };
 export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {

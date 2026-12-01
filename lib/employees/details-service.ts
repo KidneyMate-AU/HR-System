@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
-import { employmentDetailsSchema } from "@/lib/employees/schema";
+import { contractorDetailsSchema, employmentDetailsSchema } from "@/lib/employees/schema";
 import { fieldErrorsOf } from "@/lib/validation";
 
 export const CHECK_FIELDS = "Check the highlighted fields.";
@@ -68,5 +68,34 @@ export async function updateEmploymentRecord(
     return { ok: false, error: GENERIC_ERROR };
   }
   if (!data.length) return { ok: false, error: GENERIC_ERROR };
+  return { ok: true };
+}
+
+/** Writes a contractor's profile fields. The admin's own client, so RLS still governs. */
+export async function updateContractorRecord(
+  client: SupabaseClient<Database>,
+  employeeId: string,
+  input: Record<string, unknown>,
+): Promise<Result> {
+  const parsed = contractorDetailsSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: CHECK_FIELDS, fieldErrors: fieldErrorsOf(parsed.error) };
+  const v = parsed.data;
+  const { data, error } = await client
+    .from("employees")
+    .update({
+      legal_name: v.legalName,
+      tax_residency: v.taxResidency,
+      business_status: v.businessStatus,
+      business_name: v.businessName,
+      tax_identifiers: v.taxIdentifiers,
+      service_title: v.serviceTitle,
+      service_scope: v.serviceScope,
+      agreement_reference: v.agreementReference,
+      preferred_payment_method: v.preferredPaymentMethod,
+    })
+    .eq("id", employeeId)
+    .eq("engagement_type", "contractor")
+    .select("id");
+  if (error || !data.length) return { ok: false, error: GENERIC_ERROR };
   return { ok: true };
 }

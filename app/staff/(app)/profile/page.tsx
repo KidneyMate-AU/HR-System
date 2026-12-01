@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { DocumentList } from "@/components/documents/document-list";
+import { PaymentDetails } from "@/components/employees/bank-details-panel";
+import { requestBankChange } from "@/lib/finance/bank-actions";
 import { OfferResponse } from "@/components/offers/offer-response";
 import { PersonalDetailsForm } from "@/components/employees/personal-details-form";
 import { AvatarUpload } from "@/components/employees/avatar-upload";
@@ -30,6 +32,9 @@ export default async function StaffProfilePage() {
   const documents = await listDocuments(user.id);
   // RLS hides drafts, so the newest row is the newest issued or answered offer.
   const offer = (await listOffersWith(supabase, user.id))[0] ?? null;
+
+  const bank =
+    emp?.engagement_type === "contractor" ? ((await supabase.rpc("my_bank_details")).data?.[0] ?? null) : null;
 
   const startDate = emp?.start_date
     ? new Date(`${emp.start_date}T00:00:00Z`).toLocaleDateString("en-AU", {
@@ -77,6 +82,17 @@ export default async function StaffProfilePage() {
               linkedinUrl: emp.linkedin_url ?? "",
               portfolioUrl: emp.portfolio_url ?? "",
             }}
+          />
+        </section>
+      ) : null}
+      {emp?.engagement_type === "contractor" ? (
+        <section aria-labelledby="profile-payment" className="flex flex-col gap-2">
+          <h2 id="profile-payment" className="text-sm font-medium">
+            Payment details
+          </h2>
+          <PaymentDetails
+            summary={{ last4: bank?.last4 ?? null, approvedOn: null, pendingLast4: bank?.pending_last4 ?? null }}
+            action={requestBankChange}
           />
         </section>
       ) : null}

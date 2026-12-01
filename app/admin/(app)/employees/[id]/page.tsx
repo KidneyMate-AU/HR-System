@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { DocumentList } from "@/components/documents/document-list";
 import { UploadDialog } from "@/components/documents/upload-dialog";
 import { AccountPanel } from "@/components/employees/account-panel";
+import { BankDetailsPanel } from "@/components/employees/bank-details-panel";
+import { ContractorDetails } from "@/components/employees/contractor-details";
 import { AvatarUpload } from "@/components/employees/avatar-upload";
 import { EmploymentDetailsForm } from "@/components/employees/employment-details-form";
 import { terms } from "@/lib/terms";
@@ -16,8 +18,9 @@ import { formatDate } from "@/components/documents/format";
 import { listDocuments } from "@/lib/documents/queries";
 import { requireAdmin } from "@/lib/auth/guards";
 import { resendActivation, sendPasswordReset, setAccountStatus } from "@/lib/employees/account-actions";
-import { updateEmploymentDetails, updatePersonalDetailsAsAdmin } from "@/lib/employees/actions";
+import { updateContractorDetails, updateEmploymentDetails, updatePersonalDetailsAsAdmin } from "@/lib/employees/actions";
 import { getEmployeeProfile } from "@/lib/employees/queries";
+import { decideBankChange, revealBankDetails } from "@/lib/finance/bank-actions";
 import { createOfferDraft } from "@/lib/offers/actions";
 import { listOffersWith } from "@/lib/offers/queries";
 import { requestOnboardingCorrections } from "@/lib/onboarding/actions";
@@ -58,6 +61,8 @@ export default async function EmployeeProfilePage({
     .filter((d) => !d.archived_at || d.id === employee.department_id)
     .map((d) => ({ id: d.id, name: d.name, archived: !!d.archived_at }));
 
+  const contractor = employee.engagement_type === "contractor";
+  const bank = contractor ? (await supabase.rpc("bank_details_masked", { p_employee: employee.id })).data?.[0] : undefined;
   const documents = await listDocuments(employee.id);
   const offers = await listOffersWith(supabase, employee.id);
 
@@ -126,7 +131,7 @@ export default async function EmployeeProfilePage({
             }}
           />
         </TabsContent>
-        <TabsContent value="employment" className="pt-2">
+        <TabsContent value="employment" className="flex flex-col gap-6 pt-2">
           <EmploymentDetailsForm
             action={updateEmploymentDetails.bind(null, employee.id)}
             departments={departments}
@@ -144,6 +149,37 @@ export default async function EmployeeProfilePage({
               probationMonths: str(employee.probation_months),
             }}
           />
+          {contractor ? (
+            <>
+              <ContractorDetails
+                action={updateContractorDetails.bind(null, employee.id)}
+                values={{
+                  legalName: str(employee.legal_name),
+                  taxResidency: str(employee.tax_residency),
+                  businessStatus: str(employee.business_status),
+                  businessName: str(employee.business_name),
+                  taxIdentifiers: Object.entries((employee.tax_identifiers ?? {}) as Record<string, string>)
+                    .map(([k, v]) => `${k}: ${v}`)
+                    .join("\n"),
+                  serviceTitle: str(employee.service_title),
+                  serviceScope: str(employee.service_scope),
+                  agreementReference: str(employee.agreement_reference),
+                  preferredPaymentMethod: str(employee.preferred_payment_method),
+                }}
+              />
+              <BankDetailsPanel
+                employeeId={employee.id}
+                summary={{
+                  last4: bank?.last4 ?? null,
+                  approvedOn: bank?.approved_at ? formatDate(bank.approved_at, admin.displayTz) : null,
+                  pendingId: bank?.pending_id ?? null,
+                  pendingLast4: bank?.pending_last4 ?? null,
+                }}
+                decide={decideBankChange}
+                reveal={revealBankDetails}
+              />
+            </>
+          ) : null}
         </TabsContent>
         <TabsContent value="documents" className="flex max-w-3xl flex-col gap-4 pt-2">
           <div className="flex items-center justify-between gap-3">

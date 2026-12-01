@@ -477,6 +477,106 @@ export type Database = {
           },
         ]
       }
+      bank_detail_changes: {
+        Row: {
+          ciphertext: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          employee_id: string
+          id: string
+          last4: string
+          requested_at: string
+          requested_by: string | null
+          status: string
+        }
+        Insert: {
+          ciphertext: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          employee_id: string
+          id?: string
+          last4: string
+          requested_at?: string
+          requested_by?: string | null
+          status?: string
+        }
+        Update: {
+          ciphertext?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          employee_id?: string
+          id?: string
+          last4?: string
+          requested_at?: string
+          requested_by?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bank_detail_changes_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bank_detail_changes_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bank_detail_changes_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bank_details: {
+        Row: {
+          approved_at: string
+          approved_by: string | null
+          ciphertext: string
+          employee_id: string
+          last4: string
+        }
+        Insert: {
+          approved_at?: string
+          approved_by?: string | null
+          ciphertext: string
+          employee_id: string
+          last4: string
+        }
+        Update: {
+          approved_at?: string
+          approved_by?: string | null
+          ciphertext?: string
+          employee_id?: string
+          last4?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bank_details_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bank_details_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: true
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       breaks: {
         Row: {
           end_at: string | null
@@ -709,7 +809,10 @@ export type Database = {
         Row: {
           address_line1: string | null
           address_line2: string | null
+          agreement_reference: string | null
           avatar_path: string | null
+          business_name: string | null
+          business_status: Database["public"]["Enums"]["business_status"] | null
           city: string | null
           compensation_amount: number | null
           compensation_currency: string
@@ -726,6 +829,7 @@ export type Database = {
           engagement_type: Database["public"]["Enums"]["engagement_type"]
           id: string
           job_title: string
+          legal_name: string | null
           linkedin_url: string | null
           onboarding_correction_note: string | null
           onboarding_draft: Json
@@ -734,16 +838,28 @@ export type Database = {
           portfolio_url: string | null
           postcode: string | null
           preferred_name: string | null
+          preferred_payment_method:
+            | Database["public"]["Enums"]["payment_method"]
+            | null
           probation_months: number | null
+          service_scope: string | null
+          service_title: string | null
           start_date: string
           state_region: string | null
+          tax_identifiers: Json
+          tax_residency: string | null
           updated_at: string
           weekly_hours: number | null
         }
         Insert: {
           address_line1?: string | null
           address_line2?: string | null
+          agreement_reference?: string | null
           avatar_path?: string | null
+          business_name?: string | null
+          business_status?:
+            | Database["public"]["Enums"]["business_status"]
+            | null
           city?: string | null
           compensation_amount?: number | null
           compensation_currency?: string
@@ -762,6 +878,7 @@ export type Database = {
           engagement_type?: Database["public"]["Enums"]["engagement_type"]
           id: string
           job_title: string
+          legal_name?: string | null
           linkedin_url?: string | null
           onboarding_correction_note?: string | null
           onboarding_draft?: Json
@@ -770,16 +887,28 @@ export type Database = {
           portfolio_url?: string | null
           postcode?: string | null
           preferred_name?: string | null
+          preferred_payment_method?:
+            | Database["public"]["Enums"]["payment_method"]
+            | null
           probation_months?: number | null
+          service_scope?: string | null
+          service_title?: string | null
           start_date: string
           state_region?: string | null
+          tax_identifiers?: Json
+          tax_residency?: string | null
           updated_at?: string
           weekly_hours?: number | null
         }
         Update: {
           address_line1?: string | null
           address_line2?: string | null
+          agreement_reference?: string | null
           avatar_path?: string | null
+          business_name?: string | null
+          business_status?:
+            | Database["public"]["Enums"]["business_status"]
+            | null
           city?: string | null
           compensation_amount?: number | null
           compensation_currency?: string
@@ -798,6 +927,7 @@ export type Database = {
           engagement_type?: Database["public"]["Enums"]["engagement_type"]
           id?: string
           job_title?: string
+          legal_name?: string | null
           linkedin_url?: string | null
           onboarding_correction_note?: string | null
           onboarding_draft?: Json
@@ -806,9 +936,16 @@ export type Database = {
           portfolio_url?: string | null
           postcode?: string | null
           preferred_name?: string | null
+          preferred_payment_method?:
+            | Database["public"]["Enums"]["payment_method"]
+            | null
           probation_months?: number | null
+          service_scope?: string | null
+          service_title?: string | null
           start_date?: string
           state_region?: string | null
+          tax_identifiers?: Json
+          tax_residency?: string | null
           updated_at?: string
           weekly_hours?: number | null
         }
@@ -1064,15 +1201,23 @@ export type Database = {
       org_settings: {
         Row: {
           abn: string | null
+          acn: string | null
           attendance_rules: Json
+          billing_email: string | null
           brand_accent: string
           company_address: string | null
           company_email: string | null
           company_phone: string | null
+          default_payment_terms_days: number
+          gst_status: Database["public"]["Enums"]["gst_status"]
           id: boolean
+          invoice_number_pattern: string
+          invoice_request_opens_days_before: number
           legal_name: string | null
           logo_path: string | null
           org_name: string
+          registered_country: string | null
+          reporting_currency: string
           reporting_tz: string
           signatory_name: string | null
           signatory_title: string | null
@@ -1082,15 +1227,23 @@ export type Database = {
         }
         Insert: {
           abn?: string | null
+          acn?: string | null
           attendance_rules?: Json
+          billing_email?: string | null
           brand_accent?: string
           company_address?: string | null
           company_email?: string | null
           company_phone?: string | null
+          default_payment_terms_days?: number
+          gst_status?: Database["public"]["Enums"]["gst_status"]
           id?: boolean
+          invoice_number_pattern?: string
+          invoice_request_opens_days_before?: number
           legal_name?: string | null
           logo_path?: string | null
           org_name?: string
+          registered_country?: string | null
+          reporting_currency?: string
           reporting_tz?: string
           signatory_name?: string | null
           signatory_title?: string | null
@@ -1100,15 +1253,23 @@ export type Database = {
         }
         Update: {
           abn?: string | null
+          acn?: string | null
           attendance_rules?: Json
+          billing_email?: string | null
           brand_accent?: string
           company_address?: string | null
           company_email?: string | null
           company_phone?: string | null
+          default_payment_terms_days?: number
+          gst_status?: Database["public"]["Enums"]["gst_status"]
           id?: boolean
+          invoice_number_pattern?: string
+          invoice_request_opens_days_before?: number
           legal_name?: string | null
           logo_path?: string | null
           org_name?: string
+          registered_country?: string | null
+          reporting_currency?: string
           reporting_tz?: string
           signatory_name?: string | null
           signatory_title?: string | null
@@ -1801,6 +1962,17 @@ export type Database = {
           status: Database["public"]["Enums"]["account_status"]
         }[]
       }
+      bank_details_masked: {
+        Args: { p_employee: string }
+        Returns: {
+          last4: string
+          approved_at: string
+          approved_by: string
+          pending_id: string
+          pending_last4: string
+          pending_requested_at: string
+        }[]
+      }
       can_see_task: {
         Args: { p_task: string }
         Returns: boolean
@@ -1828,9 +2000,17 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["account_status"]
       }
+      decide_bank_change: {
+        Args: { p_id: string; p_approve: boolean; p_note?: string }
+        Returns: undefined
+      }
       document_current_version_no: {
         Args: { p_document: string }
         Returns: number
+      }
+      entity_issue_blockers: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
       }
       flag_missing_clock_offs: {
         Args: Record<PropertyKey, never>
@@ -1847,6 +2027,15 @@ export type Database = {
       mark_attendance_day: {
         Args: { p_employee: string; p_date: string }
         Returns: undefined
+      }
+      my_bank_details: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          last4: string
+          approved_at: string
+          pending_last4: string
+          pending_requested_at: string
+        }[]
       }
       my_department_id: {
         Args: Record<PropertyKey, never>
@@ -1984,6 +2173,7 @@ export type Database = {
         | "approved"
         | "rejected"
         | "changes_requested"
+      business_status: "individual" | "registered_business"
       compensation_period: "hourly" | "monthly" | "annual"
       document_type:
         | "resume"
@@ -2006,13 +2196,16 @@ export type Database = {
         | "contractor"
         | "intern"
       engagement_type: "employee" | "contractor"
+      gst_status: "unknown" | "registered" | "not_registered"
       offer_status: "draft" | "issued" | "accepted" | "declined"
+      payment_method: "bank_transfer" | "wise" | "other"
       request_type:
         | "attendance_correction"
         | "availability_change"
         | "password_reset"
         | "document_request"
         | "general"
+        | "payment"
       task_priority: "low" | "normal" | "high"
       task_status:
         | "upcoming"
@@ -2167,6 +2360,7 @@ export const Constants = {
         "rejected",
         "changes_requested",
       ],
+      business_status: ["individual", "registered_business"],
       compensation_period: ["hourly", "monthly", "annual"],
       document_type: [
         "resume",
@@ -2192,13 +2386,16 @@ export const Constants = {
         "intern",
       ],
       engagement_type: ["employee", "contractor"],
+      gst_status: ["unknown", "registered", "not_registered"],
       offer_status: ["draft", "issued", "accepted", "declined"],
+      payment_method: ["bank_transfer", "wise", "other"],
       request_type: [
         "attendance_correction",
         "availability_change",
         "password_reset",
         "document_request",
         "general",
+        "payment",
       ],
       task_priority: ["low", "normal", "high"],
       task_status: [

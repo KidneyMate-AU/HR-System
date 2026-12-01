@@ -9,6 +9,8 @@ export type Terms = {
   offerPlural: string;
   timesheet: string;
   payslip: string;
+  paymentRequest: string;
+  rate: string;
 };
 
 const TERMS: Record<EngagementType, Terms> = {
@@ -21,6 +23,8 @@ const TERMS: Record<EngagementType, Terms> = {
     offerPlural: "Offer letters",
     timesheet: "Timesheet",
     payslip: "Payslip",
+    paymentRequest: "Salary request",
+    rate: "Wage",
   },
   contractor: {
     person: "Contractor",
@@ -31,6 +35,8 @@ const TERMS: Record<EngagementType, Terms> = {
     offerPlural: "Service agreements",
     timesheet: "Service-hours statement",
     payslip: "Payment confirmation",
+    paymentRequest: "Payment request",
+    rate: "Service rate",
   },
 };
 
