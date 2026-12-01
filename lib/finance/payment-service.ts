@@ -5,7 +5,8 @@ import type { ActionResult } from "@/lib/auth/actions";
 import type { Database } from "@/lib/database.types";
 import { activeAdminIds, notifyEach } from "@/lib/notifications/events";
 import { notifyUser } from "@/lib/notifications/notify";
-import { companyDetailsLines } from "@/lib/offers/merge-values";
+import { enqueueDocumentSync } from "@/lib/drive/sync";
+import { snapshotDetailsLines } from "@/lib/offers/merge-values";
 import type { OfferBranding } from "@/lib/offers/pdf";
 import { getLogoDataUrlWith } from "@/lib/settings/logo-service";
 import { renderConfirmationPdf, type ConfirmationData } from "./confirmation-pdf";
@@ -39,7 +40,7 @@ export async function generateConfirmationPdf(service: Db, paymentId: string): P
       service.rpc("invoice_amount_due", { p_invoice: inv.id }),
       service.rpc("payment_outstanding_after", { p_payment: p.id }),
       service.from("app_users").select("full_name").eq("id", p.recorded_by).maybeSingle(),
-      service.from("org_settings").select("*").eq("id", true).single(),
+      service.from("org_settings").select("brand_accent").eq("id", true).single(),
     ]);
     if (!org || due == null || after == null) throw new Error("missing data");
     const c = inv.contractor_snapshot as unknown as { employee_code: string; full_name: string; legal_name: string | null; service_title: string | null };
@@ -62,8 +63,8 @@ export async function generateConfirmationPdf(service: Db, paymentId: string): P
       entity: inv.entity_snapshot as unknown as ConfirmationData["entity"],
     };
     const branding: OfferBranding = {
-      orgName: org.legal_name?.trim() || org.org_name,
-      details: companyDetailsLines(org),
+      orgName: data.entity.legal_name?.trim() || data.entity.trading_name || "",
+      details: snapshotDetailsLines(data.entity),
       accent: org.brand_accent,
       logoDataUrl: await getLogoDataUrlWith(service).catch(() => null),
     };
@@ -76,7 +77,7 @@ export async function generateConfirmationPdf(service: Db, paymentId: string): P
         .select("id");
       if (lError) throw new Error(`link failed: ${lError.code}`);
       return !!linked?.length;
-    });
+    }, { destination: "payment_confirmations", meta: { docref: p.confirmation_no, period: inv.period_start.slice(0, 7) } });
     return true;
   } catch (e) {
     console.error("Could not create the payment confirmation:", (e as Error).message);
@@ -124,6 +125,11 @@ export async function recordPaymentWith(deps: { user: Db; service: Db }, input: 
   if (d.receiptVersionId) {
     const { error: rError } = await service.from("payments").update({ receipt_document_version_id: d.receiptVersionId }).eq("id", id).is("receipt_document_version_id", null);
     if (rError) console.error("Could not link the transfer receipt:", rError.code);
+    else {
+      const { data: pay } = await service.from("payments").select("confirmation_no, invoices(period_start)").eq("id", id).single();
+      const start = Array.isArray(pay?.invoices) ? pay.invoices[0]?.period_start : pay?.invoices?.period_start;
+      if (pay && start) await enqueueDocumentSync(d.receiptVersionId, "transfer_evidence", { docref: pay.confirmation_no, period: start.slice(0, 7) }, { db: service });
+    }
   }
   await generateConfirmationPdf(service, id);
 

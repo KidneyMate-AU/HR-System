@@ -70,7 +70,9 @@ export const legalEntitySchema = z.object({
   billingEmail: z.preprocess(blank, z.string().trim().max(200).email("Enter a valid email address.").optional()),
   reportingCurrency: z.string().regex(/^[A-Z]{3}$/, "Use a three-letter currency code such as AUD."),
   defaultPaymentTermsDays: z.coerce.number().int("Whole days only.").min(0, "Must be 0 to 120.").max(120, "Must be 0 to 120."),
-  invoiceNumberPattern: z.string().trim().min(1, "Enter a pattern.").max(100, "Must be 100 characters or fewer."),
+  invoiceNumberPattern: z.string().trim().min(1, "Enter a pattern.").max(100, "Must be 100 characters or fewer.")
+    .refine((v) => ["{contractorCode}", "{YYYY}", "{MM}"].every((t) => v.includes(t)) && /\{seq:\d+\}/.test(v),
+      "The pattern must include {contractorCode}, {YYYY}, {MM} and a {seq:N} counter, e.g. KM-{contractorCode}-{YYYY}-{MM}-{seq:3}."),
   invoiceRequestOpensDaysBefore: z.coerce.number().int("Whole days only.").min(0, "Must be 0 to 10.").max(10, "Must be 0 to 10."),
 });
 export type LegalEntityInput = z.input<typeof legalEntitySchema>;

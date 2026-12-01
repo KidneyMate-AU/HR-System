@@ -81,7 +81,7 @@ export default async function EmployeeProfilePage({
   const offers = await listOffersWith(supabase, employee.id);
   const fees = contractor ? await loadFees(supabase, employee.id) : null;
   const [checklist, ipRows, accessRows] = contractor
-    ? await Promise.all([loadChecklist(employee.id), loadIpRegister(employee.id), loadAccessRegister(employee.id)])
+    ? await Promise.all([loadChecklist(employee.id, true), loadIpRegister(employee.id), loadAccessRegister(employee.id, true)])
     : [[], [], []];
 
   const requested = first(query.tab);

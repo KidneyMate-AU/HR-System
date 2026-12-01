@@ -62,8 +62,14 @@ export function googleDriveClient(auth: OAuth2Client): DriveClient {
       return (res.data.permissions ?? []).some((p) => p.type === "anyone");
     },
     async listPermissions(folderId) {
-      const res = await d.permissions.list({ fileId: folderId, fields: "permissions(type,emailAddress,displayName)", supportsAllDrives: true });
-      return (res.data.permissions ?? []).map((p) => ({ type: p.type ?? "unknown", label: p.emailAddress ?? p.displayName ?? p.type ?? "unknown" }));
+      const out: { type: string; label: string }[] = [];
+      let pageToken: string | undefined;
+      do {
+        const res = await d.permissions.list({ fileId: folderId, fields: "nextPageToken,permissions(type,emailAddress,displayName)", pageSize: 100, pageToken, supportsAllDrives: true });
+        for (const p of res.data.permissions ?? []) out.push({ type: p.type ?? "unknown", label: p.emailAddress ?? p.displayName ?? p.type ?? "unknown" });
+        pageToken = res.data.nextPageToken ?? undefined;
+      } while (pageToken);
+      return out;
     },
   };
 }

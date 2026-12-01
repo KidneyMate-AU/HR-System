@@ -7,7 +7,9 @@ import type { Database } from "@/lib/database.types";
 import { DOCUMENT_BUCKET, documentStoragePath } from "@/lib/documents/rules";
 import { activeAdminIds, notifyEach } from "@/lib/notifications/events";
 import { notifyUser } from "@/lib/notifications/notify";
-import { companyDetailsLines } from "@/lib/offers/merge-values";
+import { enqueueDocumentSync } from "@/lib/drive/sync";
+import type { Destination, FinanceMeta } from "@/lib/drive/finance-paths";
+import { snapshotDetailsLines } from "@/lib/offers/merge-values";
 import type { OfferBranding } from "@/lib/offers/pdf";
 import { getLogoDataUrlWith } from "@/lib/settings/logo-service";
 import { isSupportedTimeZone } from "@/lib/time/zones";
@@ -131,6 +133,10 @@ export async function submitInvoiceWith(
       .eq("source", "external")
       .is("document_version_id", null);
     if (lError) console.error("Could not link the external invoice:", lError.code);
+    else {
+      const { data: inv } = await service.from("invoices").select("number, period_start").eq("id", p.data.invoiceId).single();
+      if (inv) await enqueueDocumentSync(p.data.external.versionId, "invoices", { docref: inv.number ?? "", period: inv.period_start.slice(0, 7) }, { db: service });
+    }
   }
   await generateInvoicePdfs(service, p.data.invoiceId);
 
@@ -165,6 +171,7 @@ export async function storeDocumentPdf(
   meta: { type: "invoice" | "service_statement" | "payment_confirmation"; title: string },
   pdf: Buffer,
   link: (versionId: string) => Promise<boolean>,
+  sync?: { destination: Destination; meta: FinanceMeta },
 ): Promise<void> {
   const documentId = randomUUID();
   const path = documentStoragePath(employeeId, documentId, 1, "pdf");
@@ -200,16 +207,19 @@ export async function storeDocumentPdf(
   }
   if (!won) return void (await undo(version.id));
   await service.from("employee_documents").update({ current_version_id: version.id, visible_to_employee: true }).eq("id", documentId);
+  if (sync) await enqueueDocumentSync(version.id, sync.destination, sync.meta, { db: service }); // never throws
 }
 
 /** Stores an invoice PDF and links it to the invoice, only if the invoice has none yet. */
 async function storePdf(
   service: Db,
-  inv: { id: string; employee_id: string },
+  inv: { id: string; employee_id: string; number: string | null; period_start: string },
   column: "document_version_id" | "statement_document_version_id",
   meta: { type: "invoice" | "service_statement"; title: string },
   pdf: Buffer,
 ): Promise<void> {
+  const destination = column === "document_version_id" ? "invoices" : "service_hours";
+  const fin = { docref: inv.number ?? "", period: inv.period_start.slice(0, 7) };
   await storeDocumentPdf(service, inv.employee_id, meta, pdf, async (versionId) => {
     // The one allowed change to a submitted invoice: null to a value.
     const { data: linked, error } = await service
@@ -220,7 +230,7 @@ async function storePdf(
       .select("id");
     if (error) throw new Error(`link failed: ${error.code}`);
     return !!linked?.length;
-  });
+  }, { destination, meta: fin });
 }
 
 /**
@@ -241,11 +251,12 @@ export async function generateInvoicePdfs(service: Db, invoiceId: string): Promi
     const needsInvoice = row.source === "generated" && !row.document_version_id;
     if (!needsInvoice && row.statement_document_version_id) return true;
 
-    const { data: org } = await service.from("org_settings").select("*").eq("id", true).single();
+    const { data: org } = await service.from("org_settings").select("brand_accent").eq("id", true).single();
     if (!org) throw new Error("no org settings");
+    const ent = row.entity_snapshot as unknown as Parameters<typeof snapshotDetailsLines>[0];
     const branding: OfferBranding = {
-      orgName: org.legal_name?.trim() || org.org_name,
-      details: companyDetailsLines(org),
+      orgName: ent.legal_name?.trim() || ent.trading_name || "",
+      details: snapshotDetailsLines(ent),
       accent: org.brand_accent,
       logoDataUrl: await getLogoDataUrlWith(service).catch(() => null),
     };

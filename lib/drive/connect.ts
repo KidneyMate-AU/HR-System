@@ -71,6 +71,9 @@ export async function storeConnection(code: string, adminId: string): Promise<bo
 export async function saveFolderId(folderId: string, adminId: string): Promise<boolean> {
   const db = createAdminSupabase();
   const { data: cur } = await db.from("integration_credentials").select("config").eq("provider", PROVIDER).maybeSingle();
+  // The work-updates folder must never be one of the restricted ones.
+  const restricted = ((cur?.config ?? {}) as { restricted?: Record<string, { folderId?: string }> }).restricted ?? {};
+  if (Object.values(restricted).some((r) => r?.folderId === folderId)) return false;
   // Merge: the restricted-folder settings live in the same config.
   const { data, error } = await db
     .from("integration_credentials")

@@ -1,5 +1,5 @@
 begin;
-select plan(41);
+select plan(49);
 
 select tests.create_user('p5pa@t.test', 'employee', 'active', 'P5PA') as a \gset
 select tests.create_user('p5pb@t.test', 'employee', 'active', 'P5PB') as b \gset
@@ -82,8 +82,20 @@ select throws_ok(format($q$select public.record_payment(%L, current_date, 'bank_
   'an overpayment is refused');
 select throws_ok(format($q$select public.record_payment(%L, current_date, 'bank_transfer', 0, 'BDT')$q$, :'ia'), '22023', null,
   'a zero amount is refused');
+select throws_ok(format($q$select public.record_payment(%L, current_date + 2, 'bank_transfer', 100, 'BDT')$q$, :'ia'), '22023', null,
+  'a payment date in the future is refused');
+select throws_ok(format($q$select public.record_payment(%L, current_date, 'bank_transfer', 100, 'BDT', 100.005, 'USD')$q$, :'ia'), '22023', null,
+  'amount_received with 3 decimals is refused');
+select throws_ok(format($q$select public.record_payment(%L, current_date, 'bank_transfer', 100, 'BDT', null, null, 5.001)$q$, :'ia'), '22023', null,
+  'aud_debited with 3 decimals is refused');
+select throws_ok(format($q$select public.record_payment(%L, current_date, 'bank_transfer', 100, 'BDT', null, null, null, 0.123456789)$q$, :'ia'), '22023', null,
+  'an fx rate with 9 decimals is refused');
+select throws_ok(format($q$select public.record_payment(%L, current_date, 'bank_transfer', 100, 'BDT', null, null, null, null, 1.234, 'AUD')$q$, :'ia'), '22023', null,
+  'fees with 3 decimals are refused');
 select public.record_payment(:'ia', current_date, 'bank_transfer', 10000, 'BDT', null, null, null, null, null, null, 'TX-1', 'first part',
   '00000000-0000-4000-a000-00000000b001') as p1 \gset
+select throws_ok(format($q$select public.record_payment(%L, current_date, 'bank_transfer', 100, 'BDT', null, null, null, null, null, null, null, null, '00000000-0000-4000-a000-00000000b001')$q$, :'ib'),
+  '23505', null, 'a key used on another invoice never returns that invoice''s payment');
 select results_eq(format($q$select status::text, public.invoice_outstanding(id)::text from public.invoices where id = %L$q$, :'ia'),
   $$values ('partially_paid', '13437.50')$$, '10,000 of 23,437.50 leaves partially_paid with 13,437.50 outstanding');
 select is(public.record_payment(:'ia', current_date, 'bank_transfer', 10000, 'BDT', null, null, null, null, null, null, 'TX-1', 'first part',
@@ -157,6 +169,8 @@ select tests.authenticate_as(:'adm'::uuid, 'aal2');
 select is((select count(*)::int from public.invoices where employee_id = :'a'), 1, 'with A archived, an admin still reads their invoices');
 select is((select count(*)::int from public.payments where invoice_id = :'ia'), 2, 'and their payments');
 select tests.authenticate_as(:'a'::uuid);
+select throws_ok($q$select notes from public.payments$q$, '42501', null, 'a contractor cannot read the admin-only payment columns');
+select lives_ok($q$select id, amount_sent, recorded_at from public.payments$q$, 'but can read the history columns');
 select is((select count(*)::int from public.payments where invoice_id = :'ia'), 0, 'while the archived contractor reads nothing');
 select tests.clear_authentication();
 

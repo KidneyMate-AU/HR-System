@@ -237,6 +237,10 @@ export async function syncDocumentVersion(job: DocJob, deps: SyncDeps = {}): Pro
         return "skipped";
       }
       if (!meta.driveFileId) {
+        // The folder may have been shared since it was verified; never upload financial records into it.
+        if ((await ctx.drive.listPermissions(rootId)).some((p) => p.type === "anyone" || p.type === "domain")) {
+          throw Object.assign(new Error("folder_shared"), { code: "folder_shared" });
+        }
         const { data: emp, error: eErr } = await db
           .from("employees")
           .select("employee_code, app_users(full_name)")
@@ -274,7 +278,7 @@ export async function syncDocumentVersion(job: DocJob, deps: SyncDeps = {}): Pro
     } catch (e) {
       const code = ((e as { code?: unknown }).code ?? (e as Error).message ?? "error").toString().slice(0, 60);
       const attempts = attemptsBefore + 1;
-      const failed = attempts >= MAX_ATTEMPTS;
+      const failed = attempts >= MAX_ATTEMPTS || code === "folder_shared";
       must(
         await db
           .from("drive_sync_jobs")

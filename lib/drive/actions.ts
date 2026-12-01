@@ -23,7 +23,7 @@ export async function testDriveConnection(): Promise<ActionResult & { publicShar
 export async function saveDriveFolder(folderId: string): Promise<ActionResult> {
   const admin = await requireAdmin();
   if (!z.string().regex(/^[\w-]{10,100}$/).safeParse(folderId).success) return { ok: false, error: "That isn't a folder id." };
-  if (!(await saveFolderId(folderId, admin.id))) return { ok: false, error: "Connect Google Drive first." };
+  if (!(await saveFolderId(folderId, admin.id))) return { ok: false, error: "Connect Google Drive first, and choose a folder that is not a restricted finance folder." };
   revalidatePath("/settings");
   return { ok: true };
 }

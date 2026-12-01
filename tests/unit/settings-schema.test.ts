@@ -3,6 +3,7 @@ import {
   departmentArchivedSchema,
   departmentIdSchema,
   departmentNameSchema,
+  legalEntitySchema,
   organisationSchema,
 } from "@/lib/settings/schema";
 import { fieldErrorsOf } from "@/lib/validation";
@@ -67,5 +68,14 @@ describe("fieldErrorsOf", () => {
     const errors = fieldErrorsOf(result.error);
     expect(Object.keys(errors).sort()).toEqual(["brandAccent", "orgName", "reportingTz"]);
     expect(errors.orgName).toBe("Enter the organisation name.");
+  });
+});
+
+describe("invoiceNumberPattern", () => {
+  const ok = (v: string) => legalEntitySchema.shape.invoiceNumberPattern.safeParse(v).success;
+  it("needs the contractor code, year, month and a sequence", () => {
+    expect(ok("KM-{contractorCode}-{YYYY}-{MM}-{seq:3}")).toBe(true);
+    expect(ok("KM-{YYYY}-{MM}-{seq:3}")).toBe(false);
+    expect(ok("KM-{contractorCode}-{YYYY}-{MM}")).toBe(false);
   });
 });

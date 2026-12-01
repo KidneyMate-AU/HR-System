@@ -131,4 +131,14 @@ describe("restricted Drive archiving", () => {
     expect(n!.length).toBeGreaterThan(0);
     expect(n!.every((x) => x.title === "Drive sync failed")).toBe(true);
   });
+
+  it("a folder shared after verification fails the job at once with folder_shared and uploads nothing", async () => {
+    const j = (await job())!;
+    await db.from("drive_sync_jobs").update({ status: "queued", attempts: 0, meta, next_attempt_at: new Date(Date.now() - 1000).toISOString() }).eq("id", j.id);
+    const drive = new FakeDrive();
+    drive.perms = [{ type: "anyone", label: "anyone" }];
+    expect(await syncDocumentVersion({ id: j.id, document_version_id: versionId, destination: "invoices", meta }, { db, drive: { drive, rootFolderId: "w" } })).toBe("failed");
+    expect(await job()).toMatchObject({ status: "failed", last_error_code: "folder_shared" });
+    expect(drive.files).toEqual([]);
+  });
 });
