@@ -228,12 +228,12 @@ test.describe.serial("Phase 3 availability and attendance", () => {
   test("the evaluation endpoint needs the secret and evaluates a flagged past day", async ({ request }) => {
     const date = "2026-11-18";
     await seedShift(avail.id, date, "09:00", "17:00", adminTz);
-    const url = `${STAFF_ORIGIN}/api/cron/attendance`;
+    const url = `${STAFF_ORIGIN}/api/cron/tick`;
     expect((await request.post(url)).status()).toBe(401);
     expect((await request.post(url, { headers: { authorization: "Bearer wrong" } })).status()).toBe(401);
     const res = await request.post(url, { headers: { authorization: `Bearer ${CRON_SECRET}` } });
     expect(res.status()).toBe(200);
-    expect((await res.json()).evaluated).toBeGreaterThanOrEqual(1);
+    expect((await res.json()).attendance.evaluated).toBeGreaterThanOrEqual(1);
     expect(await dayRow(avail.id, date)).toMatchObject({ status: "approved", needs_evaluation: false });
   });
 });

@@ -136,11 +136,10 @@ Staff submit availability windows on **Availability**; an admin approves, reject
 
 Set under Settings (Attendance rules). Defaults: clock-on and clock-off within 30 minutes of the approved window, net duration within 60 minutes of the scheduled time, an optional absolute range (off by default), and a missing clock-off flagged 120 minutes after the window ends (14 hours when there is no window). Outside the clock-on or clock-off tolerance the person is asked for a reason. After a clock-off, the day is evaluated: a day inside every rule is **auto-approved**; any other day goes to the admin's **Approvals** queue. Corrections keep the original punch and require a reason.
 
-### Cron secret and scheduled jobs
+### Attendance jobs
 
-`POST` (or `GET`) `/api/cron/attendance` re-evaluates every day flagged for evaluation. It needs `Authorization: Bearer <CRON_SECRET>` and answers 401 otherwise or when `CRON_SECRET` is not set. Set `CRON_SECRET` to a random string (for example `openssl rand -base64 32`) and have your host's scheduler call the endpoint, for example every 10 minutes.
+Attendance evaluation and missing clock-offs run with the other jobs: see [Scheduled jobs](#scheduled-jobs) under Phase 4.
 
-The migration `20261202000400_phase3_jobs.sql` also schedules `flag_missing_clock_offs()` every 10 minutes with **pg_cron**. pg_cron is enabled by the migration on the local stack; on a hosted Supabase project, enable the **pg_cron** extension (Database, Extensions) before `supabase db push`. The end-to-end run sets its own `CRON_SECRET` through the Playwright web server.
 ## Phase 4: Workforce operations
 
 Daily **work updates**, **tasks**, **requests** (with threaded replies and file attachments) and an in-app **notification bell** in both portals. Work updates sync to Google Drive when it is connected; until then they are stored in the app and show "Drive not configured".
@@ -155,12 +154,30 @@ Daily **work updates**, **tasks**, **requests** (with threaded replies and file 
 
 ### Scheduled jobs
 
-`/api/cron/tick` drains the email outbox and the Drive sync queue. It requires `Authorization: Bearer <CRON_SECRET>`, so set `CRON_SECRET` to a long random value and schedule a call every few minutes with either:
+There is one app scheduler: `POST /api/cron/tick`, called every 5 to 10 minutes. Each call drains the email outbox, syncs due Drive jobs (up to 10) and re-evaluates attendance days flagged for evaluation (up to 50 days or about 8 seconds, so it stays inside a scheduled function's 30-second limit; the rest wait for the next call). It needs `Authorization: Bearer <CRON_SECRET>` and answers 401 otherwise or when `CRON_SECRET` is not set. Set `CRON_SECRET` to a long random value (for example `openssl rand -base64 32`). The end-to-end run sets its own through the Playwright web server.
 
-- **Netlify scheduled function** (or any external scheduler) calling `GET https://<staff or admin origin>/api/cron/tick` with that header; or
-- **pg_cron** with `pg_net`/`http` posting to the same URL.
+On Netlify, `netlify/functions/cron-tick.mts` is a Scheduled Function (`schedule: "*/5 * * * *"`, UTC) that posts to `<URL>/api/cron/tick`, where `URL` is the site's main address set by Netlify. Give `CRON_SECRET` the **Functions** scope. Scheduled functions run only on published deploys; use **Run now** in the Netlify UI to test one. Any other scheduler can post to the same URL with the same header.
 
-Daily task reminders run in the database (`task_reminders()`). The migration schedules them with pg_cron when the extension is available (it logs a notice and skips otherwise), so on a host without pg_cron call that function from your scheduler.
+Two jobs run inside the database with **pg_cron** (times are UTC):
+
+| Job | Schedule | What it does |
+| --- | --- | --- |
+| `flag-missing-clock-offs` | `*/10 * * * *` (every 10 minutes) | Marks the day of an open shift past its deadline incomplete and notifies the person and the admins, once per shift. |
+| `task-reminders` | `0 22 * * *` (22:00 UTC, 04:00 Dhaka) | Daily reminders for tasks due soon or overdue. |
+
+The local stack enables pg_cron in the migrations. On a hosted Supabase project, enable the **pg_cron** extension (Database, Extensions) before `supabase db push`; without it the task-reminders migration logs a notice and skips, and you must call `select public.task_reminders()` and `select public.flag_missing_clock_offs()` from your own scheduler.
+
+**Rotating `APP_ENCRYPTION_KEY`** makes the stored Google refresh token unreadable (it is encrypted with that key). Drive sync then fails until an admin reconnects: Settings, Integrations, **Connect**, and pick the folder again.
+
+**Stale Drive folder cache.** Folder ids are cached in `drive_folders`, keyed by root folder and path. If someone deletes or moves folders in Drive, syncs into them fail. Clear the cache and requeue the failed jobs in the SQL editor:
+
+```sql
+delete from public.drive_folders;
+update public.drive_sync_jobs set status = 'queued', attempts = 0, next_attempt_at = now(), claimed_until = null
+ where status in ('queued', 'failed');
+```
+
+The next tick recreates the folders and retries. If a summary file itself was deleted, also set that update's `work_updates.drive_summary_file_id` to null so the next sync creates it again.
 
 ### Storage buckets
 
