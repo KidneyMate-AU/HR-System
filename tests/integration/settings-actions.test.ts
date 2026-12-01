@@ -1,11 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { Secret, TOTP } from "otpauth";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { seededAdminClient } from "../support/admin-client";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-const TOTP_SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
 
 function client() {
   return createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -18,21 +17,8 @@ async function signIn(email: string, password: string) {
   return c;
 }
 
-async function adminClient() {
-  const c = await signIn("admin@kidneymate.test", "DevAdminPassword!1");
-  const { data: factors, error } = await c.auth.mfa.listFactors();
-  if (error) throw error;
-  const factorId = factors.totp[0]?.id;
-  if (!factorId) throw new Error("seed admin has no verified TOTP factor");
-  const code = new TOTP({
-    secret: Secret.fromBase32(TOTP_SECRET),
-    algorithm: "SHA1",
-    digits: 6,
-    period: 30,
-  }).generate();
-  const { error: mfaError } = await c.auth.mfa.challengeAndVerify({ factorId, code });
-  if (mfaError) throw mfaError;
-  return c;
+async function adminClient(): Promise<SupabaseClient> {
+  return (await seededAdminClient()).client as unknown as SupabaseClient;
 }
 
 let admin: SupabaseClient;
