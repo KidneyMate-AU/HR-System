@@ -310,7 +310,7 @@ export async function issueOfferWith(deps: OfferDeps, actor: Actor, offerId: str
     title: docTitle,
     mimeType: "application/pdf",
     sizeBytes: pdf.length,
-    fileName: "offer-letter.pdf",
+    fileName: `${isOffer ? "offer-letter" : docTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "agreement"}.pdf`,
   });
   if (!prep.ok || !prep.path || !prep.token || !prep.pendingId) return { ok: false, error: prep.ok ? GENERIC_ERROR : prep.error };
   const { error: upError } = await service.storage
@@ -390,12 +390,19 @@ export async function issueOfferWith(deps: OfferDeps, actor: Actor, offerId: str
   const link = `${deps.origin.replace(/\/+$/, "")}/agreements`;
   const to = await employeeEmail(service, offer.employee_id);
   if (!to) return { ok: true, delivery: { emailed: false, reason: "no_address", link } };
-  const mail = await renderEmail("offer_letter_issued", {
-    employee_name: ctx.profile.fullName,
-    org_name: ctx.org.org_name,
-    job_title: isOffer ? ctx.profile.job_title : docTitle,
-    offer_link: link,
-  });
+  const mail = isOffer
+    ? await renderEmail("offer_letter_issued", {
+        employee_name: ctx.profile.fullName,
+        org_name: ctx.org.org_name,
+        job_title: ctx.profile.job_title,
+        offer_link: link,
+      })
+    : await renderEmail("agreement_issued", {
+        employee_name: ctx.profile.fullName,
+        org_name: ctx.org.org_name,
+        title: docTitle,
+        agreement_link: link,
+      });
   const sent = await sendEmail({
     to,
     ...mail,

@@ -31,6 +31,7 @@ const TEMPLATE_META: Record<EmailTemplateKey, { title: string; description: stri
   account_activation: { title: "Account activation", description: "Sent when a new employee account is created." },
   password_reset: { title: "Password reset", description: "Sent with an admin-issued password reset link." },
   offer_letter_issued: { title: "Offer issued", description: "Sent when an offer letter is issued to an employee." },
+  agreement_issued: { title: "Agreement issued", description: "Sent when a contractor agreement or other agreement is issued." },
 };
 
 export default async function AdminSettingsPage({

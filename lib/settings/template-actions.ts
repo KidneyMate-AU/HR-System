@@ -15,7 +15,7 @@ import { createServerSupabase } from "@/lib/supabase/server";
 const GENERIC_ERROR = "Something went wrong. Please try again.";
 const NOT_CONFIGURED = "Email isn't configured. Set RESEND_API_KEY and RESEND_FROM.";
 
-const keySchema = z.enum(["account_activation", "password_reset", "offer_letter_issued"]);
+const keySchema = z.enum(["account_activation", "password_reset", "offer_letter_issued", "agreement_issued"]);
 
 export async function updateEmailTemplate(key: EmailTemplateKey, subject: string, bodyMd: string): Promise<ActionResult> {
   await requireAdmin();

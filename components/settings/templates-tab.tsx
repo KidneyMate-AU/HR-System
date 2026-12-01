@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { OfferTemplatesSection, type OfferTemplateView } from "@/components/settings/offer-templates-section";
 
-export type EmailTemplateKey = "account_activation" | "password_reset" | "offer_letter_issued";
+export type EmailTemplateKey = "account_activation" | "password_reset" | "offer_letter_issued" | "agreement_issued";
 
 export type EmailTemplateView = {
   key: EmailTemplateKey;

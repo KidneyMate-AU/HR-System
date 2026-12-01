@@ -94,8 +94,8 @@ select is(
 -- ---------------------------------------------------------------------------
 select is(
   (select array_agg(key order by key) from public.email_templates),
-  array['account_activation', 'offer_letter_issued', 'password_reset'],
-  'the three email templates are seeded');
+  array['account_activation', 'agreement_issued', 'offer_letter_issued', 'password_reset'],
+  'the four email templates are seeded');
 select is((select subject from public.email_templates where key = 'account_activation'),
   'Activate your {{org_name}} account', 'account_activation subject seeded verbatim');
 select is((select body_md from public.email_templates where key = 'password_reset'),

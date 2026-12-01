@@ -2,12 +2,13 @@ import "server-only";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { escapeHtml, renderMergeFields, type MergeValues } from "./merge";
 
-export type EmailTemplateKey = "account_activation" | "password_reset" | "offer_letter_issued";
+export type EmailTemplateKey = "account_activation" | "password_reset" | "offer_letter_issued" | "agreement_issued";
 
 export const EMAIL_TEMPLATE_FIELDS: Record<EmailTemplateKey, string[]> = {
   account_activation: ["employee_name", "org_name", "activation_link", "expires_in"],
   password_reset: ["employee_name", "org_name", "reset_link", "expires_in"],
   offer_letter_issued: ["employee_name", "org_name", "job_title", "offer_link"],
+  agreement_issued: ["employee_name", "org_name", "title", "agreement_link"],
 };
 
 export const DEFAULT_EMAIL_TEMPLATES: Record<EmailTemplateKey, { subject: string; body_md: string }> = {
@@ -20,6 +21,11 @@ export const DEFAULT_EMAIL_TEMPLATES: Record<EmailTemplateKey, { subject: string
     subject: "Reset your {{org_name}} password",
     body_md:
       "Hi {{employee_name}},\n\nYour administrator has issued a password reset. Set a new password within {{expires_in}}:\n\n{{reset_link}}",
+  },
+  agreement_issued: {
+    subject: "Your agreement from {{org_name}}",
+    body_md:
+      "Hi {{employee_name}},\n\nYour agreement \"{{title}}\" is attached and ready to review in the staff portal:\n\n{{agreement_link}}",
   },
   offer_letter_issued: {
     subject: "Your offer from {{org_name}}",
