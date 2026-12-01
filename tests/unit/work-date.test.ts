@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { localInputToUtc } from "@/lib/requests/schema";
 import { windowMinutes, workDateFor, zonedTimeToUtc } from "@/lib/time/work-date";
 
 const MEL = "Australia/Melbourne";
@@ -35,5 +36,14 @@ describe("work-date helpers", () => {
   it("merges overlapping windows", () => {
     expect(windowMinutes([win("2026-12-01", "09:00", "13:00"), win("2026-12-01", "12:00", "17:00")])).toBe(480);
     expect(windowMinutes([win("2026-12-01", "09:00", "17:00"), win("2026-12-01", "10:00", "11:00")])).toBe(480);
+  });
+});
+
+describe("claimed request times", () => {
+  it("reads a datetime-local value as Melbourne wall-clock time", () => {
+    expect(localInputToUtc("2026-11-05T09:00", MEL)).toBe("2026-11-04T22:00:00.000Z"); // AEDT, UTC+11
+    expect(localInputToUtc("2026-06-05T09:00", MEL)).toBe("2026-06-04T23:00:00.000Z"); // AEST, UTC+10
+    expect(localInputToUtc("2026-11-05T09:00", "Asia/Dhaka")).toBe("2026-11-05T03:00:00.000Z");
+    expect(localInputToUtc(undefined, MEL)).toBeUndefined();
   });
 });

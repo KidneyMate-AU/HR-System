@@ -9,7 +9,8 @@ import { REQUEST_TYPES, TYPE_LABELS, type RequestInput } from "@/lib/requests/sc
 
 const field = "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm dark:bg-input/30";
 
-export function NewRequestForm() {
+/** `zone`: the requester's display zone label; claimed times are entered in it. */
+export function NewRequestForm({ zone }: { zone: string }) {
   const router = useRouter();
   const [type, setType] = useState<RequestInput["type"]>("general");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -53,8 +54,8 @@ export function NewRequestForm() {
         <div className="grid grid-cols-2 gap-2">
           <label className="flex flex-col gap-1 text-sm">Work date<input type="date" name="workDate" className={field} />{err("workDate")}</label>
           <label className="flex flex-col gap-1 text-sm">Minutes worked<input type="number" min={0} max={1440} name="claimedMinutes" className={field} />{err("claimedMinutes")}</label>
-          <label className="flex flex-col gap-1 text-sm">Start<input type="datetime-local" name="requestedStart" className={field} />{err("requestedStart")}</label>
-          <label className="flex flex-col gap-1 text-sm">End<input type="datetime-local" name="requestedEnd" className={field} />{err("requestedEnd")}</label>
+          <label className="flex flex-col gap-1 text-sm">Start ({zone} time)<input type="datetime-local" name="requestedStart" className={field} />{err("requestedStart")}</label>
+          <label className="flex flex-col gap-1 text-sm">End ({zone} time)<input type="datetime-local" name="requestedEnd" className={field} />{err("requestedEnd")}</label>
         </div>
       ) : null}
       <label className="flex flex-col gap-1 text-sm">Details

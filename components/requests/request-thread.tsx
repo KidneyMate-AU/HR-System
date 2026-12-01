@@ -14,12 +14,13 @@ import {
 import type { RequestAttachment, RequestMessage, RequestRow } from "@/lib/requests/queries";
 import { REQUEST_STATUS_LABELS, TYPE_LABELS } from "@/lib/requests/schema";
 import type { SupportedTimeZone } from "@/lib/time/zones";
-import { formatInZone } from "@/lib/time/zones";
+import { formatInZone, zoneShortLabel } from "@/lib/time/zones";
 import { validateTaskFile } from "@/lib/tasks/schema";
 import type { LinkDelivery } from "@/lib/employees/account-service";
 
 const ACCEPT = ".pdf,.png,.jpg,.jpeg,.docx,.txt,.csv";
 const when = (v: string) => new Date(v).toLocaleString("en-AU");
+const claimed = (v: string | null, tz: SupportedTimeZone) => (v ? `${formatInZone(new Date(v), tz, "d MMM yyyy, HH:mm")} (${zoneShortLabel(tz)} time)` : "—");
 
 export function RequestThread({
   request, messages, attachments, isAdmin, recorded,
@@ -85,8 +86,8 @@ export function RequestThread({
         {request.type === "attendance_correction" ? (
           <dl className="mt-2 grid grid-cols-2 gap-x-4 text-sm">
             <dt className="text-muted-foreground">Work date</dt><dd>{request.workDate ?? "—"}</dd>
-            <dt className="text-muted-foreground">Claimed start</dt><dd>{request.requestedStart ? when(request.requestedStart) : "—"}</dd>
-            <dt className="text-muted-foreground">Claimed end</dt><dd>{request.requestedEnd ? when(request.requestedEnd) : "—"}</dd>
+            <dt className="text-muted-foreground">Claimed start</dt><dd>{claimed(request.requestedStart, request.employeeTz)}</dd>
+            <dt className="text-muted-foreground">Claimed end</dt><dd>{claimed(request.requestedEnd, request.employeeTz)}</dd>
             <dt className="text-muted-foreground">Claimed minutes</dt><dd>{request.claimedMinutes ?? "—"}</dd>
           </dl>
         ) : null}

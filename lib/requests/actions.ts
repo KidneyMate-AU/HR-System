@@ -11,7 +11,7 @@ import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { taskFileExtension, validateTaskFile } from "@/lib/tasks/schema";
 import { fieldErrorsOf } from "@/lib/validation";
-import { messageSchema, REQUEST_BUCKET, requestSchema, type RequestInput } from "./schema";
+import { localInputToUtc, messageSchema, REQUEST_BUCKET, requestSchema, type RequestInput } from "./schema";
 import { approvePasswordReset } from "./service";
 
 const GENERIC = "Something went wrong. Please try again.";
@@ -38,14 +38,13 @@ async function adminIds(): Promise<string[]> {
 }
 
 export async function createRequest(input: RequestInput): Promise<ActionResult & { id?: string }> {
-  await requireEmployee();
+  const user = await requireEmployee();
   const parsed = requestSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Check the highlighted fields.", fieldErrors: fieldErrorsOf(parsed.error) };
   const r = parsed.data;
-  const iso = (v?: string) => (v ? new Date(v).toISOString() : undefined);
   const { data, error } = await (await createServerSupabase()).rpc("create_request", {
     p_type: r.type, p_subject: r.subject, p_body: r.body,
-    p_work_date: r.workDate, p_start: iso(r.requestedStart), p_end: iso(r.requestedEnd), p_claimed_minutes: r.claimedMinutes,
+    p_work_date: r.workDate, p_start: localInputToUtc(r.requestedStart, user.displayTz), p_end: localInputToUtc(r.requestedEnd, user.displayTz), p_claimed_minutes: r.claimedMinutes,
   });
   if (error || !data) return fail();
   await notify(await adminIds(), "request_new", "New employee request", `request:${data}:new`);

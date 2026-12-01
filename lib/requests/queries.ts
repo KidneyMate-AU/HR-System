@@ -1,12 +1,15 @@
 import "server-only";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { isSupportedTimeZone, type SupportedTimeZone } from "@/lib/time/zones";
 import type { RequestStatus, RequestType } from "./schema";
 
 export type RequestRow = {
   id: string;
   employeeId: string;
   employeeName: string;
+  /** The requester's display zone: claimed times were entered, and are shown, in it. */
+  employeeTz: SupportedTimeZone;
   type: RequestType;
   subject: string;
   body: string;
@@ -23,10 +26,11 @@ export type RequestAttachment = { id: string; fileName: string; sizeBytes: numbe
 
 const COLUMNS = "id, employee_id, type, subject, body, work_date, requested_start, requested_end, claimed_minutes, status, created_at, updated_at";
 
-async function names(ids: string[]) {
-  const { data } = await createAdminSupabase().from("app_users").select("id, full_name").in("id", [...new Set(ids)]);
-  return new Map((data ?? []).map((p) => [p.id, p.full_name]));
+async function people(ids: string[]) {
+  const { data } = await createAdminSupabase().from("app_users").select("id, full_name, display_tz").in("id", [...new Set(ids)]);
+  return new Map((data ?? []).map((p) => [p.id, p]));
 }
+const names = async (ids: string[]) => new Map([...(await people(ids))].map(([id, p]) => [id, p.full_name]));
 
 /** Requests the signed-in user's RLS lets them see: their own, or all for admins. */
 export async function listRequests(filter: { status?: RequestStatus } = {}): Promise<RequestRow[]> {
@@ -44,11 +48,14 @@ export async function getRequest(id: string): Promise<RequestRow | null> {
 }
 
 async function withNames(rows: Array<Record<string, unknown>>): Promise<RequestRow[]> {
-  const name = await names(rows.map((r) => r.employee_id as string));
-  return rows.map((r) => ({
+  const who = await people(rows.map((r) => r.employee_id as string));
+  return rows.map((r) => {
+    const p = who.get(r.employee_id as string);
+    return {
     id: r.id as string,
     employeeId: r.employee_id as string,
-    employeeName: name.get(r.employee_id as string) ?? "Unknown",
+    employeeName: p?.full_name ?? "Unknown",
+    employeeTz: isSupportedTimeZone(p?.display_tz) ? p.display_tz : "Asia/Dhaka",
     type: r.type as RequestType,
     subject: r.subject as string,
     body: r.body as string,
@@ -59,7 +66,8 @@ async function withNames(rows: Array<Record<string, unknown>>): Promise<RequestR
     status: r.status as RequestStatus,
     createdAt: r.created_at as string,
     updatedAt: r.updated_at as string,
-  }));
+    };
+  });
 }
 
 export async function getRequestThread(requestId: string): Promise<{ messages: RequestMessage[]; attachments: RequestAttachment[] }> {

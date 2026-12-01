@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { zonedTimeToUtc } from "@/lib/time/work-date";
+import type { SupportedTimeZone } from "@/lib/time/zones";
 
 export const REQUEST_TYPES = ["attendance_correction", "availability_change", "password_reset", "document_request", "general"] as const;
 export const REQUEST_STATUSES = ["open", "awaiting_response", "resolved", "rejected"] as const;
@@ -40,3 +42,10 @@ export const requestSchema = z
 export type RequestInput = z.input<typeof requestSchema>;
 
 export const messageSchema = z.string().trim().min(1).max(10000);
+
+/** A `datetime-local` value (yyyy-MM-ddTHH:mm) read as wall-clock time in `tz`, as a UTC ISO instant. */
+export function localInputToUtc(v: string | undefined, tz: SupportedTimeZone): string | undefined {
+  if (!v) return undefined;
+  const [date = "", time = ""] = v.split("T");
+  return zonedTimeToUtc(date, time, tz).toISOString();
+}

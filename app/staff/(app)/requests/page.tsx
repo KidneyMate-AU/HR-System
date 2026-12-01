@@ -6,11 +6,12 @@ import { RequestThread } from "@/components/requests/request-thread";
 import { requireEmployee } from "@/lib/auth/guards";
 import { getRequest, getRequestThread, listRequests } from "@/lib/requests/queries";
 import { REQUEST_STATUS_LABELS, TYPE_LABELS } from "@/lib/requests/schema";
+import { zoneShortLabel } from "@/lib/time/zones";
 
 export const metadata: Metadata = { title: "Requests" };
 
 export default async function StaffRequestsPage({ searchParams }: { searchParams: Promise<{ id?: string | string[] }> }) {
-  await requireEmployee();
+  const user = await requireEmployee();
   const { id } = await searchParams;
   const requests = await listRequests();
   const selected = typeof id === "string" && z.uuid().safeParse(id).success ? await getRequest(id) : null;
@@ -19,7 +20,7 @@ export default async function StaffRequestsPage({ searchParams }: { searchParams
   return (
     <div className="flex max-w-2xl flex-col gap-5">
       <h1 className="text-xl font-semibold tracking-tight">Requests</h1>
-      {selected && thread ? <RequestThread request={selected} {...thread} isAdmin={false} /> : <NewRequestForm />}
+      {selected && thread ? <RequestThread request={selected} {...thread} isAdmin={false} /> : <NewRequestForm zone={zoneShortLabel(user.displayTz)} />}
       {requests.length === 0 ? <p className="text-sm text-muted-foreground">You haven&apos;t made any requests.</p> : (
         <ul className="divide-y rounded-lg border">
           {requests.map((r) => (
