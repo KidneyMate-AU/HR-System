@@ -77,6 +77,7 @@ afterAll(async () => {
   psql(`set session_replication_role = replica;
     delete from public.notifications n using public.invoices i where i.employee_id = any(${list}) and n.dedupe_key like 'invoice:' || i.id || ':%';
     delete from public.outbound_messages m using public.invoices i where i.employee_id = any(${list}) and m.dedupe_key like '%:invoice:' || i.id || ':%';
+    delete from public.payments where invoice_id in (select id from public.invoices where employee_id = any(${list}));
     delete from public.invoice_events where invoice_id in (select id from public.invoices where employee_id = any(${list}));
     delete from public.invoice_adjustments where invoice_id in (select id from public.invoices where employee_id = any(${list}));
     delete from public.invoice_lines where invoice_id in (select id from public.invoices where employee_id = any(${list}));

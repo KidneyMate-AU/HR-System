@@ -5,7 +5,7 @@ import { escapeHtml, renderMergeFields, type MergeValues } from "./merge";
 export type EmailTemplateKey = "account_activation" | "password_reset" | "offer_letter_issued" | "agreement_issued";
 
 /** Fixed-wording emails that admins don't edit (no row in email_templates). Nothing confidential goes in them. */
-export type SystemEmailKey = "compliance_item_requested" | "invoice_submitted" | "invoice_update";
+export type SystemEmailKey = "compliance_item_requested" | "invoice_submitted" | "invoice_update" | "payment_recorded";
 export const SYSTEM_EMAILS: Record<SystemEmailKey, { subject: string; body_md: string }> = {
   compliance_item_requested: {
     subject: "{{org_name}}: an item on your profile needs your attention",
@@ -19,6 +19,10 @@ export const SYSTEM_EMAILS: Record<SystemEmailKey, { subject: string; body_md: s
   invoice_update: {
     subject: "{{org_name}}: an update on your service invoice",
     body_md: "Hi {{employee_name}},\n\nThere is an update on your service invoice. Open Payments in the staff portal to see it:\n\n{{invoice_link}}",
+  },
+  payment_recorded: {
+    subject: "{{org_name}}: a payment was recorded for you",
+    body_md: "A payment was recorded against your service invoice. Open Payments in the staff portal to see the confirmation and confirm receipt:\n\n{{invoice_link}}",
   },
 };
 
