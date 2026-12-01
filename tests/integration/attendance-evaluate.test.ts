@@ -155,6 +155,60 @@ describe("evaluateWorkday", () => {
   });
 });
 
+/** The service client, but `before` runs once just ahead of the evaluation's write. */
+function racing(before: () => Promise<void>) {
+  let done = false;
+  return new Proxy(db, {
+    get(t, p) {
+      if (p === "rpc") {
+        return async (fn: string, args: Record<string, unknown>) => {
+          if (fn === "record_attendance_evaluation" && !done) {
+            done = true;
+            await before();
+          }
+          return t.rpc(fn as never, args as never);
+        };
+      }
+      const v = Reflect.get(t, p);
+      return typeof v === "function" ? v.bind(t) : v;
+    },
+  });
+}
+
+describe("evaluation races", () => {
+  it("an approval made while an evaluation runs is not overwritten", async () => {
+    const date = "2026-11-10";
+    await seedDay(emp, date, "09:31", "17:00");
+    const slow = racing(async () => {
+      expect(await evaluateWorkday(db, emp, date)).toBe(true); // a second tick finishes first
+      expect((await admin.client.rpc("approve_attendance_day", { p_employee: emp, p_date: date })).error).toBeNull();
+    });
+    expect(await evaluateWorkday(slow, emp, date)).toBe(false);
+    const d = await day(emp, date);
+    expect(d).toMatchObject({ status: "approved", needs_evaluation: false });
+    expect(await versions(emp, date)).toHaveLength(1);
+    expect(await official(emp, date)).toMatchObject({ id: d.current_version_id, approval_mode: "manual" });
+  });
+
+  it("a punch during an evaluation leaves the day flagged, and a throw does too", async () => {
+    const date = "2026-11-11";
+    await seedDay(emp, date, "09:00", "17:00");
+    const slow = racing(async () => {
+      await db.from("attendance_days").update({ needs_evaluation: true }).eq("employee_id", emp).eq("work_date", date);
+    });
+    expect(await evaluateWorkday(slow, emp, date)).toBe(false);
+    expect(await day(emp, date)).toMatchObject({ needs_evaluation: true, current_version_id: null });
+
+    const broken = racing(async () => {
+      throw new Error("network down");
+    });
+    await expect(evaluateWorkday(broken, emp, date)).rejects.toThrow("network down");
+    expect((await day(emp, date)).needs_evaluation).toBe(true);
+    expect(await evaluateWorkday(db, emp, date)).toBe(true);
+    expect(await day(emp, date)).toMatchObject({ status: "approved", needs_evaluation: false });
+  });
+});
+
 describe("unavailable but worked", () => {
   it("fails coverage and goes to pending_review", async () => {
     const date = "2026-11-12";

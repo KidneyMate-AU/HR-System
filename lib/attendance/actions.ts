@@ -63,7 +63,7 @@ export async function explain(input: unknown): Promise<{ ok: true } | { ok: fals
   const { error } = await supabase.rpc("attendance_explain", { p_shift_id: parsed.data.shiftId, p_kind: parsed.data.kind, p_text: parsed.data.text });
   if (error) {
     console.error("attendance_explain failed", error);
-    return { ok: false, error: GENERIC_ERROR };
+    return { ok: false, error: error.code === "55000" ? "This day is already approved, so it can't be changed." : GENERIC_ERROR };
   }
   await evaluateQuietly(user.id, parsed.data.shiftId);
   revalidatePath("/staff", "layout");
