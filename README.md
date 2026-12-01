@@ -47,6 +47,11 @@ npm run dev
 
 `*.localhost` resolves to your own machine in current browsers, so no hosts-file edits are needed.
 
+### Netlify environment variables
+
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` must contain a Supabase publishable key or legacy `anon` key. Set it in the **Builds** scope alongside `NEXT_PUBLIC_SUPABASE_URL`. Next.js inlines `NEXT_PUBLIC_` values, so changing either requires a redeploy.
+- `SUPABASE_SERVICE_ROLE_KEY` must contain a separate Supabase secret key or legacy `service_role` key. Give it the **Functions** scope only; the server reads it at runtime. Never copy it into a `NEXT_PUBLIC_` variable. If that happens, replace the public value and rotate the privileged credential before redeploying.
+
 ### Sign-up settings in `supabase/config.toml`
 
 Public registration is blocked by `[auth] enable_signup = false`. `[auth.email] enable_signup` must stay `true` locally: in the local Supabase it switches the whole email provider on or off, and with it off nobody can sign in with a password, including the seeded accounts. Accounts are only ever created with the service-role key (`supabase/seed.sql`, `npm run admin:create`, and later the admin portal).
