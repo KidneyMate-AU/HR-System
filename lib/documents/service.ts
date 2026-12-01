@@ -47,7 +47,7 @@ export type PrepareResult = ActionResult & { uploadUrl?: string; token?: string;
 const bucketOf = (kind: PendingUpload["kind"]) => (kind === "document" ? DOCUMENT_BUCKET : AVATAR_BUCKET);
 
 /** Document types an employee may upload for themselves. */
-const EMPLOYEE_UPLOAD_TYPES: readonly string[] = ["resume", "other", "signed_agreement", "compliance_evidence"];
+const EMPLOYEE_UPLOAD_TYPES: readonly string[] = ["resume", "other", "signed_agreement", "compliance_evidence", "invoice", "reimbursement_receipt"];
 const isEmployeeUploadType = (type: string | undefined): boolean =>
   type !== undefined && EMPLOYEE_UPLOAD_TYPES.includes(type);
 
@@ -134,7 +134,11 @@ export async function prepareUpload(
       if (!doc || doc.employee_id !== input.employeeId) return { ok: false, error: NOT_ALLOWED };
       if (
         actor.role === "employee" &&
-        (!isEmployeeUploadType(doc.type) || !(doc.visible_to_employee || doc.created_by === actor.id))
+        (!isEmployeeUploadType(doc.type) ||
+          !(doc.visible_to_employee || doc.created_by === actor.id) ||
+          // Invoices and receipts are frozen evidence: a new file is a new document, never a new version.
+          doc.type === "invoice" ||
+          doc.type === "reimbursement_receipt")
       ) {
         return { ok: false, error: NOT_ALLOWED };
       }

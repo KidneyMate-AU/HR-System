@@ -10,7 +10,7 @@ export type OfferBranding = {
   logoDataUrl?: string | null;
 };
 
-const styles = StyleSheet.create({
+export const styles = StyleSheet.create({
   page: { paddingTop: 40, paddingBottom: 72, paddingHorizontal: 54, fontFamily: "Helvetica", fontSize: 10.5, lineHeight: 1.45, color: "#1a1a1a" },
   header: { flexDirection: "row", alignItems: "center", marginBottom: 24, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: "#d4d4d4" },
   logo: { height: 36, maxWidth: 160, objectFit: "contain" },
@@ -85,9 +85,30 @@ export function OfferDocument({
   branding: OfferBranding;
   logoDataUrl?: string | null;
 }) {
+  return (
+    <BrandedDocument title="Offer letter" branding={branding} logoDataUrl={logoDataUrl}>
+      {blocks.map((b, i) => (
+        <Block key={i} block={b} />
+      ))}
+    </BrandedDocument>
+  );
+}
+
+/** The branded A4 layout (logo or name header, company footer, page numbers) shared by every generated PDF. */
+export function BrandedDocument({
+  title,
+  branding,
+  logoDataUrl,
+  children,
+}: {
+  title: string;
+  branding: OfferBranding;
+  logoDataUrl?: string | null;
+  children: React.ReactNode;
+}) {
   const logo = logoDataUrl === undefined ? branding.logoDataUrl : logoDataUrl;
   return (
-    <Document title="Offer letter" author={branding.orgName} creator={branding.orgName} producer={branding.orgName}>
+    <Document title={title} author={branding.orgName} creator={branding.orgName} producer={branding.orgName}>
       <Page size="A4" style={styles.page}>
         <View style={styles.header} fixed>
           {logo ? (
@@ -97,9 +118,7 @@ export function OfferDocument({
             <Text style={[styles.orgName, { color: branding.accent ?? "#0F6E7A" }]}>{branding.orgName}</Text>
           )}
         </View>
-        {blocks.map((b, i) => (
-          <Block key={i} block={b} />
-        ))}
+        {children}
         <View style={styles.footer} fixed>
           {branding.details.length > 0 ? <Text>{branding.details.join("  |  ")}</Text> : null}
           <Text style={styles.pageNo} render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
@@ -109,13 +128,21 @@ export function OfferDocument({
   );
 }
 
+/** Renders with the logo, and again without it if the logo can't be decoded. */
+export async function renderBranded(
+  make: (logoDataUrl?: string | null) => React.ReactElement<React.ComponentProps<typeof Document>>,
+  branding: OfferBranding,
+): Promise<Buffer> {
+  try {
+    return await renderToBuffer(make());
+  } catch (e) {
+    if (!branding.logoDataUrl) throw e;
+    return renderToBuffer(make(null));
+  }
+}
+
 /** Renders the offer markdown to a PDF. A logo that can't be decoded is left out rather than failing the offer. */
 export async function renderOfferPdf(md: string, branding: OfferBranding): Promise<Buffer> {
   const blocks = parseOfferMarkdown(md);
-  try {
-    return await renderToBuffer(<OfferDocument blocks={blocks} branding={branding} />);
-  } catch (e) {
-    if (!branding.logoDataUrl) throw e;
-    return renderToBuffer(<OfferDocument blocks={blocks} branding={branding} logoDataUrl={null} />);
-  }
+  return renderBranded((logo) => <OfferDocument blocks={blocks} branding={branding} logoDataUrl={logo} />, branding);
 }

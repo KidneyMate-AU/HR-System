@@ -19,6 +19,8 @@ export type Statement = {
     target_basis: string;
     additional_hours_policy: string;
     additional_rate: string | null;
+    reimbursements_allowed: boolean;
+    payment_terms_days: number | null;
   }>;
   target_hours: string;
   minutes: { recorded: number; approved: number; pending: number; disputed: number; breaks: number };
@@ -50,11 +52,23 @@ export function monthBounds(month: string): { start: string; end: string; next: 
 /** Statement for one calendar month, plus the work updates and completed tasks, all read through the caller's RLS. */
 export async function getStatement(employeeId: string, month: string): Promise<StatementWithWork> {
   if (!MONTH_RE.test(month)) throw new Error("Invalid month.");
+  const { start, end } = monthBounds(month);
+  const db = await createServerSupabase();
+  const [stmt, work] = await Promise.all([
+    db.rpc("service_statement", { p_employee: employeeId, p_start: start, p_end: end }),
+    getPeriodWork(employeeId, month),
+  ]);
+  if (stmt.error) throw new Error(`Could not load the statement: ${stmt.error.message}`);
+  return { statement: stmt.data as unknown as Statement, ...work };
+}
+
+/** The month's work updates and completed tasks (live; invoices pair them with a frozen statement). */
+export async function getPeriodWork(employeeId: string, month: string): Promise<Omit<StatementWithWork, "statement">> {
+  if (!MONTH_RE.test(month)) throw new Error("Invalid month.");
   const { start, end, next } = monthBounds(month);
   const db = await createServerSupabase();
   const tz = await getReportingTz();
-  const [stmt, wu, tasks] = await Promise.all([
-    db.rpc("service_statement", { p_employee: employeeId, p_start: start, p_end: end }),
+  const [wu, tasks] = await Promise.all([
     db.from("work_updates").select("id, work_date, status, summary").eq("employee_id", employeeId).gte("work_date", start).lte("work_date", end).order("work_date"),
     db
       .from("tasks")
@@ -65,11 +79,9 @@ export async function getStatement(employeeId: string, month: string): Promise<S
       .lt("updated_at", zonedTimeToUtc(next, "00:00", tz).toISOString())
       .order("updated_at"),
   ]);
-  if (stmt.error) throw new Error(`Could not load the statement: ${stmt.error.message}`);
   if (wu.error) throw new Error(`Could not load work updates: ${wu.error.message}`);
   if (tasks.error) throw new Error(`Could not load tasks: ${tasks.error.message}`);
   return {
-    statement: stmt.data as unknown as Statement,
     // Work updates have no title; the first line of the summary stands in.
     workUpdates: wu.data.map((w) => ({ id: w.id, workDate: w.work_date, status: w.status, title: (w.summary.split("\n")[0] ?? "").slice(0, 90) || "(no summary)" })),
     // shortcut: tasks keep no completed_at, so updated_at of a completed task is its completion date; upgrade if completed tasks get edited later.

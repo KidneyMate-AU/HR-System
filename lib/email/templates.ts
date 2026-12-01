@@ -5,11 +5,20 @@ import { escapeHtml, renderMergeFields, type MergeValues } from "./merge";
 export type EmailTemplateKey = "account_activation" | "password_reset" | "offer_letter_issued" | "agreement_issued";
 
 /** Fixed-wording emails that admins don't edit (no row in email_templates). Nothing confidential goes in them. */
-export type SystemEmailKey = "compliance_item_requested";
+export type SystemEmailKey = "compliance_item_requested" | "invoice_submitted" | "invoice_update";
 export const SYSTEM_EMAILS: Record<SystemEmailKey, { subject: string; body_md: string }> = {
   compliance_item_requested: {
     subject: "{{org_name}}: an item on your profile needs your attention",
     body_md: "Hi {{employee_name}},\n\nPlease open your profile in the staff portal to see what is needed:\n\n{{profile_link}}",
+  },
+  // Invoice emails never carry amounts; the portal shows them.
+  invoice_submitted: {
+    subject: "{{org_name}}: a service invoice was submitted",
+    body_md: "A contractor submitted a service invoice for review:\n\n{{invoice_link}}",
+  },
+  invoice_update: {
+    subject: "{{org_name}}: an update on your service invoice",
+    body_md: "Hi {{employee_name}},\n\nThere is an update on your service invoice. Open Payments in the staff portal to see it:\n\n{{invoice_link}}",
   },
 };
 

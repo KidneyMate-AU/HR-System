@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { runAttendanceSweep } from "@/lib/attendance/sweep";
 import { drainDriveJobs } from "@/lib/drive/sync";
+import { runInvoiceSweep } from "@/lib/finance/invoice-service";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { drainOutbox } from "@/lib/outbox/drain";
 
@@ -20,6 +21,7 @@ async function tick(req: NextRequest) {
   let outbox: unknown = { error: true };
   let drive: unknown = { error: true };
   let attendance: unknown = { error: true };
+  let invoices: unknown = { error: true };
   try {
     outbox = await drainOutbox();
   } catch (e) {
@@ -42,7 +44,12 @@ async function tick(req: NextRequest) {
   } catch (e) {
     console.error("Compliance expiry sweep failed:", (e as Error).message);
   }
-  return NextResponse.json({ outbox, drive, attendance });
+  try {
+    invoices = await runInvoiceSweep(createAdminSupabase());
+  } catch (e) {
+    console.error("Invoice sweep failed:", (e as Error).message);
+  }
+  return NextResponse.json({ outbox, drive, attendance, invoices });
 }
 
 export const GET = tick;

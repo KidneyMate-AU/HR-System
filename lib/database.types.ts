@@ -1126,6 +1126,309 @@ export type Database = {
           },
         ]
       }
+      invoice_adjustments: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          invoice_id: string
+          reason: string
+          recorded_by: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: string
+          invoice_id: string
+          reason: string
+          recorded_by?: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          invoice_id?: string
+          reason?: string
+          recorded_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_adjustments_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_adjustments_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invoice_events: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          from_status: Database["public"]["Enums"]["invoice_status"] | null
+          id: string
+          invoice_id: string
+          line_id: string | null
+          note: string | null
+          to_status: Database["public"]["Enums"]["invoice_status"]
+        }
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          from_status?: Database["public"]["Enums"]["invoice_status"] | null
+          id?: string
+          invoice_id: string
+          line_id?: string | null
+          note?: string | null
+          to_status: Database["public"]["Enums"]["invoice_status"]
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          from_status?: Database["public"]["Enums"]["invoice_status"] | null
+          id?: string
+          invoice_id?: string
+          line_id?: string | null
+          note?: string | null
+          to_status?: Database["public"]["Enums"]["invoice_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_events_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_events_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_events_line_id_fkey"
+            columns: ["line_id"]
+            isOneToOne: false
+            referencedRelation: "invoice_lines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invoice_lines: {
+        Row: {
+          amount: number
+          description: string
+          hours: number | null
+          id: string
+          invoice_id: string
+          kind: Database["public"]["Enums"]["invoice_line_kind"]
+          position: number
+          rate: number | null
+          receipt_document_version_id: string | null
+        }
+        Insert: {
+          amount: number
+          description: string
+          hours?: number | null
+          id?: string
+          invoice_id: string
+          kind: Database["public"]["Enums"]["invoice_line_kind"]
+          position: number
+          rate?: number | null
+          receipt_document_version_id?: string | null
+        }
+        Update: {
+          amount?: number
+          description?: string
+          hours?: number | null
+          id?: string
+          invoice_id?: string
+          kind?: Database["public"]["Enums"]["invoice_line_kind"]
+          position?: number
+          rate?: number | null
+          receipt_document_version_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_lines_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_lines_receipt_document_version_id_fkey"
+            columns: ["receipt_document_version_id"]
+            isOneToOne: false
+            referencedRelation: "employee_document_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invoice_sequences: {
+        Row: {
+          employee_id: string
+          last: number
+          year_month: string
+        }
+        Insert: {
+          employee_id: string
+          last: number
+          year_month: string
+        }
+        Update: {
+          employee_id?: string
+          last?: number
+          year_month?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_sequences_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invoices: {
+        Row: {
+          agreement_version_id: string
+          confirmed_at: string | null
+          contractor_snapshot: Json | null
+          created_at: string
+          created_by: string | null
+          currency: string
+          document_version_id: string | null
+          due_date: string | null
+          employee_id: string
+          entity_snapshot: Json | null
+          external_number: string | null
+          id: string
+          idempotency_key: string
+          kind: Database["public"]["Enums"]["invoice_kind"]
+          number: string | null
+          period_end: string
+          period_start: string
+          source: Database["public"]["Enums"]["invoice_source"]
+          statement_document_version_id: string | null
+          statement_snapshot: Json
+          status: Database["public"]["Enums"]["invoice_status"]
+          submitted_at: string | null
+          supersedes_id: string | null
+          total: number
+          updated_at: string
+          amount_due: string | null
+          outstanding: string | null
+        }
+        Insert: {
+          agreement_version_id: string
+          confirmed_at?: string | null
+          contractor_snapshot?: Json | null
+          created_at?: string
+          created_by?: string | null
+          currency: string
+          document_version_id?: string | null
+          due_date?: string | null
+          employee_id: string
+          entity_snapshot?: Json | null
+          external_number?: string | null
+          id?: string
+          idempotency_key: string
+          kind?: Database["public"]["Enums"]["invoice_kind"]
+          number?: string | null
+          period_end: string
+          period_start: string
+          source?: Database["public"]["Enums"]["invoice_source"]
+          statement_document_version_id?: string | null
+          statement_snapshot: Json
+          status?: Database["public"]["Enums"]["invoice_status"]
+          submitted_at?: string | null
+          supersedes_id?: string | null
+          total: number
+          updated_at?: string
+        }
+        Update: {
+          agreement_version_id?: string
+          confirmed_at?: string | null
+          contractor_snapshot?: Json | null
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          document_version_id?: string | null
+          due_date?: string | null
+          employee_id?: string
+          entity_snapshot?: Json | null
+          external_number?: string | null
+          id?: string
+          idempotency_key?: string
+          kind?: Database["public"]["Enums"]["invoice_kind"]
+          number?: string | null
+          period_end?: string
+          period_start?: string
+          source?: Database["public"]["Enums"]["invoice_source"]
+          statement_document_version_id?: string | null
+          statement_snapshot?: Json
+          status?: Database["public"]["Enums"]["invoice_status"]
+          submitted_at?: string | null
+          supersedes_id?: string | null
+          total?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoices_agreement_version_id_fkey"
+            columns: ["agreement_version_id"]
+            isOneToOne: false
+            referencedRelation: "offer_letter_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_document_version_id_fkey"
+            columns: ["document_version_id"]
+            isOneToOne: false
+            referencedRelation: "employee_document_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_statement_document_version_id_fkey"
+            columns: ["statement_document_version_id"]
+            isOneToOne: false
+            referencedRelation: "employee_document_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_supersedes_id_fkey"
+            columns: ["supersedes_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ip_contributions: {
         Row: {
           agreement_id: string | null
@@ -2361,6 +2664,10 @@ export type Database = {
         Args: { p_urls: string[] }
         Returns: boolean
       }
+      amount_due: {
+        Args: { "": Database["public"]["Tables"]["invoices"]["Row"] }
+        Returns: string
+      }
       approve_attendance_day: {
         Args: { p_employee: string; p_date: string }
         Returns: undefined
@@ -2462,9 +2769,35 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      finance_overview: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          currency: string
+          pending_count: number
+          pending_total: string
+          approved_count: number
+          approved_total: string
+          overdue_count: number
+          overdue_total: string
+          outstanding_total: string
+          paid_this_month: string
+        }[]
+      }
       flag_missing_clock_offs: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      invoice_amount_due: {
+        Args: { p_invoice: string }
+        Returns: number
+      }
+      invoice_outstanding: {
+        Args: { p_invoice: string }
+        Returns: number
+      }
+      invoice_request_check: {
+        Args: { p_employee: string; p_start: string; p_end: string }
+        Returns: string
       }
       is_active_user: {
         Args: Record<PropertyKey, never>
@@ -2491,6 +2824,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      next_invoice_number: {
+        Args: { p_employee: string; p_period_end: string }
+        Returns: string
+      }
       notify: {
         Args: {
           p_user: string
@@ -2498,6 +2835,20 @@ export type Database = {
           p_title: string
           p_link: string
           p_dedupe: string
+        }
+        Returns: string
+      }
+      outstanding: {
+        Args: { "": Database["public"]["Tables"]["invoices"]["Row"] }
+        Returns: string
+      }
+      prepare_invoice: {
+        Args: {
+          p_period_start: string
+          p_period_end: string
+          p_kind: Database["public"]["Enums"]["invoice_kind"]
+          p_reimbursements?: Json
+          p_idempotency?: string
         }
         Returns: string
       }
@@ -2519,9 +2870,22 @@ export type Database = {
         }
         Returns: string
       }
+      record_invoice_adjustment: {
+        Args: { p_invoice: string; p_amount: number; p_reason: string }
+        Returns: string
+      }
       reject_attendance_day: {
         Args: { p_employee: string; p_date: string; p_reason: string }
         Returns: undefined
+      }
+      render_invoice_number: {
+        Args: {
+          p_pattern: string
+          p_code: string
+          p_period_end: string
+          p_seq: number
+        }
+        Returns: string
       }
       request_attendance_correction: {
         Args: { p_employee: string; p_date: string; p_note: string }
@@ -2544,6 +2908,15 @@ export type Database = {
           p_submission_id: string
           p_decision: Database["public"]["Enums"]["availability_status"]
           p_reason: string
+        }
+        Returns: undefined
+      }
+      review_invoice: {
+        Args: {
+          p_invoice: string
+          p_action: Database["public"]["Enums"]["invoice_review_action"]
+          p_note?: string
+          p_line?: string
         }
         Returns: undefined
       }
@@ -2613,6 +2986,14 @@ export type Database = {
           p_version: string
         }
         Returns: undefined
+      }
+      submit_invoice: {
+        Args: {
+          p_invoice: string
+          p_statement_total: number
+          p_external_number?: string
+        }
+        Returns: string
       }
       submit_onboarding: {
         Args: Record<PropertyKey, never>
@@ -2721,6 +3102,24 @@ export type Database = {
       fee_method: "proportional_monthly" | "fixed_monthly" | "hourly"
       fee_target_basis: "fixed" | "calendar" | "agreed"
       gst_status: "unknown" | "registered" | "not_registered"
+      invoice_kind: "standard" | "supplementary"
+      invoice_line_kind: "base" | "additional" | "reimbursement"
+      invoice_review_action:
+        | "start_review"
+        | "request_changes"
+        | "approve"
+        | "dispute_line"
+        | "cancel"
+      invoice_source: "generated" | "external"
+      invoice_status:
+        | "draft"
+        | "submitted"
+        | "under_review"
+        | "changes_requested"
+        | "approved_for_payment"
+        | "partially_paid"
+        | "paid"
+        | "cancelled"
       offer_status: "draft" | "issued" | "accepted" | "declined"
       org_assessment_topic:
         | "contractor_classification"
@@ -2979,6 +3378,26 @@ export const Constants = {
       fee_method: ["proportional_monthly", "fixed_monthly", "hourly"],
       fee_target_basis: ["fixed", "calendar", "agreed"],
       gst_status: ["unknown", "registered", "not_registered"],
+      invoice_kind: ["standard", "supplementary"],
+      invoice_line_kind: ["base", "additional", "reimbursement"],
+      invoice_review_action: [
+        "start_review",
+        "request_changes",
+        "approve",
+        "dispute_line",
+        "cancel",
+      ],
+      invoice_source: ["generated", "external"],
+      invoice_status: [
+        "draft",
+        "submitted",
+        "under_review",
+        "changes_requested",
+        "approved_for_payment",
+        "partially_paid",
+        "paid",
+        "cancelled",
+      ],
       offer_status: ["draft", "issued", "accepted", "declined"],
       org_assessment_topic: [
         "contractor_classification",
