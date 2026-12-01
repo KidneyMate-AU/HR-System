@@ -783,31 +783,47 @@ export type Database = {
         Row: {
           attempts: number
           claimed_until: string | null
+          destination: string | null
+          document_version_id: string | null
           id: string
           last_error_code: string | null
+          meta: Json
           next_attempt_at: string
           status: string
-          work_update_id: string
+          work_update_id: string | null
         }
         Insert: {
           attempts?: number
           claimed_until?: string | null
+          destination?: string | null
+          document_version_id?: string | null
           id?: string
           last_error_code?: string | null
+          meta?: Json
           next_attempt_at?: string
           status?: string
-          work_update_id: string
+          work_update_id?: string | null
         }
         Update: {
           attempts?: number
           claimed_until?: string | null
+          destination?: string | null
+          document_version_id?: string | null
           id?: string
           last_error_code?: string | null
+          meta?: Json
           next_attempt_at?: string
           status?: string
-          work_update_id?: string
+          work_update_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "drive_sync_jobs_document_version_id_fkey"
+            columns: ["document_version_id"]
+            isOneToOne: true
+            referencedRelation: "employee_document_versions"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "drive_sync_jobs_work_update_id_fkey"
             columns: ["work_update_id"]
@@ -1940,6 +1956,126 @@ export type Database = {
           },
         ]
       }
+      payments: {
+        Row: {
+          amount_received: number | null
+          amount_sent: number
+          aud_debited: number | null
+          confirmation_document_version_id: string | null
+          confirmation_no: string
+          contractor_ack_at: string | null
+          currency: string
+          discrepancy_note: string | null
+          fee_currency: string | null
+          fees: number | null
+          fx_rate: number | null
+          id: string
+          idempotency_key: string | null
+          invoice_id: string
+          method: Database["public"]["Enums"]["payment_method"]
+          notes: string | null
+          paid_on: string
+          receipt_document_version_id: string | null
+          recipient_currency: string | null
+          recorded_at: string
+          recorded_by: string
+          transaction_ref: string | null
+          verification: Database["public"]["Enums"]["payment_verification"]
+          verified_at: string | null
+          verified_by: string | null
+        }
+        Insert: {
+          amount_received?: number | null
+          amount_sent: number
+          aud_debited?: number | null
+          confirmation_document_version_id?: string | null
+          confirmation_no: string
+          contractor_ack_at?: string | null
+          currency: string
+          discrepancy_note?: string | null
+          fee_currency?: string | null
+          fees?: number | null
+          fx_rate?: number | null
+          id?: string
+          idempotency_key?: string | null
+          invoice_id: string
+          method: Database["public"]["Enums"]["payment_method"]
+          notes?: string | null
+          paid_on: string
+          receipt_document_version_id?: string | null
+          recipient_currency?: string | null
+          recorded_at?: string
+          recorded_by?: string
+          transaction_ref?: string | null
+          verification?: Database["public"]["Enums"]["payment_verification"]
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Update: {
+          amount_received?: number | null
+          amount_sent?: number
+          aud_debited?: number | null
+          confirmation_document_version_id?: string | null
+          confirmation_no?: string
+          contractor_ack_at?: string | null
+          currency?: string
+          discrepancy_note?: string | null
+          fee_currency?: string | null
+          fees?: number | null
+          fx_rate?: number | null
+          id?: string
+          idempotency_key?: string | null
+          invoice_id?: string
+          method?: Database["public"]["Enums"]["payment_method"]
+          notes?: string | null
+          paid_on?: string
+          receipt_document_version_id?: string | null
+          recipient_currency?: string | null
+          recorded_at?: string
+          recorded_by?: string
+          transaction_ref?: string | null
+          verification?: Database["public"]["Enums"]["payment_verification"]
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_confirmation_document_version_id_fkey"
+            columns: ["confirmation_document_version_id"]
+            isOneToOne: false
+            referencedRelation: "employee_document_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_receipt_document_version_id_fkey"
+            columns: ["receipt_document_version_id"]
+            isOneToOne: false
+            referencedRelation: "employee_document_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_verified_by_fkey"
+            columns: ["verified_by"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rate_limits: {
         Row: {
           count: number
@@ -2097,6 +2233,27 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      retention_policies: {
+        Row: {
+          legal_hold: boolean
+          notes: string | null
+          record_type: string
+          years: number | null
+        }
+        Insert: {
+          legal_hold?: boolean
+          notes?: string | null
+          record_type: string
+          years?: number | null
+        }
+        Update: {
+          legal_hold?: boolean
+          notes?: string | null
+          record_type?: string
+          years?: number | null
+        }
+        Relationships: []
       }
       service_fee_terms: {
         Row: {
@@ -2650,8 +2807,21 @@ export type Database = {
           },
         ]
       }
+      retention_flags: {
+        Row: {
+          record_date: string | null
+          record_id: string | null
+          record_type: string | null
+          retain_until: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
+      acknowledge_payment: {
+        Args: { p_id: string; p_ok: boolean; p_note?: string }
+        Returns: undefined
+      }
       add_request_message: {
         Args: { p_request: string; p_body: string }
         Returns: string
@@ -2706,6 +2876,10 @@ export type Database = {
         Args: { p_at: string }
         Returns: string
       }
+      au_fy_end: {
+        Args: { p_date: string }
+        Returns: string
+      }
       auth_email_for_username: {
         Args: { p_username: string }
         Returns: {
@@ -2731,7 +2905,7 @@ export type Database = {
         Returns: boolean
       }
       claim_drive_sync_job: {
-        Args: { p_work_update: string }
+        Args: { p_work_update?: string; p_document_version?: string }
         Returns: {
           attempts: number
           next_attempt_at: string
@@ -2842,6 +3016,10 @@ export type Database = {
         Args: { "": Database["public"]["Tables"]["invoices"]["Row"] }
         Returns: string
       }
+      payment_outstanding_after: {
+        Args: { p_payment: string }
+        Returns: number
+      }
       prepare_invoice: {
         Args: {
           p_period_start: string
@@ -2874,6 +3052,25 @@ export type Database = {
         Args: { p_invoice: string; p_amount: number; p_reason: string }
         Returns: string
       }
+      record_payment: {
+        Args: {
+          p_invoice: string
+          p_paid_on: string
+          p_method: Database["public"]["Enums"]["payment_method"]
+          p_amount_sent: number
+          p_currency: string
+          p_amount_received?: number
+          p_recipient_currency?: string
+          p_aud_debited?: number
+          p_fx_rate?: number
+          p_fees?: number
+          p_fee_currency?: string
+          p_transaction_ref?: string
+          p_notes?: string
+          p_idempotency?: string
+        }
+        Returns: string
+      }
       reject_attendance_day: {
         Args: { p_employee: string; p_date: string; p_reason: string }
         Returns: undefined
@@ -2886,6 +3083,103 @@ export type Database = {
           p_seq: number
         }
         Returns: string
+      }
+      report_aud_expenditure: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          payment_id: string
+          confirmation_no: string
+          paid_on: string
+          employee_code: string
+          contractor: string
+          currency: string
+          amount_sent: string
+          aud_debited: string
+          fees: string
+          fee_currency: string
+          implied_rate: string
+        }[]
+      }
+      report_invoices: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          invoice_id: string
+          number: string
+          employee_code: string
+          contractor: string
+          kind: string
+          status: string
+          period_start: string
+          period_end: string
+          due_date: string
+          currency: string
+          total: string
+          adjustments: string
+          amount_due: string
+          paid: string
+          outstanding: string
+        }[]
+      }
+      report_outstanding: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          invoice_id: string
+          number: string
+          employee_code: string
+          contractor: string
+          period_end: string
+          due_date: string
+          currency: string
+          amount_due: string
+          paid: string
+          outstanding: string
+        }[]
+      }
+      report_payments: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          payment_id: string
+          confirmation_no: string
+          paid_on: string
+          invoice_number: string
+          employee_code: string
+          contractor: string
+          method: string
+          currency: string
+          amount_sent: string
+          amount_received: string
+          recipient_currency: string
+          aud_debited: string
+          fx_rate: string
+          fees: string
+          fee_currency: string
+          transaction_ref: string
+          verification: string
+        }[]
+      }
+      report_service_hours: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          employee_code: string
+          contractor: string
+          month: string
+          currency: string
+          approved_hours: string
+          contracted_fee: string
+          hourly_rate: string
+          statement_total: string
+          source: string
+        }[]
+      }
+      report_totals: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          currency: string
+          invoiced: string
+          paid: string
+          outstanding: string
+          aud_debited: string
+        }[]
       }
       request_attendance_correction: {
         Args: { p_employee: string; p_date: string; p_note: string }
@@ -3005,6 +3299,10 @@ export type Database = {
       }
       update_my_profile: {
         Args: { p: Json }
+        Returns: undefined
+      }
+      verify_payment: {
+        Args: { p_id: string }
         Returns: undefined
       }
     }
@@ -3134,6 +3432,11 @@ export type Database = {
         | "cross_border_privacy"
       payment_frequency: "monthly"
       payment_method: "bank_transfer" | "wise" | "other"
+      payment_verification:
+        | "recorded"
+        | "verified"
+        | "acknowledged"
+        | "disputed"
       request_type:
         | "attendance_correction"
         | "availability_change"
@@ -3413,6 +3716,12 @@ export const Constants = {
       ],
       payment_frequency: ["monthly"],
       payment_method: ["bank_transfer", "wise", "other"],
+      payment_verification: [
+        "recorded",
+        "verified",
+        "acknowledged",
+        "disputed",
+      ],
       request_type: [
         "attendance_correction",
         "availability_change",

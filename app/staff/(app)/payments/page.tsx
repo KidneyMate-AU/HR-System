@@ -57,7 +57,10 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
     <div className="flex max-w-4xl flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold tracking-tight">Payments</h1>
-        <PeriodPicker months={months} value={month} />
+        <div className="flex items-center gap-3">
+          <Link href="/payments/history" className="text-sm underline">History</Link>
+          <PeriodPicker months={months} value={month} />
+        </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
         <p className="text-sm">

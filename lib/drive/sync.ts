@@ -5,6 +5,10 @@ import { backoffMs, MAX_ATTEMPTS } from "@/lib/outbox/backoff";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { buildFolderSegments, resolveFolder } from "./folders";
 import { getDriveContext, type DriveContext } from "./connect";
+import { DOCUMENT_BUCKET } from "@/lib/documents/rules";
+import { notifyEach, activeAdminIds } from "@/lib/notifications/events";
+import { buildFinanceFilename, buildFinancePath, type Destination, type FinanceMeta } from "./finance-paths";
+import { restrictedFolderFor } from "./restricted";
 
 type Db = SupabaseClient<Database>;
 export type SyncDeps = { db?: Db; drive?: DriveContext | null };
@@ -175,6 +179,130 @@ export async function syncWorkUpdate(id: string, deps: SyncDeps = {}): Promise<S
   }
 }
 
+/**
+ * Queues a stored document version for a restricted Drive folder, only when that destination's folder is
+ * verified. Otherwise no job exists and the document simply shows no Drive status (not_configured).
+ * Never throws and never blocks the caller. Banking and identity records must never be passed here.
+ */
+export async function enqueueDocumentSync(
+  documentVersionId: string,
+  destination: Destination,
+  meta: FinanceMeta,
+  deps: { db?: Db } = {},
+): Promise<"queued" | "not_configured" | "error"> {
+  try {
+    const db = deps.db ?? createAdminSupabase();
+    if (!(await restrictedFolderFor(db, destination))) return "not_configured";
+    const { error } = await db
+      .from("drive_sync_jobs")
+      .upsert({ document_version_id: documentVersionId, destination, meta }, { onConflict: "document_version_id", ignoreDuplicates: true });
+    if (error) throw error;
+    return "queued";
+  } catch (e) {
+    console.error("Could not queue the Drive sync:", (e as Error).message);
+    return "error";
+  }
+}
+
+type DocJob = { id: string; document_version_id: string; destination: string; meta: unknown };
+
+/** Pushes one stored document to its restricted folder. Never throws; same claim, back-off and 10 attempts as work updates. */
+export async function syncDocumentVersion(job: DocJob, deps: SyncDeps = {}): Promise<SyncResult> {
+  const db = deps.db ?? createAdminSupabase();
+  const destination = job.destination as Destination;
+  try {
+    const ctx = deps.drive === undefined ? await getDriveContext() : deps.drive;
+    if (!ctx) return "not_configured";
+    const { data: claimed, error: claimError } = await db.rpc("claim_drive_sync_job", { p_document_version: job.document_version_id });
+    if (claimError) throw claimError;
+    if (!claimed?.length) return "skipped";
+    const { attempts: attemptsBefore, next_attempt_at: queuedAt } = claimed[0]!;
+    const release = async () => must(await db.from("drive_sync_jobs").update({ claimed_until: null }).eq("id", job.id));
+
+    try {
+      const rootId = await restrictedFolderFor(db, destination);
+      if (!rootId) {
+        await release(); // Folder no longer verified: wait without spending attempts.
+        return "not_configured";
+      }
+      const meta = (job.meta ?? {}) as Partial<FinanceMeta> & { driveFileId?: string };
+      const { data: v, error: vErr } = await db
+        .from("employee_document_versions")
+        .select("storage_path, mime_type, created_at, employee_documents!employee_document_versions_document_id_fkey(employee_id)")
+        .eq("id", job.document_version_id)
+        .maybeSingle();
+      if (vErr) throw vErr;
+      if (!v) {
+        await release();
+        return "skipped";
+      }
+      if (!meta.driveFileId) {
+        // The folder may have been shared since it was verified; never upload financial records into it.
+        if ((await ctx.drive.listPermissions(rootId)).some((p) => p.type === "anyone" || p.type === "domain")) {
+          throw Object.assign(new Error("folder_shared"), { code: "folder_shared" });
+        }
+        const { data: emp, error: eErr } = await db
+          .from("employees")
+          .select("employee_code, app_users(full_name)")
+          .eq("id", one(v.employee_documents)?.employee_id ?? "")
+          .maybeSingle();
+        if (eErr) throw eErr;
+        const code = emp?.employee_code ?? "Unknown";
+        const period = meta.period ?? v.created_at.slice(0, 7);
+        const folderId = await resolveFolder(
+          db,
+          ctx.drive,
+          rootId,
+          buildFinancePath(destination, { name: one(emp?.app_users)?.full_name ?? "Unknown", code, period, agreementType: meta.agreementType }),
+        );
+        const { data: blob, error } = await db.storage.from(DOCUMENT_BUCKET).download(v.storage_path);
+        if (error || !blob) throw new Error("storage_read");
+        const fileId = await ctx.drive.createFile(
+          folderId,
+          buildFinanceFilename(code, period, meta.docref ?? job.document_version_id.slice(0, 8)),
+          v.mime_type,
+          Buffer.from(await blob.arrayBuffer()),
+        );
+        // Persist at once, so a later failure retries without a second file.
+        must(await db.from("drive_sync_jobs").update({ meta: { ...meta, driveFileId: fileId } }).eq("id", job.id));
+      }
+      const { data: done, error: doneError } = await db
+        .from("drive_sync_jobs")
+        .update({ status: "done", last_error_code: null, claimed_until: null })
+        .eq("id", job.id)
+        .eq("next_attempt_at", queuedAt)
+        .select("id");
+      if (doneError) throw doneError;
+      if (!done.length) await release();
+      return done.length ? "synced" : "skipped";
+    } catch (e) {
+      const code = ((e as { code?: unknown }).code ?? (e as Error).message ?? "error").toString().slice(0, 60);
+      const attempts = attemptsBefore + 1;
+      const failed = attempts >= MAX_ATTEMPTS || code === "folder_shared";
+      must(
+        await db
+          .from("drive_sync_jobs")
+          .update({
+            attempts,
+            last_error_code: code,
+            status: failed ? "failed" : "queued",
+            next_attempt_at: new Date(Date.now() + backoffMs(attempts)).toISOString(),
+            claimed_until: null,
+          })
+          .eq("id", job.id),
+      );
+      // No file names or amounts in the title; one notification per job.
+      if (failed) {
+        await notifyEach(await activeAdminIds(), { kind: "drive_sync_failed", title: "Drive sync failed", link: "/settings", dedupeKey: `drive-sync-failed:${job.id}` });
+      }
+      return "failed";
+    }
+  } catch (e) {
+    console.error("Drive sync could not record its outcome:", (e as Error).message);
+    return "failed";
+  }
+}
+
 /** Syncs up to `limit` due jobs. Does nothing (and spends no attempts) while Drive isn't set up. */
 export async function drainDriveJobs(limit = 10, deps: SyncDeps = {}): Promise<{ synced: number; failed: number }> {
   const out = { synced: 0, failed: 0 };
@@ -184,14 +312,16 @@ export async function drainDriveJobs(limit = 10, deps: SyncDeps = {}): Promise<{
   const now = new Date().toISOString();
   const { data: jobs } = await db
     .from("drive_sync_jobs")
-    .select("work_update_id")
+    .select("id, work_update_id, document_version_id, destination, meta")
     .eq("status", "queued")
     .lte("next_attempt_at", now)
     .or(`claimed_until.is.null,claimed_until.lt.${now}`)
     .order("next_attempt_at")
     .limit(limit);
   for (const j of jobs ?? []) {
-    const r = await syncWorkUpdate(j.work_update_id, { db, drive });
+    const r = j.work_update_id
+      ? await syncWorkUpdate(j.work_update_id, { db, drive })
+      : await syncDocumentVersion({ id: j.id, document_version_id: j.document_version_id!, destination: j.destination!, meta: j.meta }, { db, drive });
     if (r === "synced") out.synced++;
     else if (r === "failed") out.failed++;
   }

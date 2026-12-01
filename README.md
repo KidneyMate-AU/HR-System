@@ -183,6 +183,28 @@ The next tick recreates the folders and retries. If a summary file itself was de
 
 Three more private buckets are created by migrations, each 10 MB (PDF, Word, PNG, JPEG, text, CSV): `work-update-staging`, `task-attachments` and `request-attachments`. Like the others they have no browser policies; access is by the server or short-lived signed URLs.
 
+## Phase 5: Contractors, agreements and finance
+
+Contractor profiles, encrypted bank details, agreements, compliance/IP/access registers, effective-dated service fees, monthly service statements, contractor-confirmed **Service Invoices**, recorded external payments with Payment Confirmations, finance reports with CSV export, retention flags, and archiving to restricted Google Drive folders. The app records payments made elsewhere (Wise, bank); it never moves money, files tax or applies GST, PAYG withholding or superannuation.
+
+### Legal entity & billing (Settings)
+
+Fill in the registered legal name, registered address, registered country and signatory. Until these four are set, contractor agreements and invoices can be **previewed but not issued** (Settings lists what is missing). ABN, ACN and GST status are optional and are only printed when set; the app never invents identifiers. Issued agreements and submitted invoices keep a snapshot of these details, so later edits never change them.
+
+**Invoice numbers** follow `invoice_number_pattern` (default `KM-{contractorCode}-{YYYY}-{MM}-{seq:3}`, for example `KM-CTR001-2026-12-001`), with one sequence per contractor per month. The Payments page opens "Request payment" on the last day of the month, or `invoice_request_opens_days_before` days earlier.
+
+### Bank details
+
+Contractors submit bank details from their Profile; an admin approves each change (an admin can't approve their own). Details are encrypted with a key derived from `APP_ENCRYPTION_KEY` and only the last four digits are shown; **Reveal** decrypts on the server for an aal2 admin and is written to the audit log without the values. Rotating `APP_ENCRYPTION_KEY` makes stored bank details unreadable: contractors must re-submit them.
+
+### Restricted Drive folders
+
+Agreements (01), invoices and payments (03) and security records (05) archive to separate folders chosen in Settings → Integrations. On selection the app reads the folder's sharing: it refuses a folder shared with "anyone" or a whole domain, or the work-updates folder, and asks you to confirm the people listed. Nothing is archived to a destination until its folder is verified. Identity, tax and bank records (02) never go to Drive. Drive outages never block invoices or payments; failed uploads retry like work updates.
+
+### Compliance and retention
+
+Compliance items and organisation assessments are a **tracking tool only**: KidneyMate does not determine legal compliance. Have them reviewed by an adviser. Retention policies are seeded (financial records 5 years, agreements and IP records kept indefinitely, legal holds respected); records past retention are flagged in Settings and never deleted automatically.
+
 ## Creating an administrator
 
 ```bash

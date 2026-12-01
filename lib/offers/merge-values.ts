@@ -99,6 +99,11 @@ export function companyDetailsLines(org: OrgSettingsRow): string[] {
   return lines.filter((l): l is string => !!l);
 }
 
+/** Header lines from a frozen invoice entity_snapshot, so re-renders never pick up later settings edits. */
+export function snapshotDetailsLines(e: { trading_name?: string | null; legal_name?: string | null; abn?: string | null; registered_address?: string | null }): string[] {
+  return [e.legal_name?.trim() || e.trading_name || "", e.abn?.trim() ? `ABN ${e.abn.trim()}` : "", e.registered_address?.trim() ?? ""].filter(Boolean);
+}
+
 export type OfferProfile = Partial<
   Pick<EmployeeProfile, "legal_name" | "business_name" | "tax_residency" | "service_title" | "service_scope" | "agreement_reference" | "end_date">
 > &

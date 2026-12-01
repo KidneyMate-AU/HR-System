@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PaymentHistory } from "@/components/finance/payment-history";
+import { RecordPaymentDialog } from "@/components/finance/record-payment-dialog";
 import { InvoiceActions } from "@/components/finance/invoice-actions";
 import { InvoicePreview } from "@/components/finance/invoice-preview";
 import { StatementView } from "@/components/finance/statement-view";
 import { requireAdmin } from "@/lib/auth/guards";
 import { formatMoney } from "@/lib/finance/fees";
 import { INVOICE_STATUS_LABELS } from "@/lib/finance/invoices";
+import { HISTORY_SELECT, toHistory } from "@/lib/finance/payments";
+import { getReportingTz } from "@/lib/settings/reporting-tz";
+import { workDateFor } from "@/lib/time/work-date";
 import { getPeriodWork, type Statement } from "@/lib/finance/statement";
 import { createServerSupabase } from "@/lib/supabase/server";
 
@@ -31,7 +36,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const { data: inv, error } = await db
     .from("invoices")
     .select(
-      `id, employee_id, number, kind, source, status, period_start, period_end, currency, total::text, amount_due, due_date, submitted_at,
+      `id, employee_id, number, kind, source, status, period_start, period_end, currency, total::text, amount_due, outstanding, due_date, submitted_at,
        external_number, statement_snapshot, document_version_id, statement_document_version_id, supersedes_id,
        employees!inner(employee_code, app_users!inner(full_name)),
        offer_letter_versions!inner(version_no, checksum, offer_letters!offer_letter_versions_offer_id_fkey(title, agreement_type)),
@@ -45,6 +50,9 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   if (!inv) notFound();
 
   const month = inv.period_start.slice(0, 7);
+  const { data: hist } = await db.from("invoices").select(HISTORY_SELECT).eq("id", id).single();
+  const payable = inv.status === "approved_for_payment" || inv.status === "partially_paid";
+  const today = workDateFor(new Date(), await getReportingTz());
   const work = await getPeriodWork(inv.employee_id, month);
   const lines = [...inv.invoice_lines].sort((a, b) => a.position - b.position).map((l) => ({ ...l, hours: l.hours as string | null, rate: l.rate as string | null, amount: l.amount as unknown as string }));
   const lineName = new Map(lines.map((l) => [l.id, l.description]));
@@ -117,7 +125,8 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
       </Box>
 
       <Box title="Payments">
-        <p className="text-sm text-muted-foreground">No payments recorded.</p>
+        {payable ? <div><RecordPaymentDialog invoiceId={inv.id} employeeId={inv.employee_id} currency={inv.currency} outstanding={inv.outstanding ?? "0.00"} today={today} /></div> : null}
+        {hist ? <PaymentHistory invoices={toHistory([hist])} mode="admin" /> : null}
       </Box>
 
       <Box title="History">

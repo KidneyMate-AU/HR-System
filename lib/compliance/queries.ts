@@ -1,11 +1,18 @@
 import "server-only";
+import type { Tables } from "@/lib/database.types";
+import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createServerSupabase } from "@/lib/supabase/server";
+
+// Contractors have no column grant on notes / justification; admin pages pass admin=true (the page has already checked the role).
+const clientFor = (admin: boolean) => (admin ? createAdminSupabase() : createServerSupabase());
+const CHECK_COLS = "id, employee_id, item, status, evidence_document_version_id, confirmed_by, reviewed_at, expires_on, updated_at";
+const ACCESS_COLS = "id, employee_id, system, system_label, permission_level, production_patient_data, granted_by, granted_on, revoked_by, revoked_on";
 import { ITEMS, TOPIC_LABELS, type AccessRow, type AssessmentRow, type ChecklistRow, type IpRow, type OrgTopic } from "./types";
 
 /** All 11 items, with defaults for ones with no row yet. RLS scopes the read. */
-export async function loadChecklist(employeeId: string): Promise<ChecklistRow[]> {
-  const db = await createServerSupabase();
-  const { data, error } = await db.from("compliance_items").select("*").eq("employee_id", employeeId);
+export async function loadChecklist(employeeId: string, admin = false): Promise<ChecklistRow[]> {
+  const db = await clientFor(admin);
+  const { data, error } = await db.from("compliance_items").select(admin ? "*" : CHECK_COLS).eq("employee_id", employeeId).returns<Tables<"compliance_items">[]>();
   if (error) throw new Error(`Could not load the checklist: ${error.message}`);
   const byItem = new Map(data.map((r) => [r.item, r]));
   return ITEMS.map((item) => {
@@ -43,10 +50,10 @@ export async function loadIpRegister(employeeId: string): Promise<IpRow[]> {
   }));
 }
 
-export async function loadAccessRegister(employeeId: string): Promise<AccessRow[]> {
-  const db = await createServerSupabase();
-  const { data, error } = await db.from("access_grants").select("*").eq("employee_id", employeeId)
-    .order("granted_on", { ascending: false });
+export async function loadAccessRegister(employeeId: string, admin = false): Promise<AccessRow[]> {
+  const db = await clientFor(admin);
+  const { data, error } = await db.from("access_grants").select(admin ? "*" : ACCESS_COLS).eq("employee_id", employeeId)
+    .order("granted_on", { ascending: false }).returns<Tables<"access_grants">[]>();
   if (error) throw new Error(`Could not load the access register: ${error.message}`);
   return data.map((r) => ({
     id: r.id,

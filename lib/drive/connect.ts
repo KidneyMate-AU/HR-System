@@ -69,9 +69,15 @@ export async function storeConnection(code: string, adminId: string): Promise<bo
 }
 
 export async function saveFolderId(folderId: string, adminId: string): Promise<boolean> {
-  const { data, error } = await createAdminSupabase()
+  const db = createAdminSupabase();
+  const { data: cur } = await db.from("integration_credentials").select("config").eq("provider", PROVIDER).maybeSingle();
+  // The work-updates folder must never be one of the restricted ones.
+  const restricted = ((cur?.config ?? {}) as { restricted?: Record<string, { folderId?: string }> }).restricted ?? {};
+  if (Object.values(restricted).some((r) => r?.folderId === folderId)) return false;
+  // Merge: the restricted-folder settings live in the same config.
+  const { data, error } = await db
     .from("integration_credentials")
-    .update({ config: { folderId }, updated_by: adminId, updated_at: new Date().toISOString() })
+    .update({ config: { ...((cur?.config ?? {}) as object), folderId }, updated_by: adminId, updated_at: new Date().toISOString() })
     .eq("provider", PROVIDER)
     .select("provider");
   return !error && !!data?.length;
@@ -102,13 +108,18 @@ export async function getDriveContext(): Promise<DriveContext | null> {
   return { drive: googleDriveClient(auth), rootFolderId: c.folderId };
 }
 
-export async function connectionStatus(): Promise<{ configured: boolean; connected: boolean; folderId: string }> {
+export async function connectionStatus(): Promise<{
+  configured: boolean;
+  connected: boolean;
+  folderId: string;
+  restricted: Record<string, { folderId: string; verifiedAt: string }>;
+}> {
   const configured = isGoogleConfigured();
   const { data } = configured
     ? await createAdminSupabase().from("integration_credentials").select("config").eq("provider", PROVIDER).maybeSingle()
     : { data: null };
-  const cfg = (data?.config ?? {}) as { folderId?: string };
-  return { configured, connected: !!data, folderId: cfg.folderId || DEFAULT_DRIVE_FOLDER_ID };
+  const cfg = (data?.config ?? {}) as { folderId?: string; restricted?: Record<string, { folderId: string; verifiedAt: string }> };
+  return { configured, connected: !!data, folderId: cfg.folderId || DEFAULT_DRIVE_FOLDER_ID, restricted: cfg.restricted ?? {} };
 }
 
 /** A short-lived access token for the browser Picker. */

@@ -31,6 +31,7 @@ const wipe = (id: string) =>
   execFileSync("psql", [DB_URL, "-q", "-c", `set session_replication_role = replica;
     delete from public.notifications n using public.invoices i where i.employee_id = '${id}' and n.dedupe_key like 'invoice:' || i.id || ':%';
     delete from public.outbound_messages m using public.invoices i where i.employee_id = '${id}' and m.dedupe_key like '%:invoice:' || i.id || ':%';
+    delete from public.payments where invoice_id in (select id from public.invoices where employee_id = '${id}');
     delete from public.invoice_events where invoice_id in (select id from public.invoices where employee_id = '${id}');
     delete from public.invoice_adjustments where invoice_id in (select id from public.invoices where employee_id = '${id}');
     delete from public.invoice_lines where invoice_id in (select id from public.invoices where employee_id = '${id}');
@@ -152,4 +153,43 @@ test("a contractor requests payment; the admin asks for changes; the resubmissio
   await expect(admin.getByTestId("invoice-status")).toHaveText("Approved for payment");
   await admin.goto(`${ADMIN_ORIGIN}/finance`);
   await expect(admin.getByTestId("overview-BDT")).toContainText("Approved");
+});
+
+test("the admin pays the invoice in two parts; the contractor downloads the confirmation and acknowledges", async ({ page, browser }) => {
+  const number = `KM-${code}-${prev}-002`;
+  const admin = await (await browser.newContext()).newPage();
+  await signInAdmin(admin);
+  const pay = async (amount: string, status: string) => {
+    await openInvoice(admin, number);
+    await admin.getByRole("button", { name: "Record payment" }).click();
+    await admin.getByLabel("Amount sent (BDT)").fill(amount);
+    await admin.getByRole("dialog").getByRole("button", { name: "Record payment" }).click();
+    await expect(admin.getByTestId("invoice-status")).toHaveText(status);
+  };
+  await pay("1000.00", "Partially paid");
+  await pay("2750.00", "Paid");
+  await expect(admin.getByTestId(`payment-PC-${number}-1`)).toContainText("Recorded by admin");
+
+  await signInStaff(page, username, E2E_EMPLOYEE_PASSWORD);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("E2E");
+  await page.goto(`${STAFF_ORIGIN}/payments/history`);
+  const row = page.getByTestId(`payment-PC-${number}-1`);
+  const href = await row.getByRole("link", { name: "Confirmation PDF" }).getAttribute("href");
+  const res = await page.request.get(`${STAFF_ORIGIN}${href}`, { maxRedirects: 5 });
+  expect(res.ok()).toBe(true);
+  await row.getByRole("button", { name: "I received this payment" }).click();
+  await expect(row.getByTestId("verification")).toHaveText("Receipt confirmed by you");
+});
+
+test("the admin sees the finance report totals per currency, a CSV download and the retention policies", async ({ browser }) => {
+  const admin = await (await browser.newContext({ acceptDownloads: true })).newPage();
+  await signInAdmin(admin);
+  await admin.goto(`${ADMIN_ORIGIN}/reports`);
+  await expect(admin.getByTestId("totals-BDT")).toContainText("Invoiced");
+  const res = await admin.request.get(`${ADMIN_ORIGIN}/api/reports/payments?from=${prev}-01&to=2099-12-31`);
+  expect(res.headers()["content-disposition"]).toContain("attachment");
+  expect(res.headers()["cache-control"]).toContain("no-store");
+  expect(await res.text()).toContain("confirmation_no");
+  await admin.goto(`${ADMIN_ORIGIN}/settings?tab=retention`);
+  await expect(admin.getByTestId("retention-table")).toContainText("invoices");
 });

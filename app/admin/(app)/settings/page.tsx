@@ -10,6 +10,7 @@ import { OrganisationForm } from "@/components/settings/organisation-form";
 import { Assessments } from "@/components/compliance/assessments";
 import { loadAssessments } from "@/lib/compliance/queries";
 import { TemplatesTab, type EmailTemplateView } from "@/components/settings/templates-tab";
+import { RetentionSection } from "@/components/settings/retention-section";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { connectionStatus } from "@/lib/drive/connect";
 import { requireAdmin } from "@/lib/auth/guards";
@@ -43,7 +44,7 @@ export default async function AdminSettingsPage({
 }) {
   await requireAdmin();
   const { tab, drive } = await searchParams;
-  const driveStatus = await connectionStatus().catch(() => ({ configured: false, connected: false, folderId: "" }));
+  const driveStatus = await connectionStatus().catch(() => ({ configured: false, connected: false, folderId: "", restricted: {} }));
   const supabase = await createServerSupabase();
   const [org, depts, templateRows, offerRows, blockers] = await Promise.all([
     supabase.from("org_settings").select("*").maybeSingle(),
@@ -64,7 +65,7 @@ export default async function AdminSettingsPage({
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
-      <Tabs defaultValue={["departments", "templates", "integrations", "attendance", "legal-entity", "compliance"].includes(tab ?? "") ? tab : "organisation"}>
+      <Tabs defaultValue={["departments", "templates", "integrations", "attendance", "legal-entity", "compliance", "retention"].includes(tab ?? "") ? tab : "organisation"}>
         <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="organisation">Organisation</TabsTrigger>
           <TabsTrigger value="departments">Departments</TabsTrigger>
@@ -73,6 +74,7 @@ export default async function AdminSettingsPage({
           <TabsTrigger value="attendance">Attendance</TabsTrigger>
           <TabsTrigger value="legal-entity">Legal entity &amp; billing</TabsTrigger>
           <TabsTrigger value="compliance">Compliance</TabsTrigger>
+          <TabsTrigger value="retention">Retention</TabsTrigger>
         </TabsList>
         <TabsContent value="organisation" className="pt-2">
           {org.error || !org.data ? (
@@ -183,6 +185,9 @@ export default async function AdminSettingsPage({
         </TabsContent>
         <TabsContent value="compliance" className="pt-2">
           <Assessments rows={await loadAssessments()} />
+        </TabsContent>
+        <TabsContent value="retention" className="pt-2">
+          <RetentionSection />
         </TabsContent>
         <TabsContent value="attendance" className="pt-2">
           <AttendanceRulesForm values={parseAttendanceRules(org.data?.attendance_rules)} action={updateAttendanceRules} />

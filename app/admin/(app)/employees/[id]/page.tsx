@@ -6,6 +6,7 @@ import { UploadDialog } from "@/components/documents/upload-dialog";
 import { AccountPanel } from "@/components/employees/account-panel";
 import { BankDetailsPanel } from "@/components/employees/bank-details-panel";
 import { ContractorDetails } from "@/components/employees/contractor-details";
+import { PaymentHistory } from "@/components/finance/payment-history";
 import { PeriodPicker } from "@/components/finance/period-picker";
 import { StatementView } from "@/components/finance/statement-view";
 import { ServiceFeeTerms } from "@/components/finance/service-fee-terms";
@@ -34,6 +35,7 @@ import { createOfferDraft } from "@/lib/offers/actions";
 import { listOffersWith } from "@/lib/offers/queries";
 import { requestOnboardingCorrections } from "@/lib/onboarding/actions";
 import { fromDraft } from "@/lib/onboarding/schema";
+import { HISTORY_SELECT, toHistory } from "@/lib/finance/payments";
 import { MONTH_RE, getStatement, recentMonths } from "@/lib/finance/statement";
 import { getReportingTz } from "@/lib/settings/reporting-tz";
 import { workDateFor } from "@/lib/time/work-date";
@@ -79,7 +81,7 @@ export default async function EmployeeProfilePage({
   const offers = await listOffersWith(supabase, employee.id);
   const fees = contractor ? await loadFees(supabase, employee.id) : null;
   const [checklist, ipRows, accessRows] = contractor
-    ? await Promise.all([loadChecklist(employee.id), loadIpRegister(employee.id), loadAccessRegister(employee.id)])
+    ? await Promise.all([loadChecklist(employee.id, true), loadIpRegister(employee.id), loadAccessRegister(employee.id, true)])
     : [[], [], []];
 
   const requested = first(query.tab);
@@ -95,6 +97,11 @@ export default async function EmployeeProfilePage({
   const askedMonth = first(query.month);
   const financeMonth = askedMonth && MONTH_RE.test(askedMonth) && askedMonth <= financeMonths[0]! ? askedMonth : financeMonths[0]!;
   const statement = contractor && tab === "finance" ? await getStatement(employee.id, financeMonth) : null;
+  // Admins read the whole history, including after offboarding (nothing is ever deleted).
+  const history =
+    contractor && tab === "finance"
+      ? toHistory((await supabase.from("invoices").select(HISTORY_SELECT).eq("employee_id", employee.id).neq("status", "draft").order("period_start", { ascending: false })).data ?? [])
+      : [];
 
   return (
     <div className="flex flex-col gap-4">
@@ -209,6 +216,8 @@ export default async function EmployeeProfilePage({
           <TabsContent value="finance" className="flex flex-col gap-3 pt-2">
             <PeriodPicker months={[...new Set([...financeMonths, financeMonth])]} value={financeMonth} tab="finance" />
             <StatementView data={statement} />
+            <h2 className="text-sm font-medium">Invoices and payments</h2>
+            <PaymentHistory invoices={history} mode="admin" />
           </TabsContent>
         ) : null}
         {fees ? (

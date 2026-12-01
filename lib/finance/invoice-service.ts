@@ -7,13 +7,16 @@ import type { Database } from "@/lib/database.types";
 import { DOCUMENT_BUCKET, documentStoragePath } from "@/lib/documents/rules";
 import { activeAdminIds, notifyEach } from "@/lib/notifications/events";
 import { notifyUser } from "@/lib/notifications/notify";
-import { companyDetailsLines } from "@/lib/offers/merge-values";
+import { enqueueDocumentSync } from "@/lib/drive/sync";
+import type { Destination, FinanceMeta } from "@/lib/drive/finance-paths";
+import { snapshotDetailsLines } from "@/lib/offers/merge-values";
 import type { OfferBranding } from "@/lib/offers/pdf";
 import { getLogoDataUrlWith } from "@/lib/settings/logo-service";
 import { isSupportedTimeZone } from "@/lib/time/zones";
 import { workDateFor } from "@/lib/time/work-date";
 import { renderInvoicePdf, type FrozenInvoice } from "./invoice-pdf";
 import { reimbursementSchema, type InvoiceReviewAction } from "./invoices";
+import { sweepConfirmations } from "./payment-service";
 import { renderStatementPdf } from "./statement-pdf";
 import { MONTH_RE, monthBounds, type Statement } from "./statement";
 
@@ -130,6 +133,10 @@ export async function submitInvoiceWith(
       .eq("source", "external")
       .is("document_version_id", null);
     if (lError) console.error("Could not link the external invoice:", lError.code);
+    else {
+      const { data: inv } = await service.from("invoices").select("number, period_start").eq("id", p.data.invoiceId).single();
+      if (inv) await enqueueDocumentSync(p.data.external.versionId, "invoices", { docref: inv.number ?? "", period: inv.period_start.slice(0, 7) }, { db: service });
+    }
   }
   await generateInvoicePdfs(service, p.data.invoiceId);
 
@@ -154,16 +161,20 @@ export async function submitInvoiceWith(
 
 // --- PDFs ----------------------------------------------------------------------------------------
 
-/** Stores a PDF as a new document of the contractor and links it, only if the invoice has none yet. */
-async function storePdf(
+/**
+ * Stores a PDF as a new document of the contractor and hands its version to `link`, which returns whether it
+ * won the one-time link (a concurrent render may have). Visible to the contractor only once linked.
+ */
+export async function storeDocumentPdf(
   service: Db,
-  inv: { id: string; employee_id: string },
-  column: "document_version_id" | "statement_document_version_id",
-  meta: { type: "invoice" | "service_statement"; title: string },
+  employeeId: string,
+  meta: { type: "invoice" | "service_statement" | "payment_confirmation"; title: string },
   pdf: Buffer,
+  link: (versionId: string) => Promise<boolean>,
+  sync?: { destination: Destination; meta: FinanceMeta },
 ): Promise<void> {
   const documentId = randomUUID();
-  const path = documentStoragePath(inv.employee_id, documentId, 1, "pdf");
+  const path = documentStoragePath(employeeId, documentId, 1, "pdf");
   const { error: upError } = await service.storage.from(DOCUMENT_BUCKET).upload(path, pdf, { contentType: "application/pdf" });
   if (upError) throw new Error(`upload failed: ${upError.message}`);
   const undo = async (versionId?: string) => {
@@ -172,7 +183,7 @@ async function storePdf(
     await service.storage.from(DOCUMENT_BUCKET).remove([path]);
   };
   const { error: dError } = await service.from("employee_documents").insert({
-    id: documentId, employee_id: inv.employee_id, type: meta.type, title: meta.title.slice(0, 120), visible_to_employee: false, created_by: inv.employee_id,
+    id: documentId, employee_id: employeeId, type: meta.type, title: meta.title.slice(0, 120), visible_to_employee: false, created_by: employeeId,
   });
   if (dError) {
     await undo();
@@ -180,26 +191,46 @@ async function storePdf(
   }
   const { data: version, error: vError } = await service
     .from("employee_document_versions")
-    .insert({ document_id: documentId, version_no: 1, storage_path: path, mime_type: "application/pdf", size_bytes: pdf.length, uploaded_by: inv.employee_id })
+    .insert({ document_id: documentId, version_no: 1, storage_path: path, mime_type: "application/pdf", size_bytes: pdf.length, uploaded_by: employeeId })
     .select("id")
     .single();
   if (vError || !version) {
     await undo();
     throw new Error(`version insert failed: ${vError?.code}`);
   }
-  // The one allowed change to a submitted invoice: null to a value. A concurrent render may have won.
-  const { data: linked, error: lError } = await service
-    .from("invoices")
-    .update(column === "document_version_id" ? { document_version_id: version.id } : { statement_document_version_id: version.id })
-    .eq("id", inv.id)
-    .is(column, null)
-    .select("id");
-  if (lError || !linked?.length) {
+  let won = false;
+  try {
+    won = await link(version.id);
+  } catch (e) {
     await undo(version.id);
-    if (lError) throw new Error(`link failed: ${lError.code}`);
-    return;
+    throw e;
   }
+  if (!won) return void (await undo(version.id));
   await service.from("employee_documents").update({ current_version_id: version.id, visible_to_employee: true }).eq("id", documentId);
+  if (sync) await enqueueDocumentSync(version.id, sync.destination, sync.meta, { db: service }); // never throws
+}
+
+/** Stores an invoice PDF and links it to the invoice, only if the invoice has none yet. */
+async function storePdf(
+  service: Db,
+  inv: { id: string; employee_id: string; number: string | null; period_start: string },
+  column: "document_version_id" | "statement_document_version_id",
+  meta: { type: "invoice" | "service_statement"; title: string },
+  pdf: Buffer,
+): Promise<void> {
+  const destination = column === "document_version_id" ? "invoices" : "service_hours";
+  const fin = { docref: inv.number ?? "", period: inv.period_start.slice(0, 7) };
+  await storeDocumentPdf(service, inv.employee_id, meta, pdf, async (versionId) => {
+    // The one allowed change to a submitted invoice: null to a value.
+    const { data: linked, error } = await service
+      .from("invoices")
+      .update(column === "document_version_id" ? { document_version_id: versionId } : { statement_document_version_id: versionId })
+      .eq("id", inv.id)
+      .is(column, null)
+      .select("id");
+    if (error) throw new Error(`link failed: ${error.code}`);
+    return !!linked?.length;
+  }, { destination, meta: fin });
 }
 
 /**
@@ -220,11 +251,12 @@ export async function generateInvoicePdfs(service: Db, invoiceId: string): Promi
     const needsInvoice = row.source === "generated" && !row.document_version_id;
     if (!needsInvoice && row.statement_document_version_id) return true;
 
-    const { data: org } = await service.from("org_settings").select("*").eq("id", true).single();
+    const { data: org } = await service.from("org_settings").select("brand_accent").eq("id", true).single();
     if (!org) throw new Error("no org settings");
+    const ent = row.entity_snapshot as unknown as Parameters<typeof snapshotDetailsLines>[0];
     const branding: OfferBranding = {
-      orgName: org.legal_name?.trim() || org.org_name,
-      details: companyDetailsLines(org),
+      orgName: ent.legal_name?.trim() || ent.trading_name || "",
+      details: snapshotDetailsLines(ent),
       accent: org.brand_accent,
       logoDataUrl: await getLogoDataUrlWith(service).catch(() => null),
     };
@@ -335,6 +367,8 @@ export async function runInvoiceSweep(service: Db, now = new Date()) {
   let pdfs = 0;
   for (const p of pending ?? []) if (await generateInvoicePdfs(service, p.id)) pdfs++;
 
+  const confirmations = await sweepConfirmations(service);
+
   const { data: overdue, error: oError } = await service
     .from("invoices")
     .select("id")
@@ -361,5 +395,5 @@ export async function runInvoiceSweep(service: Db, now = new Date()) {
     await notifyEach(ids, { kind: "payment_request_open", title: "Payment request open", link: "/payments", dedupeKey: `payment-open:${month}` });
     opened = ids.length;
   }
-  return { pdfs, overdue: overdue?.length ?? 0, opened };
+  return { pdfs, confirmations, overdue: overdue?.length ?? 0, opened };
 }

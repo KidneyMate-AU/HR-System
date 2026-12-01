@@ -6,6 +6,7 @@ import type { Database } from "@/lib/database.types";
 import { DOCUMENT_BUCKET } from "@/lib/documents/rules";
 import { finalizeUpload, prepareUpload, type Actor } from "@/lib/documents/service";
 import { renderMergeFields } from "@/lib/email/merge";
+import { enqueueDocumentSync } from "@/lib/drive/sync";
 import { renderEmail } from "@/lib/email/templates";
 import { sendEmail } from "@/lib/email/send";
 import { notifyUser } from "@/lib/notifications/notify";
@@ -378,6 +379,13 @@ export async function issueOfferWith(deps: OfferDeps, actor: Actor, offerId: str
     return { ok: false, error: isAnswered(upError2) ? ANSWERED : GENERIC_ERROR };
   }
 
+  // Archive to the restricted agreements folder when it is set up (never blocks issuing).
+  await enqueueDocumentSync(stored.documentVersionId, "agreements", {
+    docref: `${AGREEMENT_TYPE_LABELS[offer.agreement_type]} v${nextNo}`,
+    period: today.toISOString().slice(0, 7),
+    agreementType: AGREEMENT_TYPE_LABELS[offer.agreement_type],
+  });
+
   // 5. Tell them in the app (the link and the PDF go in the email).
   await notifyUser(offer.employee_id, {
     kind: "agreement_issued",
@@ -428,7 +436,16 @@ export async function respondToOfferWith(client: Db, offerId: string, versionId:
  */
 export async function attachSignedCopyWith(client: Db, offerId: string, documentVersionId: string): Promise<ActionResult> {
   const { error } = await client.rpc("attach_signed_copy", { p_offer_id: offerId, p_version_id: documentVersionId });
-  if (!error) return { ok: true };
+  if (!error) {
+    const { data: o } = await client.from("offer_letters").select("agreement_type").eq("id", offerId).maybeSingle();
+    const label = o ? AGREEMENT_TYPE_LABELS[o.agreement_type] : "Agreement";
+    await enqueueDocumentSync(documentVersionId, "agreements", {
+      docref: `${label} signed`,
+      period: new Date().toISOString().slice(0, 7),
+      agreementType: label,
+    });
+    return { ok: true };
+  }
   if (error.code === "P0001" || error.code === "22023") return { ok: false, error: error.message };
   if (error.code !== "42501") console.error("Could not attach the signed copy:", error);
   return { ok: false, error: error.code === "42501" ? "You can't add a signed copy to this agreement." : GENERIC_ERROR };

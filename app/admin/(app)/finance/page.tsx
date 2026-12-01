@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PaymentHistory } from "@/components/finance/payment-history";
 import { InvoiceRegister, type RegisterRow } from "@/components/finance/invoice-register";
 import { requireAdmin } from "@/lib/auth/guards";
 import { formatMoney } from "@/lib/finance/fees";
 import { INVOICE_STATUS_LABELS, type InvoiceStatus } from "@/lib/finance/invoices";
+import { HISTORY_SELECT, toHistory } from "@/lib/finance/payments";
 import { MONTH_RE } from "@/lib/finance/statement";
 import { createServerSupabase } from "@/lib/supabase/server";
 
@@ -37,7 +39,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       {tab === "overview" ? <Overview db={db} /> : null}
       {tab === "invoices" ? <Invoices db={db} p={p} /> : null}
       {tab === "outstanding" ? <Outstanding db={db} /> : null}
-      {tab === "payments" ? <p className="text-sm text-muted-foreground">No payments recorded yet.</p> : null}
+      {tab === "payments" ? <Payments db={db} /> : null}
     </div>
   );
 }
@@ -120,4 +122,16 @@ async function Outstanding({ db }: { db: Db }) {
     .order("due_date");
   if (error) throw new Error(`Could not load invoices: ${error.message}`);
   return <InvoiceRegister rows={(data as unknown as Raw[]).map(toRow)} tab="outstanding" showOutstanding />;
+}
+
+async function Payments({ db }: { db: Db }) {
+  const { data, error } = await db
+    .from("invoices")
+    .select(HISTORY_SELECT.replace("payments(", "payments!inner("))
+    .order("submitted_at", { ascending: false })
+    .limit(200);
+  if (error) throw new Error(`Could not load payments: ${error.message}`);
+  const rows = toHistory(data);
+  if (!rows.length) return <p className="text-sm text-muted-foreground">No payments recorded yet.</p>;
+  return <PaymentHistory invoices={rows} mode="admin" />;
 }

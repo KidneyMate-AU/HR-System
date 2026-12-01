@@ -68,7 +68,23 @@ Not covered by an automated test in Phase 3: the 30-second refresh of the live a
 
 Not covered by an automated test in Phase 4: uploading an attachment through the browser (task, request or work update; the signed-upload actions need a request context, so the integration test checks the row-level access they rely on), the Drive Picker, and real Google or Resend delivery.
 
-## Phase 5 — Reporting and deployment
+## Phase 5 — Contractor management & finance
+
+- [x] Contractor profiles, encrypted bank details with admin approval, Legal entity & billing settings (`supabase/tests/014_phase5_profiles.sql`).
+- [x] Effective-dated service fees and `service_statement()`; C§10 values pinned: BDT 25,000/160 h = 156.25/h, 160 h = 25,000.00, 150 h = 23,437.50, 120 h = 18,750.00 (`supabase/tests/015_phase5_fees.sql`).
+- [x] Monthly service statement screens (`tests/integration/statement.test.ts`, `e2e/phase5-finance.spec.ts`).
+- [x] Agreements on the offer-letter pipeline: 9 placeholder templates, PDF checksum, accept/decline/signed copy (`supabase/tests/016_phase5_agreements.sql`, `e2e/phase5-agreements.spec.ts`).
+- [x] Compliance checklist, organisation assessments, IP contribution and access registers (`supabase/tests/017_phase5_registers.sql`).
+- [x] Request Payment, frozen Service Invoices, admin review (`supabase/tests/018_phase5_invoices.sql`, `e2e/phase5-finance.spec.ts`).
+- [x] Payment recording, Payment Confirmations, contractor acknowledgement (`supabase/tests/019_phase5_payments.sql`).
+- [x] Finance reports, CSV exports, retention flags (`supabase/tests/020_phase5_reports.sql`).
+- [x] Restricted Drive archiving (`supabase/tests/021_phase5_drive.sql`, `tests/integration/drive-finance-sync.test.ts`, fake Drive client only).
+
+**Owner inputs still needed:** legal entity details (legal name, registered address and country, signatory; ABN/ACN/GST if applicable), reviewed wording for the 8 contractor agreement templates (seeded as placeholders marked "review with your adviser"), Google OAuth credentials and the three restricted Drive folders.
+
+**Not verified live:** Google Drive and email delivery (no credentials). Compliance tracking is not legal advice.
+
+## Phase 6 — Reporting and deployment
 
 - [ ] Admin dashboard
 - [ ] Workforce reports

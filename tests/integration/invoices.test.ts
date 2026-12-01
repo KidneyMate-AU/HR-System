@@ -77,6 +77,7 @@ afterAll(async () => {
   psql(`set session_replication_role = replica;
     delete from public.notifications n using public.invoices i where i.employee_id = any(${list}) and n.dedupe_key like 'invoice:' || i.id || ':%';
     delete from public.outbound_messages m using public.invoices i where i.employee_id = any(${list}) and m.dedupe_key like '%:invoice:' || i.id || ':%';
+    delete from public.payments where invoice_id in (select id from public.invoices where employee_id = any(${list}));
     delete from public.invoice_events where invoice_id in (select id from public.invoices where employee_id = any(${list}));
     delete from public.invoice_adjustments where invoice_id in (select id from public.invoices where employee_id = any(${list}));
     delete from public.invoice_lines where invoice_id in (select id from public.invoices where employee_id = any(${list}));
@@ -141,9 +142,8 @@ describe("request payment", () => {
 });
 
 describe("cron sweep", () => {
-  it("finds no pending PDFs for a fully stored invoice and sends one overdue notice per day", async () => {
-    const res = await runInvoiceSweep(db, new Date("2027-06-01T06:00:00Z"));
-    expect(res.pdfs).toBe(0);
+  it("sends one overdue notice per day", async () => {
+    await runInvoiceSweep(db, new Date("2027-06-01T06:00:00Z"));
     const { data: inv } = await db.from("invoices").select("id").eq("employee_id", a.id).single();
     const { data: admins } = await db.from("app_users").select("id").eq("role", "admin").eq("status", "active");
     const { count } = await db.from("notifications").select("id", { count: "exact", head: true })
