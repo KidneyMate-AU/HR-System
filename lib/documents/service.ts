@@ -47,7 +47,7 @@ export type PrepareResult = ActionResult & { uploadUrl?: string; token?: string;
 const bucketOf = (kind: PendingUpload["kind"]) => (kind === "document" ? DOCUMENT_BUCKET : AVATAR_BUCKET);
 
 /** Document types an employee may upload for themselves. */
-const EMPLOYEE_UPLOAD_TYPES: readonly string[] = ["resume", "other"];
+const EMPLOYEE_UPLOAD_TYPES: readonly string[] = ["resume", "other", "signed_agreement"];
 const isEmployeeUploadType = (type: string | undefined): boolean =>
   type !== undefined && EMPLOYEE_UPLOAD_TYPES.includes(type);
 

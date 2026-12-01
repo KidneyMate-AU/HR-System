@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ActionResult } from "@/lib/auth/actions";
 import type { Database } from "@/lib/database.types";
@@ -7,10 +8,14 @@ import { finalizeUpload, prepareUpload, type Actor } from "@/lib/documents/servi
 import { renderMergeFields } from "@/lib/email/merge";
 import { renderEmail } from "@/lib/email/templates";
 import { sendEmail } from "@/lib/email/send";
+import { notifyUser } from "@/lib/notifications/notify";
 import { getLogoDataUrlWith } from "@/lib/settings/logo-service";
+import { AGREEMENT_TYPE_LABELS, type AgreementType } from "./types";
 import { parseOfferMarkdown, type OfferBlock } from "./markdown";
 import {
   companyDetailsLines,
+  feeTermsForMerge,
+  type FeeTerms,
   mergeDraftBody,
   OFFER_MERGE_FIELDS,
   offerMergeValues,
@@ -21,6 +26,7 @@ import {
 import { renderOfferPdf } from "./pdf";
 
 type Db = SupabaseClient<Database>;
+
 
 export const GENERIC_ERROR = "Something went wrong. Please try again.";
 export const ANSWERED = "This offer has already been answered.";
@@ -45,9 +51,18 @@ export function previewOfferBody(bodyMd: string, values?: Record<string, string>
   return { blocks: parseOfferMarkdown(text), unknownFields };
 }
 
-type Context = { profile: OfferProfile; org: OrgSettingsRow };
+type Context = { profile: OfferProfile; org: OrgSettingsRow; fees: FeeTerms | null };
 
-async function loadContext(service: Db, employeeId: string): Promise<Context | null> {
+/** The org's calendar date (yyyy-mm-dd) for an instant, for picking the fee terms in effect. */
+function orgDate(d: Date, tz: string): string {
+  try {
+    return d.toLocaleDateString("en-CA", { timeZone: tz });
+  } catch {
+    return d.toISOString().slice(0, 10);
+  }
+}
+
+async function loadContext(service: Db, employeeId: string, today: Date): Promise<Context | null> {
   const { data, error } = await service
     .from("employees")
     .select("*, departments(id, name, archived_at), app_users!inner(full_name)")
@@ -65,13 +80,14 @@ async function loadContext(service: Db, employeeId: string): Promise<Context | n
       department: departments ? { id: departments.id, name: departments.name, archivedAt: departments.archived_at } : null,
     },
     org,
+    fees: await feeTermsForMerge(service, employeeId, orgDate(today, org.reporting_tz || "UTC")),
   };
 }
 
 /** Merge values for an offer, loaded for the employee (used by the editor preview too). */
 export async function offerValuesFor(service: Db, employeeId: string, today = new Date()) {
-  const ctx = await loadContext(service, employeeId);
-  return ctx ? offerMergeValues(ctx.profile, ctx.org, today) : null;
+  const ctx = await loadContext(service, employeeId, today);
+  return ctx ? offerMergeValues(ctx.profile, ctx.org, today, ctx.fees) : null;
 }
 
 const isAnswered = (error: { code?: string; message?: string } | null) =>
@@ -85,25 +101,36 @@ export async function createOfferDraftWith(
   employeeId: string,
   templateId?: string,
   today = new Date(),
+  agreementType: AgreementType = "offer_letter",
+  parentId?: string,
 ): Promise<CreateResult> {
   const { user, service } = deps;
-  const ctx = await loadContext(service, employeeId);
+  const ctx = await loadContext(service, employeeId, today);
   if (!ctx) return { ok: false, error: "That employee doesn't exist." };
 
-  const q = user.from("offer_letter_templates").select("body_md");
-  const { data: tpl, error: tplError } = await (templateId ? q.eq("id", templateId) : q.eq("is_default", true)).maybeSingle();
+  const q = user.from("offer_letter_templates").select("name, body_md, agreement_type");
+  const { data: tpl, error: tplError } = await (
+    templateId ? q.eq("id", templateId) : q.eq("is_default", true).eq("agreement_type", agreementType)
+  ).maybeSingle();
   if (tplError) {
     console.error("Could not load the offer template:", tplError);
     return { ok: false, error: GENERIC_ERROR };
   }
   if (!tpl) return { ok: false, error: "There's no offer template to start from. Add one in Settings." };
 
-  const body = mergeDraftBody(tpl.body_md, offerMergeValues(ctx.profile, ctx.org, today));
+  const body = mergeDraftBody(tpl.body_md, offerMergeValues(ctx.profile, ctx.org, today, ctx.fees));
   if (body.length > MAX_OFFER_CHARS) return { ok: false, error: TOO_LONG };
 
   const { data: offer, error } = await user
     .from("offer_letters")
-    .insert({ employee_id: employeeId, status: "draft", created_by: actor.id })
+    .insert({
+      employee_id: employeeId,
+      status: "draft",
+      created_by: actor.id,
+      agreement_type: tpl.agreement_type,
+      title: tpl.agreement_type === "offer_letter" ? null : tpl.name.slice(0, 120),
+      parent_id: parentId ?? null,
+    })
     .select("id")
     .single();
   if (error || !offer) {
@@ -174,6 +201,22 @@ async function discardStoredPdf(service: Db, stored: StoredPdf): Promise<void> {
   }
 }
 
+/** The legal-entity details as they stood when the agreement was issued. Contains no banking details. */
+function entitySnapshot(org: OrgSettingsRow) {
+  return {
+    trading_name: org.org_name,
+    legal_name: org.legal_name,
+    abn: org.abn,
+    acn: org.acn,
+    registered_address: org.company_address,
+    registered_country: org.registered_country,
+    gst_status: org.gst_status,
+    signatory_name: org.signatory_name,
+    signatory_title: org.signatory_title,
+    billing_email: org.billing_email,
+  };
+}
+
 async function employeeEmail(service: Db, employeeId: string): Promise<string | null> {
   const { data, error } = await service.auth.admin.getUserById(employeeId);
   if (error) {
@@ -192,12 +235,19 @@ export async function issueOfferWith(deps: OfferDeps, actor: Actor, offerId: str
 
   const { data: offer, error: oError } = await user
     .from("offer_letters")
-    .select("id, employee_id, status")
+    .select("id, employee_id, status, agreement_type, title")
     .eq("id", offerId)
     .maybeSingle();
   if (oError) return { ok: false, error: GENERIC_ERROR };
   if (!offer) return { ok: false, error: "That offer no longer exists." };
   if (offer.status === "accepted" || offer.status === "declined") return { ok: false, error: ANSWERED };
+
+  // Contractor agreements name the legal entity, so its details must be complete first. Preview stays allowed.
+  if (offer.agreement_type !== "offer_letter") {
+    const { data: blockers, error: bError } = await service.rpc("entity_issue_blockers");
+    if (bError) return { ok: false, error: GENERIC_ERROR };
+    if (blockers?.length) return { ok: false, error: `Complete Legal entity & billing before issuing: ${blockers.join(", ")}` };
+  }
 
   const { data: account, error: aError } = await service
     .from("app_users")
@@ -212,8 +262,10 @@ export async function issueOfferWith(deps: OfferDeps, actor: Actor, offerId: str
   if (dError) return { ok: false, error: GENERIC_ERROR };
   if (!draft) return { ok: false, error: "There's no draft to issue." };
 
-  const ctx = await loadContext(service, offer.employee_id);
+  const ctx = await loadContext(service, offer.employee_id, today);
   if (!ctx) return { ok: false, error: "That employee doesn't exist." };
+  const isOffer = offer.agreement_type === "offer_letter";
+  const docTitle = (offer.title ?? AGREEMENT_TYPE_LABELS[offer.agreement_type]).slice(0, 120);
 
   const { data: versions, error: vError } = await user
     .from("offer_letter_versions")
@@ -235,7 +287,7 @@ export async function issueOfferWith(deps: OfferDeps, actor: Actor, offerId: str
     previousVersionId = prev?.id ?? null;
   }
 
-  const body = renderOfferBody(draft.body_md, offerMergeValues(ctx.profile, ctx.org, today)).text;
+  const body = renderOfferBody(draft.body_md, offerMergeValues(ctx.profile, ctx.org, today, ctx.fees)).text;
   let pdf: Buffer;
   try {
     pdf = await renderOfferPdf(body, {
@@ -254,8 +306,8 @@ export async function issueOfferWith(deps: OfferDeps, actor: Actor, offerId: str
     kind: "document",
     employeeId: offer.employee_id,
     documentId,
-    type: "offer_letter",
-    title: "Offer letter",
+    type: isOffer ? "offer_letter" : offer.agreement_type === "nda" ? "nda" : "contractor_agreement",
+    title: docTitle,
     mimeType: "application/pdf",
     sizeBytes: pdf.length,
     fileName: "offer-letter.pdf",
@@ -290,6 +342,8 @@ export async function issueOfferWith(deps: OfferDeps, actor: Actor, offerId: str
       body_md: body,
       document_version_id: stored.documentVersionId,
       issued_by: actor.id,
+      checksum: createHash("sha256").update(pdf).digest("hex"),
+      entity_snapshot: entitySnapshot(ctx.org),
     })
     .select("id")
     .single();
@@ -324,20 +378,28 @@ export async function issueOfferWith(deps: OfferDeps, actor: Actor, offerId: str
     return { ok: false, error: isAnswered(upError2) ? ANSWERED : GENERIC_ERROR };
   }
 
-  // 5. Email it.
-  const link = `${deps.origin.replace(/\/+$/, "")}/profile#offer`;
+  // 5. Tell them in the app (the link and the PDF go in the email).
+  await notifyUser(offer.employee_id, {
+    kind: "agreement_issued",
+    title: isOffer ? "Offer letter issued" : "Agreement issued",
+    link: "/agreements",
+    dedupeKey: `agreement:${version.id}:issued`,
+  }).catch((e) => console.error("Could not notify about the issued agreement:", e));
+
+  // 6. Email it.
+  const link = `${deps.origin.replace(/\/+$/, "")}/agreements`;
   const to = await employeeEmail(service, offer.employee_id);
   if (!to) return { ok: true, delivery: { emailed: false, reason: "no_address", link } };
   const mail = await renderEmail("offer_letter_issued", {
     employee_name: ctx.profile.fullName,
     org_name: ctx.org.org_name,
-    job_title: ctx.profile.job_title,
+    job_title: isOffer ? ctx.profile.job_title : docTitle,
     offer_link: link,
   });
   const sent = await sendEmail({
     to,
     ...mail,
-    attachments: [{ filename: `Offer letter - ${ctx.profile.fullName.replace(/[\\/:*?"<>|\r\n]+/g, " ").trim()}.pdf`, content: pdf }],
+    attachments: [{ filename: `${docTitle} - ${ctx.profile.fullName.replace(/[\\/:*?"<>|\r\n]+/g, " ").trim()}.pdf`, content: pdf }],
   });
   if (sent.sent) return { ok: true, delivery: { emailed: true } };
   return { ok: true, delivery: { emailed: false, reason: sent.reason, link } };
@@ -352,6 +414,19 @@ export async function respondToOfferWith(client: Db, offerId: string, versionId:
   return { ok: false, error: error.code === "42501" ? "You can't respond to this offer." : GENERIC_ERROR };
 }
 
+/**
+ * Links an uploaded signed copy (a `signed_agreement` document version, already stored through the
+ * documents prepare/finalize flow) to the agreement. The database allows the owner or an admin, and
+ * only while the agreement is issued or accepted. The copy never changes what was agreed.
+ */
+export async function attachSignedCopyWith(client: Db, offerId: string, documentVersionId: string): Promise<ActionResult> {
+  const { error } = await client.rpc("attach_signed_copy", { p_offer_id: offerId, p_version_id: documentVersionId });
+  if (!error) return { ok: true };
+  if (error.code === "P0001" || error.code === "22023") return { ok: false, error: error.message };
+  if (error.code !== "42501") console.error("Could not attach the signed copy:", error);
+  return { ok: false, error: error.code === "42501" ? "You can't add a signed copy to this agreement." : GENERIC_ERROR };
+}
+
 // --- Templates (Settings) ---------------------------------------------------------------------
 
 function unknownFieldMessage(bodyMd: string): string | null {
@@ -360,7 +435,13 @@ function unknownFieldMessage(bodyMd: string): string | null {
   return `Unknown field {{${unknownFields[0]}}}. Available: ${OFFER_MERGE_FIELDS.map((f) => `{{${f}}}`).join(", ")}`;
 }
 
-export async function saveOfferTemplateWith(db: Db, id: string | null, name: string, bodyMd: string): Promise<ActionResult> {
+export async function saveOfferTemplateWith(
+  db: Db,
+  id: string | null,
+  name: string,
+  bodyMd: string,
+  agreementType: AgreementType = "offer_letter",
+): Promise<ActionResult> {
   const n = typeof name === "string" ? name.trim() : "";
   if (n.length < 1 || n.length > 120) return { ok: false, error: "Name must be 1 to 120 characters." };
   if (typeof bodyMd !== "string" || bodyMd.trim().length < 1 || bodyMd.length > MAX_OFFER_CHARS) {
@@ -370,7 +451,7 @@ export async function saveOfferTemplateWith(db: Db, id: string | null, name: str
   if (unknown) return { ok: false, error: unknown };
 
   if (id === null) {
-    const { error } = await db.from("offer_letter_templates").insert({ name: n, body_md: bodyMd });
+    const { error } = await db.from("offer_letter_templates").insert({ name: n, body_md: bodyMd, agreement_type: agreementType });
     if (error) return templateError(error);
     return { ok: true };
   }
@@ -386,13 +467,17 @@ function templateError(error: { code?: string }): ActionResult {
   return { ok: false, error: GENERIC_ERROR };
 }
 
-/** Makes one template the default. Only one may be, so the old default is cleared first and put back on failure. */
+/** Makes one template the default for its agreement type. Only one may be, so the old default is cleared first and put back on failure. */
 export async function setDefaultOfferTemplateWith(db: Db, id: string): Promise<ActionResult> {
-  const { data: target, error: tError } = await db.from("offer_letter_templates").select("id").eq("id", id).maybeSingle();
+  const { data: target, error: tError } = await db.from("offer_letter_templates").select("id, agreement_type").eq("id", id).maybeSingle();
   if (tError) return { ok: false, error: GENERIC_ERROR };
   if (!target) return { ok: false, error: "That template no longer exists." };
 
-  const { data: current } = await db.from("offer_letter_templates").select("id").eq("is_default", true);
+  const { data: current } = await db
+    .from("offer_letter_templates")
+    .select("id")
+    .eq("is_default", true)
+    .eq("agreement_type", target.agreement_type);
   const previous = (current ?? []).map((t) => t.id).filter((x) => x !== id);
   if (previous.length) {
     const { error } = await db.from("offer_letter_templates").update({ is_default: false }).in("id", previous);

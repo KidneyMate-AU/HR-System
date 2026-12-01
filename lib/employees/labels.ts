@@ -32,4 +32,11 @@ export const DOCUMENT_TYPE_LABELS: Record<Enums["document_type"], string> = {
   nda: "NDA",
   identification: "Identification",
   other: "Other",
+  signed_agreement: "Signed agreement",
+  invoice: "Service invoice",
+  service_statement: "Service statement",
+  payment_confirmation: "Payment confirmation",
+  transfer_receipt: "Transfer receipt",
+  compliance_evidence: "Compliance evidence",
+  reimbursement_receipt: "Reimbursement receipt",
 };

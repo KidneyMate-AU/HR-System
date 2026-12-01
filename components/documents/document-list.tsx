@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { formatDate } from "@/components/documents/format";
-import { UploadDialog } from "@/components/documents/upload-dialog";
+import { isUploadType, UploadDialog } from "@/components/documents/upload-dialog";
 import { VersionHistory } from "@/components/documents/version-history";
 import { setDocumentVisibility } from "@/lib/documents/actions";
 import type { DocumentRow } from "@/lib/documents/queries";
@@ -71,7 +71,7 @@ function DocumentItem({ doc, mode, employeeId, displayTz }: { doc: DocumentRow }
         ) : null}
         {mode === "admin" ? (
           <>
-            {doc.type !== "offer_letter" ? (
+            {isUploadType(doc.type) ? (
               <UploadDialog
                 employeeId={employeeId}
                 triggerLabel="Upload new version"

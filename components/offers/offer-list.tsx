@@ -2,28 +2,33 @@
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { OfferStatusBadge } from "@/components/offers/offer-status-badge";
 import { formatDateTime } from "@/components/offers/format";
 import { Button } from "@/components/ui/button";
 import type { createOfferDraft } from "@/lib/offers/actions";
 import type { OfferRow } from "@/lib/offers/queries";
+import { AGREEMENT_TYPE_LABELS, type AgreementType } from "@/lib/offers/types";
 
 type Props = {
   employeeId: string;
   offers: OfferRow[];
   displayTz: string;
   createAction: typeof createOfferDraft;
+  heading?: string;
+  /** Contractors start from the contractor agreement, everyone else from an offer letter. */
+  defaultType?: AgreementType;
 };
 
-export function OfferList({ employeeId, offers, displayTz, createAction }: Props) {
+export function OfferList({ employeeId, offers, displayTz, createAction, heading = "Offer letters", defaultType = "offer_letter" }: Props) {
+  const [type, setType] = useState<AgreementType>(defaultType);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
   function create() {
     startTransition(async () => {
-      const res = await createAction(employeeId);
+      const res = await createAction(employeeId, undefined, type);
       if (res.ok && res.offerId) router.push(`/employees/${employeeId}/offers/${res.offerId}`);
       else if (!res.ok) toast.error(res.error);
     });
@@ -31,14 +36,29 @@ export function OfferList({ employeeId, offers, displayTz, createAction }: Props
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-medium">Offer letters</h2>
-        <Button type="button" onClick={create} disabled={pending}>
-          New offer
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-sm font-medium">{heading}</h2>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <select
+            aria-label="Agreement type"
+            value={type}
+            disabled={pending}
+            onChange={(e) => setType(e.target.value as AgreementType)}
+            className="h-8 min-w-0 max-w-full rounded-lg border border-input bg-transparent px-2 text-sm"
+          >
+            {(Object.keys(AGREEMENT_TYPE_LABELS) as AgreementType[]).map((t) => (
+              <option key={t} value={t}>
+                {AGREEMENT_TYPE_LABELS[t]}
+              </option>
+            ))}
+          </select>
+          <Button type="button" onClick={create} disabled={pending}>
+            New offer
+          </Button>
+        </div>
       </div>
       {offers.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No offers yet.</p>
+        <p className="text-sm text-muted-foreground">Nothing here yet.</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {offers.map((o) => (
@@ -46,6 +66,7 @@ export function OfferList({ employeeId, offers, displayTz, createAction }: Props
               <div className="flex min-w-0 flex-col gap-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <OfferStatusBadge status={o.status} />
+                  <span className="text-sm">{o.title ?? AGREEMENT_TYPE_LABELS[o.agreementType]}</span>
                   <span className="text-sm font-medium">
                     {o.currentVersionNo ? `Version ${o.currentVersionNo}` : "Not issued yet"}
                   </span>

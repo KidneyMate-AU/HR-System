@@ -3,14 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionResult } from "@/lib/auth/actions";
-import { requireAdmin, requireEmployee } from "@/lib/auth/guards";
+import { getCurrentAppUser, requireAdmin, requireEmployee } from "@/lib/auth/guards";
 import { requireEnv } from "@/lib/supabase/env";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { createServerSupabase } from "@/lib/supabase/server";
 import type { OfferBlock } from "./markdown";
 import { renderOfferPdf } from "./pdf";
 import { companyDetailsLines, renderOfferBody } from "./merge-values";
+import { AGREEMENT_TYPE_LABELS, type AgreementType } from "./types";
+import { activeAdminIds, notifyEach } from "@/lib/notifications/events";
 import {
+  attachSignedCopyWith,
   createOfferDraftWith,
   GENERIC_ERROR,
   issueOfferWith,
@@ -38,12 +41,22 @@ async function adminDeps() {
   };
 }
 
-export async function createOfferDraft(employeeId: string, templateId?: string): Promise<ActionResult & { offerId?: string }> {
+export async function createOfferDraft(
+  employeeId: string,
+  templateId?: string,
+  agreementType: AgreementType = "offer_letter",
+  parentId?: string,
+): Promise<ActionResult & { offerId?: string }> {
   const { actor, deps } = await adminDeps();
-  if (!uuid.safeParse(employeeId).success || (templateId !== undefined && !uuid.safeParse(templateId).success)) {
+  if (
+    !uuid.safeParse(employeeId).success ||
+    (templateId !== undefined && !uuid.safeParse(templateId).success) ||
+    !(agreementType in AGREEMENT_TYPE_LABELS) ||
+    (parentId !== undefined && !uuid.safeParse(parentId).success)
+  ) {
     return { ok: false, error: GENERIC_ERROR };
   }
-  const res = await createOfferDraftWith(deps, actor, employeeId, templateId);
+  const res = await createOfferDraftWith(deps, actor, employeeId, templateId, new Date(), agreementType, parentId);
   if (res.ok) revalidatePath("/", "layout");
   return res;
 }
@@ -106,19 +119,54 @@ export async function issueOffer(
 }
 
 export async function respondToOffer(offerId: string, versionId: string, accept: boolean): Promise<ActionResult> {
-  await requireEmployee();
+  const me = await requireEmployee();
   if (!uuid.safeParse(offerId).success || !uuid.safeParse(versionId).success || typeof accept !== "boolean") {
     return { ok: false, error: GENERIC_ERROR };
   }
   const res = await respondToOfferWith(await createServerSupabase(), offerId, versionId, accept);
+  if (res.ok) {
+    await notifyEach(await activeAdminIds(), {
+      kind: `agreement_${accept ? "accepted" : "declined"}`,
+      title: accept ? "Agreement accepted" : "Agreement declined",
+      link: `/employees/${me.id}?tab=offers`,
+      dedupeKey: `agreement:${versionId}:${accept ? "accepted" : "declined"}`,
+    });
+  }
   revalidatePath("/", "layout");
   return res;
 }
 
-export async function saveOfferTemplate(id: string | null, name: string, bodyMd: string): Promise<ActionResult> {
+/** Links an already-uploaded signed copy (type signed_agreement) to the agreement. Owner or admin only. */
+export async function uploadSignedCopy(offerId: string, documentVersionId: string): Promise<ActionResult> {
+  const user = await getCurrentAppUser();
+  if (!user) return { ok: false, error: GENERIC_ERROR };
+  if (user.role === "admin") await requireAdmin();
+  else await requireEmployee();
+  if (!uuid.safeParse(offerId).success || !uuid.safeParse(documentVersionId).success) return { ok: false, error: GENERIC_ERROR };
+  const supabase = await createServerSupabase();
+  const res = await attachSignedCopyWith(supabase, offerId, documentVersionId);
+  if (res.ok) {
+    const { data } = await supabase.from("offer_letters").select("current_version_id, employee_id").eq("id", offerId).maybeSingle();
+    await notifyEach(await activeAdminIds(), {
+      kind: "agreement_signed_copy",
+      title: "Signed copy uploaded",
+      link: `/employees/${data?.employee_id ?? ""}?tab=offers`,
+      dedupeKey: `agreement:${data?.current_version_id ?? offerId}:signed_copy:${documentVersionId}`,
+    });
+    revalidatePath("/", "layout");
+  }
+  return res;
+}
+
+export async function saveOfferTemplate(
+  id: string | null,
+  name: string,
+  bodyMd: string,
+  agreementType: AgreementType = "offer_letter",
+): Promise<ActionResult> {
   const { deps } = await adminDeps();
-  if (id !== null && !uuid.safeParse(id).success) return { ok: false, error: GENERIC_ERROR };
-  const res = await saveOfferTemplateWith(deps.user, id, name, bodyMd);
+  if ((id !== null && !uuid.safeParse(id).success) || !(agreementType in AGREEMENT_TYPE_LABELS)) return { ok: false, error: GENERIC_ERROR };
+  const res = await saveOfferTemplateWith(deps.user, id, name, bodyMd, agreementType);
   if (res.ok) revalidatePath("/settings");
   return res;
 }

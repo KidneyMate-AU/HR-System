@@ -189,7 +189,14 @@ export default async function EmployeeProfilePage({
           <DocumentList documents={documents} mode="admin" employeeId={employee.id} displayTz={admin.displayTz} />
         </TabsContent>
         <TabsContent value="offers" className="max-w-3xl pt-2">
-          <OfferList employeeId={employee.id} offers={offers} displayTz={admin.displayTz} createAction={createOfferDraft} />
+          <OfferList
+            employeeId={employee.id}
+            offers={offers}
+            displayTz={admin.displayTz}
+            createAction={createOfferDraft}
+            heading={terms(employee.engagement_type).offerPlural}
+            defaultType={employee.engagement_type === "contractor" ? "independent_contractor_agreement" : "offer_letter"}
+          />
         </TabsContent>
         <TabsContent value="account" className="pt-2">
           <AccountPanel

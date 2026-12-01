@@ -1070,6 +1070,7 @@ export type Database = {
       }
       offer_letter_templates: {
         Row: {
+          agreement_type: Database["public"]["Enums"]["agreement_type"]
           body_md: string
           created_at: string
           id: string
@@ -1078,6 +1079,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          agreement_type?: Database["public"]["Enums"]["agreement_type"]
           body_md: string
           created_at?: string
           id?: string
@@ -1086,6 +1088,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          agreement_type?: Database["public"]["Enums"]["agreement_type"]
           body_md?: string
           created_at?: string
           id?: string
@@ -1098,7 +1101,9 @@ export type Database = {
       offer_letter_versions: {
         Row: {
           body_md: string
+          checksum: string | null
           document_version_id: string
+          entity_snapshot: Json | null
           id: string
           issued_at: string
           issued_by: string
@@ -1107,7 +1112,9 @@ export type Database = {
         }
         Insert: {
           body_md: string
+          checksum?: string | null
           document_version_id: string
+          entity_snapshot?: Json | null
           id?: string
           issued_at?: string
           issued_by: string
@@ -1116,7 +1123,9 @@ export type Database = {
         }
         Update: {
           body_md?: string
+          checksum?: string | null
           document_version_id?: string
+          entity_snapshot?: Json | null
           id?: string
           issued_at?: string
           issued_by?: string
@@ -1142,36 +1151,48 @@ export type Database = {
       }
       offer_letters: {
         Row: {
+          agreement_type: Database["public"]["Enums"]["agreement_type"]
           created_at: string
           created_by: string
           current_version_id: string | null
           employee_id: string
           id: string
+          parent_id: string | null
           responded_at: string | null
           responded_version_id: string | null
+          signed_document_version_id: string | null
           status: Database["public"]["Enums"]["offer_status"]
+          title: string | null
           updated_at: string
         }
         Insert: {
+          agreement_type?: Database["public"]["Enums"]["agreement_type"]
           created_at?: string
           created_by: string
           current_version_id?: string | null
           employee_id: string
           id?: string
+          parent_id?: string | null
           responded_at?: string | null
           responded_version_id?: string | null
+          signed_document_version_id?: string | null
           status?: Database["public"]["Enums"]["offer_status"]
+          title?: string | null
           updated_at?: string
         }
         Update: {
+          agreement_type?: Database["public"]["Enums"]["agreement_type"]
           created_at?: string
           created_by?: string
           current_version_id?: string | null
           employee_id?: string
           id?: string
+          parent_id?: string | null
           responded_at?: string | null
           responded_version_id?: string | null
+          signed_document_version_id?: string | null
           status?: Database["public"]["Enums"]["offer_status"]
+          title?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -1190,11 +1211,25 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "offer_letters_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "offer_letters"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "offer_letters_responded_version_fkey"
             columns: ["id", "responded_version_id"]
             isOneToOne: false
             referencedRelation: "offer_letter_versions"
             referencedColumns: ["offer_id", "id"]
+          },
+          {
+            foreignKeyName: "offer_letters_signed_document_version_id_fkey"
+            columns: ["signed_document_version_id"]
+            isOneToOne: false
+            referencedRelation: "employee_document_versions"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -1923,6 +1958,10 @@ export type Database = {
         Args: { p_employee: string; p_date: string }
         Returns: undefined
       }
+      attach_signed_copy: {
+        Args: { p_offer_id: string; p_version_id: string }
+        Returns: undefined
+      }
       attendance_correct: {
         Args: {
           p_shift_id: string
@@ -2161,6 +2200,17 @@ export type Database = {
         | "active"
         | "suspended"
         | "archived"
+      agreement_type:
+        | "offer_letter"
+        | "independent_contractor_agreement"
+        | "statement_of_work"
+        | "ip_assignment"
+        | "nda"
+        | "information_security_agreement"
+        | "contractor_information_declaration"
+        | "agreement_variation"
+        | "termination_notice"
+        | "comprehensive_service_agreement"
       attendance_day_status:
         | "in_progress"
         | "pending_review"
@@ -2183,6 +2233,13 @@ export type Database = {
         | "nda"
         | "identification"
         | "other"
+        | "signed_agreement"
+        | "invoice"
+        | "service_statement"
+        | "payment_confirmation"
+        | "transfer_receipt"
+        | "compliance_evidence"
+        | "reimbursement_receipt"
       drive_status: "not_configured" | "queued" | "synced" | "failed"
       employee_request_status:
         | "open"
@@ -2346,6 +2403,18 @@ export const Constants = {
         "suspended",
         "archived",
       ],
+      agreement_type: [
+        "offer_letter",
+        "independent_contractor_agreement",
+        "statement_of_work",
+        "ip_assignment",
+        "nda",
+        "information_security_agreement",
+        "contractor_information_declaration",
+        "agreement_variation",
+        "termination_notice",
+        "comprehensive_service_agreement",
+      ],
       attendance_day_status: [
         "in_progress",
         "pending_review",
@@ -2370,6 +2439,13 @@ export const Constants = {
         "nda",
         "identification",
         "other",
+        "signed_agreement",
+        "invoice",
+        "service_statement",
+        "payment_confirmation",
+        "transfer_receipt",
+        "compliance_evidence",
+        "reimbursement_receipt",
       ],
       drive_status: ["not_configured", "queued", "synced", "failed"],
       employee_request_status: [

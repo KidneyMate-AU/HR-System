@@ -46,7 +46,7 @@ export default async function AdminSettingsPage({
     supabase.from("org_settings").select("*").maybeSingle(),
     supabase.from("departments").select("id, name, archived_at").order("name"),
     supabase.from("email_templates").select("key, subject, body_md"),
-    supabase.from("offer_letter_templates").select("id, name, body_md, is_default").order("name"),
+    supabase.from("offer_letter_templates").select("id, name, body_md, is_default, agreement_type").order("name"),
     supabase.rpc("entity_issue_blockers"),
   ]);
   const stored = new Map((templateRows.data ?? []).map((r) => [r.key, r]));
@@ -126,7 +126,7 @@ export default async function AdminSettingsPage({
               updateAction={updateEmailTemplate}
               resetAction={resetEmailTemplate}
               offer={{
-                templates: (offerRows.data ?? []).map((r) => ({ id: r.id, name: r.name, bodyMd: r.body_md, isDefault: r.is_default })),
+                templates: (offerRows.data ?? []).map((r) => ({ id: r.id, name: r.name, bodyMd: r.body_md, isDefault: r.is_default, agreementType: r.agreement_type })),
                 fields: OFFER_MERGE_FIELDS,
                 saveAction: saveOfferTemplate,
                 setDefaultAction: setDefaultOfferTemplate,
