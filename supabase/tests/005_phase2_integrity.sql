@@ -27,11 +27,11 @@ values ('00000000-0000-4000-b000-0000000000a1', '00000000-0000-4000-b000-0000000
 insert into public.offer_letters (id, employee_id, status, created_by)
 values ('00000000-0000-4000-b000-0000000000fa', :'a', 'draft', :'adm'),
        ('00000000-0000-4000-b000-0000000000fb', :'a', 'draft', :'adm');
-insert into public.offer_letter_versions (id, offer_id, version_no, body_md, document_version_id, issued_by)
+insert into public.offer_letter_versions (id, offer_id, version_no, body_md, document_version_id, issued_by, checksum)
 values ('00000000-0000-4000-b000-0000000001a1', '00000000-0000-4000-b000-0000000000fa', 1, '# Offer v1',
-        '00000000-0000-4000-b000-0000000000a1', :'adm'),
+        '00000000-0000-4000-b000-0000000000a1', :'adm', 'test-checksum'),
        ('00000000-0000-4000-b000-0000000001b1', '00000000-0000-4000-b000-0000000000fb', 1, '# Other offer v1',
-        '00000000-0000-4000-b000-0000000000a1', :'adm');
+        '00000000-0000-4000-b000-0000000000a1', :'adm', 'test-checksum');
 update public.offer_letters set status = 'issued', current_version_id = '00000000-0000-4000-b000-0000000001a1'
  where id = '00000000-0000-4000-b000-0000000000fa';
 insert into public.offer_letter_drafts (offer_id, body_md, updated_by)

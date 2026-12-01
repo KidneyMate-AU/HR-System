@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { History } from "@/components/work-updates/history";
 import { WorkUpdateForm } from "@/components/work-updates/work-update-form";
 import { requireEmployee } from "@/lib/auth/guards";
@@ -15,6 +16,7 @@ export default async function StaffWorkUpdatesPage({ searchParams }: { searchPar
   const { date } = await searchParams;
   const workDate = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : today;
 
+  const { data: emp } = await supabase.from("employees").select("engagement_type").eq("id", user.id).maybeSingle();
   const [{ data: u }, { data: recent }, { data: open }] = await Promise.all([
     supabase
       .from("work_updates")
@@ -65,6 +67,11 @@ export default async function StaffWorkUpdatesPage({ searchParams }: { searchPar
             : null
         }
       />
+      {u && emp?.engagement_type === "contractor" ? (
+        <Link className="w-fit text-sm underline-offset-4 hover:underline" href={`/profile?ip=${u.id}#compliance`}>
+          Add to IP register
+        </Link>
+      ) : null}
       <History
         recent={(recent ?? []).map((r) => ({ workDate: r.work_date, status: r.status }))}
         revisions={(u?.work_update_revisions ?? [])

@@ -301,10 +301,10 @@ describe("offer templates", () => {
     expect(!unknown.ok && unknown.error).toContain("{{nope}}");
     expect((await saveOfferTemplateWith(db, row!.id, name, "# Updated")).ok).toBe(true);
 
-    const { data: before } = await db.from("offer_letter_templates").select("id").eq("is_default", true).single();
+    const { data: before } = await db.from("offer_letter_templates").select("id").eq("is_default", true).eq("agreement_type", "offer_letter").single();
     try {
       expect((await setDefaultOfferTemplateWith(db, row!.id)).ok).toBe(true);
-      const { data: defaults } = await db.from("offer_letter_templates").select("id").eq("is_default", true);
+      const { data: defaults } = await db.from("offer_letter_templates").select("id").eq("is_default", true).eq("agreement_type", "offer_letter");
       expect(defaults!.map((d) => d.id)).toEqual([row!.id]);
     } finally {
       await setDefaultOfferTemplateWith(db, before!.id);

@@ -45,9 +45,9 @@ values ('00000000-0000-4000-a000-0000000000a2', '00000000-0000-4000-a000-0000000
 insert into public.offer_letters (id, employee_id, status, created_by)
 values ('00000000-0000-4000-a000-0000000000fa', :'a', 'draft', :'adm'),
        ('00000000-0000-4000-a000-0000000000fb', :'b', 'draft', :'adm');
-insert into public.offer_letter_versions (id, offer_id, version_no, body_md, document_version_id, issued_by)
+insert into public.offer_letter_versions (id, offer_id, version_no, body_md, document_version_id, issued_by, checksum)
 values ('00000000-0000-4000-a000-0000000001b1', '00000000-0000-4000-a000-0000000000fb', 1, '# Offer B',
-        '00000000-0000-4000-a000-0000000000b2', :'adm');
+        '00000000-0000-4000-a000-0000000000b2', :'adm', 'test-checksum');
 update public.offer_letters set status = 'issued', current_version_id = '00000000-0000-4000-a000-0000000001b1'
  where id = '00000000-0000-4000-a000-0000000000fb';
 
@@ -59,7 +59,9 @@ select enum_has_labels('public', 'employment_type',
 select enum_has_labels('public', 'compensation_period', array['hourly', 'monthly', 'annual'],
   'compensation_period labels');
 select enum_has_labels('public', 'document_type',
-  array['resume', 'offer_letter', 'employment_agreement', 'contractor_agreement', 'nda', 'identification', 'other'],
+  array['resume', 'offer_letter', 'employment_agreement', 'contractor_agreement', 'nda', 'identification', 'other',
+         'signed_agreement', 'invoice', 'service_statement', 'payment_confirmation', 'transfer_receipt',
+         'compliance_evidence', 'reimbursement_receipt'],
   'document_type labels');
 select enum_has_labels('public', 'offer_status', array['draft', 'issued', 'accepted', 'declined'], 'offer_status labels');
 select enum_has_labels('public', 'token_kind', array['activation', 'password_reset'], 'token_kind labels');
@@ -92,8 +94,8 @@ select is(
 -- ---------------------------------------------------------------------------
 select is(
   (select array_agg(key order by key) from public.email_templates),
-  array['account_activation', 'offer_letter_issued', 'password_reset'],
-  'the three email templates are seeded');
+  array['account_activation', 'agreement_issued', 'offer_letter_issued', 'password_reset'],
+  'the four email templates are seeded');
 select is((select subject from public.email_templates where key = 'account_activation'),
   'Activate your {{org_name}} account', 'account_activation subject seeded verbatim');
 select is((select body_md from public.email_templates where key = 'password_reset'),
@@ -246,11 +248,11 @@ select tests.authenticate_as(:'a'::uuid);
 select is((select count(*) from public.offer_letters), 0::bigint, 'A cannot see their draft offer (or B''s)');
 select tests.clear_authentication();
 
-insert into public.offer_letter_versions (id, offer_id, version_no, body_md, document_version_id, issued_by)
+insert into public.offer_letter_versions (id, offer_id, version_no, body_md, document_version_id, issued_by, checksum)
 values ('00000000-0000-4000-a000-0000000001a1', '00000000-0000-4000-a000-0000000000fa', 1, '# Offer A v1',
-        '00000000-0000-4000-a000-0000000000a2', :'adm'),
+        '00000000-0000-4000-a000-0000000000a2', :'adm', 'test-checksum'),
        ('00000000-0000-4000-a000-0000000001a2', '00000000-0000-4000-a000-0000000000fa', 2, '# Offer A v2',
-        '00000000-0000-4000-a000-0000000000a3', :'adm');
+        '00000000-0000-4000-a000-0000000000a3', :'adm', 'test-checksum');
 update public.offer_letters set status = 'issued', current_version_id = '00000000-0000-4000-a000-0000000001a2'
  where id = '00000000-0000-4000-a000-0000000000fa';
 

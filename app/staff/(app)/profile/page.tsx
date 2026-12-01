@@ -2,23 +2,24 @@ import type { Metadata } from "next";
 import { DocumentList } from "@/components/documents/document-list";
 import { PaymentDetails } from "@/components/employees/bank-details-panel";
 import { requestBankChange } from "@/lib/finance/bank-actions";
-import { OfferResponse } from "@/components/offers/offer-response";
 import { PersonalDetailsForm } from "@/components/employees/personal-details-form";
 import { AvatarUpload } from "@/components/employees/avatar-upload";
 import { SignOutButton } from "@/components/shell/sign-out-button";
 import { TimezoneSelect } from "@/components/shell/timezone-select";
+import { AccessRegister } from "@/components/compliance/access-register";
+import { Checklist } from "@/components/compliance/checklist";
+import { IpRegister, type IpPrefill } from "@/components/compliance/ip-register";
+import { loadAccessRegister, loadChecklist, loadIpRegister } from "@/lib/compliance/queries";
 import { requireEmployee } from "@/lib/auth/guards";
 import { terms } from "@/lib/terms";
 import { listDocuments } from "@/lib/documents/queries";
-import { respondToOffer } from "@/lib/offers/actions";
-import { listOffersWith } from "@/lib/offers/queries";
 import { updateMyPersonalDetails } from "@/lib/employees/profile-actions";
 import { embeddedDepartmentName } from "@/lib/settings/department-name";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Profile" };
 
-export default async function StaffProfilePage() {
+export default async function StaffProfilePage({ searchParams }: { searchParams: Promise<{ ip?: string }> }) {
   const user = await requireEmployee();
   const supabase = await createServerSupabase();
   const { data: emp, error } = await supabase
@@ -30,11 +31,28 @@ export default async function StaffProfilePage() {
     .maybeSingle();
 
   const documents = await listDocuments(user.id);
-  // RLS hides drafts, so the newest row is the newest issued or answered offer.
-  const offer = (await listOffersWith(supabase, user.id))[0] ?? null;
 
   const bank =
     emp?.engagement_type === "contractor" ? ((await supabase.rpc("my_bank_details")).data?.[0] ?? null) : null;
+
+  const contractor = emp?.engagement_type === "contractor";
+  const [checklist, ipRows, accessRows] = contractor
+    ? await Promise.all([loadChecklist(user.id), loadIpRegister(user.id), loadAccessRegister(user.id)])
+    : [[], [], []];
+  // "Add to IP register" from a work update: pre-fill the date, summary and task link so nothing is typed twice.
+  const { ip } = await searchParams;
+  let prefill: IpPrefill | undefined;
+  if (contractor && ip && /^[0-9a-f-]{36}$/.test(ip)) {
+    const { data: wu } = await supabase
+      .from("work_updates")
+      .select("id, work_date, summary, work_update_tasks(task_id)")
+      .eq("id", ip)
+      .eq("employee_id", user.id)
+      .maybeSingle();
+    if (wu) {
+      prefill = { contributedOn: wu.work_date, description: wu.summary.slice(0, 2000), workUpdateId: wu.id, taskId: wu.work_update_tasks[0]?.task_id ?? null };
+    }
+  }
 
   const startDate = emp?.start_date
     ? new Date(`${emp.start_date}T00:00:00Z`).toLocaleDateString("en-AU", {
@@ -96,12 +114,14 @@ export default async function StaffProfilePage() {
           />
         </section>
       ) : null}
-      {offer ? (
-        <section id="offer" aria-labelledby="profile-offer" className="flex scroll-mt-4 flex-col gap-2">
-          <h2 id="profile-offer" className="text-sm font-medium">
-            {terms(emp?.engagement_type ?? "employee").offer}
-          </h2>
-          <OfferResponse offer={offer} displayTz={user.displayTz} respondAction={respondToOffer} />
+      {contractor ? (
+        <section id="compliance" aria-labelledby="profile-compliance" className="flex flex-col gap-3">
+          <h2 id="profile-compliance" className="text-sm font-medium">Compliance</h2>
+          <Checklist employeeId={user.id} rows={checklist} mode="staff" />
+          <h3 className="text-sm font-medium">IP contributions</h3>
+          <IpRegister employeeId={user.id} rows={ipRows} mode="staff" prefill={prefill} />
+          <h3 className="text-sm font-medium">Your access</h3>
+          <AccessRegister employeeId={user.id} rows={accessRows} mode="staff" />
         </section>
       ) : null}
       <section aria-labelledby="profile-documents" className="flex flex-col gap-2">

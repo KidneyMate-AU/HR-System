@@ -1,5 +1,5 @@
 import "server-only";
-import type { EmailTemplateKey } from "@/lib/email/templates";
+import type { EmailTemplateKey, SystemEmailKey } from "@/lib/email/templates";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 
 /**
@@ -13,7 +13,7 @@ export async function notifyUser(
     title: string;
     link?: string;
     dedupeKey: string;
-    email?: { templateKey: EmailTemplateKey; values: Record<string, string> };
+    email?: { templateKey: EmailTemplateKey | SystemEmailKey; values: Record<string, string> };
   },
 ): Promise<void> {
   const db = createAdminSupabase();

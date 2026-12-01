@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { runAttendanceSweep } from "@/lib/attendance/sweep";
 import { drainDriveJobs } from "@/lib/drive/sync";
+import { createAdminSupabase } from "@/lib/supabase/admin";
 import { drainOutbox } from "@/lib/outbox/drain";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +34,13 @@ async function tick(req: NextRequest) {
     attendance = await runAttendanceSweep();
   } catch (e) {
     console.error("Attendance sweep failed:", (e as Error).message);
+  }
+  try {
+    // Idempotent, so running it on every tick is the same as once a day.
+    const { error } = await createAdminSupabase().rpc("expire_compliance_items");
+    if (error) throw new Error(error.code ?? "error");
+  } catch (e) {
+    console.error("Compliance expiry sweep failed:", (e as Error).message);
   }
   return NextResponse.json({ outbox, drive, attendance });
 }

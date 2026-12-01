@@ -20,8 +20,19 @@ import { finalizeDocumentUpload, prepareDocumentUpload } from "@/lib/documents/a
 import { validateUpload } from "@/lib/documents/rules";
 import { DOCUMENT_TYPE_LABELS } from "@/lib/employees/labels";
 
-// Offer letters are created only by issuing an offer, never uploaded by hand.
-type DocumentType = Exclude<keyof typeof DOCUMENT_TYPE_LABELS, "offer_letter">;
+// Offer letters are created only by issuing an offer, and the finance types by their own flows;
+// none is offered here unless the caller asks for it by name.
+type DocumentType = Exclude<
+  keyof typeof DOCUMENT_TYPE_LABELS,
+  "offer_letter" | "invoice" | "service_statement" | "payment_confirmation" | "transfer_receipt" | "reimbursement_receipt"
+>;
+/** Whether a document of this type can be given new versions by hand. */
+export const isUploadType = (t: string): t is DocumentType =>
+  t !== "offer_letter" && !["invoice", "service_statement", "payment_confirmation", "transfer_receipt", "compliance_evidence", "reimbursement_receipt"].includes(t);
+const OWN_FLOW_TYPES: readonly string[] = [
+  "offer_letter", "signed_agreement", "invoice", "service_statement", "payment_confirmation",
+  "transfer_receipt", "compliance_evidence", "reimbursement_receipt",
+];
 
 type Props = {
   employeeId: string;
@@ -31,6 +42,8 @@ type Props = {
   existing?: { documentId: string; type: DocumentType; title: string };
   /** Limits the type choice; with one type the selector is hidden. */
   allowedTypes?: DocumentType[];
+  /** Runs after the file is stored, with the new version's id (e.g. to link it to an agreement). */
+  onUploaded?: (versionId: string) => Promise<{ ok: true } | { ok: false; error: string }>;
 };
 
 const ACCEPT = ".pdf,.docx,.png,.jpg,.jpeg";
@@ -41,9 +54,10 @@ export function UploadDialog({
   triggerVariant = "default",
   existing,
   allowedTypes,
+  onUploaded,
 }: Props) {
   const typeOptions = (Object.keys(DOCUMENT_TYPE_LABELS) as DocumentType[]).filter(
-    (t) => (t as string) !== "offer_letter" && (!allowedTypes || allowedTypes.includes(t)),
+    (t) => (allowedTypes ? allowedTypes.includes(t) : !OWN_FLOW_TYPES.includes(t)),
   );
   const initialType = existing?.type ?? typeOptions[0] ?? "resume";
   const router = useRouter();
@@ -99,6 +113,14 @@ export function UploadDialog({
         setError(done.error);
         setProgress(null);
         return;
+      }
+      if (onUploaded && done.versionId) {
+        const linked = await onUploaded(done.versionId);
+        if (!linked.ok) {
+          setError(linked.error);
+          setProgress(null);
+          return;
+        }
       }
       toast.success(existing ? "New version uploaded" : "Document uploaded");
       setOpen(false);

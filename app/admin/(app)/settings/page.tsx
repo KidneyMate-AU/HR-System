@@ -7,6 +7,8 @@ import { IntegrationsTab } from "@/components/settings/integrations-tab";
 import { LegalEntityForm } from "@/components/settings/legal-entity-form";
 import { LogoUpload } from "@/components/settings/logo-upload";
 import { OrganisationForm } from "@/components/settings/organisation-form";
+import { Assessments } from "@/components/compliance/assessments";
+import { loadAssessments } from "@/lib/compliance/queries";
 import { TemplatesTab, type EmailTemplateView } from "@/components/settings/templates-tab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { connectionStatus } from "@/lib/drive/connect";
@@ -31,6 +33,7 @@ const TEMPLATE_META: Record<EmailTemplateKey, { title: string; description: stri
   account_activation: { title: "Account activation", description: "Sent when a new employee account is created." },
   password_reset: { title: "Password reset", description: "Sent with an admin-issued password reset link." },
   offer_letter_issued: { title: "Offer issued", description: "Sent when an offer letter is issued to an employee." },
+  agreement_issued: { title: "Agreement issued", description: "Sent when a contractor agreement or other agreement is issued." },
 };
 
 export default async function AdminSettingsPage({
@@ -46,7 +49,7 @@ export default async function AdminSettingsPage({
     supabase.from("org_settings").select("*").maybeSingle(),
     supabase.from("departments").select("id, name, archived_at").order("name"),
     supabase.from("email_templates").select("key, subject, body_md"),
-    supabase.from("offer_letter_templates").select("id, name, body_md, is_default").order("name"),
+    supabase.from("offer_letter_templates").select("id, name, body_md, is_default, agreement_type").order("name"),
     supabase.rpc("entity_issue_blockers"),
   ]);
   const stored = new Map((templateRows.data ?? []).map((r) => [r.key, r]));
@@ -61,7 +64,7 @@ export default async function AdminSettingsPage({
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
-      <Tabs defaultValue={["departments", "templates", "integrations", "attendance", "legal-entity"].includes(tab ?? "") ? tab : "organisation"}>
+      <Tabs defaultValue={["departments", "templates", "integrations", "attendance", "legal-entity", "compliance"].includes(tab ?? "") ? tab : "organisation"}>
         <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="organisation">Organisation</TabsTrigger>
           <TabsTrigger value="departments">Departments</TabsTrigger>
@@ -69,6 +72,7 @@ export default async function AdminSettingsPage({
           <TabsTrigger value="integrations">Integrations</TabsTrigger>
           <TabsTrigger value="attendance">Attendance</TabsTrigger>
           <TabsTrigger value="legal-entity">Legal entity &amp; billing</TabsTrigger>
+          <TabsTrigger value="compliance">Compliance</TabsTrigger>
         </TabsList>
         <TabsContent value="organisation" className="pt-2">
           {org.error || !org.data ? (
@@ -126,7 +130,7 @@ export default async function AdminSettingsPage({
               updateAction={updateEmailTemplate}
               resetAction={resetEmailTemplate}
               offer={{
-                templates: (offerRows.data ?? []).map((r) => ({ id: r.id, name: r.name, bodyMd: r.body_md, isDefault: r.is_default })),
+                templates: (offerRows.data ?? []).map((r) => ({ id: r.id, name: r.name, bodyMd: r.body_md, isDefault: r.is_default, agreementType: r.agreement_type })),
                 fields: OFFER_MERGE_FIELDS,
                 saveAction: saveOfferTemplate,
                 setDefaultAction: setDefaultOfferTemplate,
@@ -176,6 +180,9 @@ export default async function AdminSettingsPage({
           ) : (
             <p role="alert" className="text-sm text-destructive">Couldn&apos;t load legal entity details. Refresh to try again.</p>
           )}
+        </TabsContent>
+        <TabsContent value="compliance" className="pt-2">
+          <Assessments rows={await loadAssessments()} />
         </TabsContent>
         <TabsContent value="attendance" className="pt-2">
           <AttendanceRulesForm values={parseAttendanceRules(org.data?.attendance_rules)} action={updateAttendanceRules} />

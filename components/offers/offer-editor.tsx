@@ -150,7 +150,7 @@ export function OfferEditor({
           {employeeName}
         </Link>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="text-xl font-semibold tracking-tight">Offer letter</h1>
+          <h1 className="text-xl font-semibold tracking-tight">{offer.title ?? "Offer letter"}</h1>
           <OfferStatusBadge status={offer.status} />
           {offer.currentVersionNo ? (
             <span className="text-sm text-muted-foreground">

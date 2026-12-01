@@ -171,9 +171,9 @@ test("an issued offer is accepted by the employee and shows Accepted to the admi
   await page.getByLabel("Password").fill(NEW_PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(`${STAFF_ORIGIN}/`, { timeout: 20_000 });
-  await page.goto(`${STAFF_ORIGIN}/profile#offer`);
-  const section = page.locator("#offer");
-  await expect(section.getByRole("heading", { name: "Offer letter" })).toBeVisible();
+  await page.goto(`${STAFF_ORIGIN}/agreements`);
+  const section = page.locator("[data-agreement]").first();
+  await expect(section.getByText("Offer letter", { exact: false }).first()).toBeVisible();
   await expect(section.locator('[data-status="issued"]')).toBeVisible();
   await section.getByRole("button", { name: "Accept offer" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Accept offer" }).click();

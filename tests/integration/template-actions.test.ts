@@ -66,6 +66,7 @@ describe("email templates", () => {
       ["account_activation", "activation_link"],
       ["password_reset", "reset_link"],
       ["offer_letter_issued", "offer_link"],
+      ["agreement_issued", "agreement_link"],
     ] as const;
     for (const [key, field] of cases) {
       const before = await db.from("email_templates").select("subject, body_md").eq("key", key).single();

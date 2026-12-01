@@ -83,3 +83,50 @@ describe("offerMergeValues", () => {
     expect(renderOfferBody(text, v).text).toBe("30 November 2026\n\nDear Jane Citizen");
   });
 });
+
+describe("contractor merge fields", () => {
+  const contractor = {
+    ...base,
+    legal_name: "Rahim Uddin",
+    business_name: "Rahim Digital",
+    tax_residency: "Bangladesh",
+    service_title: "Backend developer",
+    service_scope: "API work",
+    agreement_reference: "KM-2026-001",
+    end_date: "2027-06-30",
+  };
+  const entity = { ...org, org_name: "KidneyMate", acn: "123 456 789", registered_country: "AU" } as unknown as OrgSettingsRow;
+  const fees = {
+    method: "proportional_monthly", monthly_fee: 25000, hourly_rate: null, currency: "BDT", weekly_target_hours: 40,
+    monthly_target_hours: 160, payment_terms_days: 14, additional_hours_policy: "requires_approval",
+  };
+
+  it("fills the contractor, fee and entity fields", () => {
+    const v = offerMergeValues(contractor, entity, today, fees);
+    expect(v).toMatchObject({
+      contractor_name: "Rahim Uddin", business_name: "Rahim Digital", tax_residency: "Bangladesh",
+      service_title: "Backend developer", service_scope: "API work", agreement_reference: "KM-2026-001",
+      expiry_date: "30 June 2027", monthly_fee: "BDT 25,000.00", hourly_rate: "", fee_currency: "BDT",
+      weekly_target_hours: "40", monthly_target_hours: "160", payment_terms_days: "14",
+      trading_name: "KidneyMate", entity_legal_name: "KidneyMate Pty Ltd", registered_country: "AU",
+      abn: "ABN 12 345 678 901", acn: "ACN 123 456 789",
+    });
+    expect(v.fee_method).toMatch(/in proportion to approved hours/);
+    expect(v.additional_hours_policy).toMatch(/separate approval/);
+  });
+
+  it("renders nothing for a blank ABN or ACN, never an empty label", () => {
+    const blank = { ...org, abn: "  ", acn: null } as unknown as OrgSettingsRow;
+    const v = offerMergeValues(contractor, blank, today, fees);
+    expect(v.abn).toBe("");
+    expect(v.acn).toBe("");
+    expect(renderOfferBody("[{{abn}}{{acn}}]", v).text).toBe("[]");
+  });
+
+  it("shows a visible placeholder for fee fields when no terms apply, and never invents a name", () => {
+    const v = offerMergeValues(base, org, today, null);
+    expect(v.monthly_fee).toBe("[monthly fee not set]");
+    expect(v.contractor_name).toBe("Jane Citizen");
+    expect(v.business_name).toBe("");
+  });
+});

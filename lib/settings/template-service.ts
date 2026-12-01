@@ -26,6 +26,7 @@ const REQUIRED_LINK_FIELD: Record<EmailTemplateKey, string> = {
   account_activation: "activation_link",
   password_reset: "reset_link",
   offer_letter_issued: "offer_link",
+  agreement_issued: "agreement_link",
 };
 
 export async function updateEmailTemplateWith(

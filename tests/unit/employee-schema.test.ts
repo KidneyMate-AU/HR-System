@@ -157,6 +157,13 @@ describe("labels", () => {
       "nda",
       "identification",
       "other",
+      "signed_agreement",
+      "invoice",
+      "service_statement",
+      "payment_confirmation",
+      "transfer_receipt",
+      "compliance_evidence",
+      "reimbursement_receipt",
     ]);
   });
 });

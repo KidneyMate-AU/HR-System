@@ -19,13 +19,14 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AGREEMENT_TYPE_LABELS, type AgreementType } from "@/lib/offers/types";
 
-export type OfferTemplateView = { id: string; name: string; bodyMd: string; isDefault: boolean };
+export type OfferTemplateView = { id: string; name: string; bodyMd: string; isDefault: boolean; agreementType: AgreementType };
 
 type Props = {
   templates: OfferTemplateView[];
   fields: readonly string[];
-  saveAction: (id: string | null, name: string, bodyMd: string) => Promise<ActionResult>;
+  saveAction: (id: string | null, name: string, bodyMd: string, agreementType?: AgreementType) => Promise<ActionResult>;
   setDefaultAction: (id: string) => Promise<ActionResult>;
   previewAction: (bodyMd: string) => Promise<{ blocks: OfferBlock[]; unknownFields: string[] }>;
 };
@@ -39,6 +40,7 @@ function TemplateForm({
 }: { template: OfferTemplateView | null; onClose: () => void } & Pick<Props, "fields" | "saveAction" | "previewAction">) {
   const [name, setName] = useState(template?.name ?? "");
   const [body, setBody] = useState(template?.bodyMd ?? "");
+  const [agreementType, setAgreementType] = useState<AgreementType>(template?.agreementType ?? "offer_letter");
   const [error, setError] = useState<string | null>(null);
   const [unknown, setUnknown] = useState<string[]>([]);
   const [pending, startTransition] = useTransition();
@@ -66,7 +68,7 @@ function TemplateForm({
   function save() {
     setError(null);
     startTransition(async () => {
-      const res = await saveAction(template?.id ?? null, name, body);
+      const res = await saveAction(template?.id ?? null, name, body, agreementType);
       if (!res.ok) return setError(res.error);
       toast.success(template ? "Template saved" : "Template created");
       onClose();
@@ -79,6 +81,24 @@ function TemplateForm({
         <Label htmlFor="offer-tpl-name">Name</Label>
         <Input id="offer-tpl-name" value={name} maxLength={120} disabled={pending} onChange={(e) => setName(e.target.value)} />
       </div>
+      {template ? null : (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="offer-tpl-type">Agreement type</Label>
+          <select
+            id="offer-tpl-type"
+            value={agreementType}
+            disabled={pending}
+            onChange={(e) => setAgreementType(e.target.value as AgreementType)}
+            className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm"
+          >
+            {(Object.keys(AGREEMENT_TYPE_LABELS) as AgreementType[]).map((t) => (
+              <option key={t} value={t}>
+                {AGREEMENT_TYPE_LABELS[t]}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="offer-tpl-body">Body</Label>
         <textarea
@@ -151,35 +171,43 @@ export function OfferTemplatesSection({ templates, fields, saveAction, setDefaul
       {templates.length === 0 ? (
         <p className="text-sm text-muted-foreground">No offer templates yet.</p>
       ) : (
-        <ul className="flex flex-col divide-y rounded-lg border">
-          {templates.map((t) => (
-            <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-medium">{t.name}</span>
-                {t.isDefault ? <Badge>Default</Badge> : null}
-              </div>
-              <div className="flex gap-2">
-                <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => setEditing({ template: t })}>
-                  Edit
-                </Button>
-                {t.isDefault ? null : (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={pending}
-                    onClick={() => {
-                      setError(null);
-                      setConfirming(t);
-                    }}
-                  >
-                    Set as default
-                  </Button>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
+        (Object.keys(AGREEMENT_TYPE_LABELS) as AgreementType[])
+          .map((type) => ({ type, group: templates.filter((t) => t.agreementType === type) }))
+          .filter((g) => g.group.length > 0)
+          .map(({ type, group }) => (
+            <div key={type} className="flex flex-col gap-1.5">
+              <h3 className="text-xs font-medium text-muted-foreground">{AGREEMENT_TYPE_LABELS[type]}</h3>
+            <ul className="flex flex-col divide-y rounded-lg border">
+              {group.map((t) => (
+                <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium">{t.name}</span>
+                    {t.isDefault ? <Badge>Default</Badge> : null}
+                  </div>
+                  <div className="flex gap-2">
+                    <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => setEditing({ template: t })}>
+                      Edit
+                    </Button>
+                    {t.isDefault ? null : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={pending}
+                        onClick={() => {
+                          setError(null);
+                          setConfirming(t);
+                        }}
+                      >
+                        Set as default
+                      </Button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            </div>
+          ))
       )}
 
       <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>

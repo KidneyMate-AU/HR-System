@@ -89,6 +89,13 @@ export function parseOfferMarkdown(md: string): OfferBlock[] {
       const items: Inline[][] = [];
       listItems(token as Tokens.List, items);
       if (items.length > 0) blocks.push({ kind: "list", ordered: (token as Tokens.List).ordered, items });
+    } else if (token.type === "blockquote") {
+      // A template notice: kept visible, in italics.
+      for (const child of (token as Tokens.Blockquote).tokens) {
+        if (child.type !== "paragraph") continue;
+        const text = trimRuns(inlines((child as Tokens.Paragraph).tokens, { italic: true }, []));
+        if (text.length > 0) blocks.push({ kind: "paragraph", text });
+      }
     } else if (token.type === "hr") {
       blocks.push({ kind: "rule" });
     }
