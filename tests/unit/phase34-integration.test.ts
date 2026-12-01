@@ -41,3 +41,13 @@ describe("recorded hours", () => {
     expect(summaryMarkdown(u)).not.toContain("Recorded hours");
   });
 });
+
+describe("summary tasks", () => {
+  const u = { fullName: "A", department: "D", workDate: "2026-12-01", status: "submitted", summary: "x", links: [] };
+  it("lists the linked task titles under their own heading", () => {
+    expect(summaryMarkdown({ ...u, tasks: ["Fix login", "Write docs"] })).toContain("## Tasks\n\n- Fix login\n- Write docs\n");
+  });
+  it("says none when no task is linked", () => {
+    expect(summaryMarkdown(u)).toContain("## Tasks\n\n_None_\n");
+  });
+});

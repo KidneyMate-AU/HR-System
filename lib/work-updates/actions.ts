@@ -19,6 +19,8 @@ const saveSchema = z.object({
   summary: z.string().max(10000),
   links: z.unknown(),
   submit: z.boolean(),
+  /** Omitted when the picker is untouched: the saved links are kept. */
+  taskIds: z.array(z.uuid()).max(20).optional(),
 });
 
 /** Marks the update queued and syncs after the response, but only when Drive is set up. */
@@ -32,17 +34,18 @@ async function queueSync(id: string): Promise<void> {
 export async function saveWorkUpdate(input: z.input<typeof saveSchema>): Promise<ActionResult & { id?: string }> {
   await requireEmployee();
   const parsed = saveSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Check the date and summary, then try again." };
+  if (!parsed.success) return { ok: false, error: "Check the date, summary and tasks (up to 20), then try again." };
   const links = parseLinks(parsed.data.links);
   if (!links.ok) return links;
   const { data, error } = await (await createServerSupabase()).rpc("save_work_update", {
     p_work_date: parsed.data.workDate,
     p_summary: parsed.data.summary,
     p_links: links.links,
-    p_task_ids: [],
+    p_task_ids: parsed.data.taskIds && [...new Set(parsed.data.taskIds)],
     p_submit: parsed.data.submit,
   });
   if (error || !data) {
+    if (error?.message.includes("task not available")) return { ok: false, error: "One of the chosen tasks isn't assigned to you." };
     if (error?.code === "22023") return { ok: false, error: "You can only update today, yesterday or a shift day." };
     if (error?.code === "42501") return { ok: false, error: "This update has been reviewed and can't be changed." };
     return { ok: false, error: ERR };

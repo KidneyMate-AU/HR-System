@@ -31,7 +31,7 @@ export function hoursLine(h: RecordedHours): string {
   return `- Recorded hours: ${Math.floor(h.minutes / 60)}h ${String(h.minutes % 60).padStart(2, "0")}m (${h.approved ? "approved" : "pending"})`;
 }
 
-/** Only name, department, date, summary and links go to Drive (never HR or attendance records). */
+/** Only name, department, date, summary, links and task titles go to Drive (never HR or attendance records). */
 export function summaryMarkdown(u: {
   fullName: string;
   department: string;
@@ -39,6 +39,8 @@ export function summaryMarkdown(u: {
   status: string;
   summary: string;
   links: string[];
+  /** Titles of the linked tasks. */
+  tasks?: string[];
   hours?: RecordedHours | null;
 }): string {
   return [
@@ -57,6 +59,10 @@ export function summaryMarkdown(u: {
     "## Links",
     "",
     ...(u.links.length ? u.links.map((l) => `- ${l}`) : ["_None_"]),
+    "",
+    "## Tasks",
+    "",
+    ...(u.tasks?.length ? u.tasks.map((t) => `- ${t}`) : ["_None_"]),
     "",
   ].join("\n");
 }
@@ -84,7 +90,7 @@ export async function syncWorkUpdate(id: string, deps: SyncDeps = {}): Promise<S
       const { data: u, error: readError } = await db
         .from("work_updates")
         .select(
-          "id, employee_id, work_date, status, summary, links, drive_summary_file_id, employees(employee_code, app_users(full_name), departments(name)), work_update_attachments(id, storage_path, file_name, mime_type, drive_file_id)",
+          "id, employee_id, work_date, status, summary, links, drive_summary_file_id, employees(employee_code, app_users(full_name), departments(name)), work_update_attachments(id, storage_path, file_name, mime_type, drive_file_id), work_update_tasks(tasks(title))",
         )
         .eq("id", id)
         .maybeSingle();
@@ -112,6 +118,7 @@ export async function syncWorkUpdate(id: string, deps: SyncDeps = {}): Promise<S
         status: u.status,
         summary: u.summary,
         links: (Array.isArray(u.links) ? u.links : []).filter((l): l is string => typeof l === "string"),
+        tasks: u.work_update_tasks.flatMap((t) => one(t.tasks)?.title ?? []).sort(),
       });
       if (u.drive_summary_file_id) {
         await ctx.drive.updateFile(u.drive_summary_file_id, "text/markdown", md);

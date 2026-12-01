@@ -14,11 +14,11 @@ export default async function StaffWorkUpdatesPage({ searchParams }: { searchPar
   const { date } = await searchParams;
   const workDate = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : today;
 
-  const [{ data: u }, { data: recent }] = await Promise.all([
+  const [{ data: u }, { data: recent }, { data: open }] = await Promise.all([
     supabase
       .from("work_updates")
       .select(
-        "id, status, drive_status, summary, links, review_note, work_update_attachments(id, file_name, drive_file_id), work_update_revisions(id, summary, created_at)",
+        "id, status, drive_status, summary, links, review_note, work_update_attachments(id, file_name, drive_file_id), work_update_revisions(id, summary, created_at), work_update_tasks(task_id, tasks(id, title))",
       )
       .eq("employee_id", user.id)
       .eq("work_date", workDate)
@@ -29,7 +29,11 @@ export default async function StaffWorkUpdatesPage({ searchParams }: { searchPar
       .eq("employee_id", user.id)
       .order("work_date", { ascending: false })
       .limit(14),
+    // RLS limits this to the user's own and their department's tasks.
+    supabase.from("tasks").select("id, title").neq("status", "completed").order("due_date", { nullsFirst: false }).limit(200),
   ]);
+  const linked = (u?.work_update_tasks ?? []).flatMap((l) => (l.tasks ? [l.tasks] : []));
+  const tasks = [...linked, ...(open ?? []).filter((t) => !linked.some((l) => l.id === t.id))];
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
@@ -44,6 +48,7 @@ export default async function StaffWorkUpdatesPage({ searchParams }: { searchPar
       <WorkUpdateForm
         key={workDate}
         workDate={workDate}
+        tasks={tasks}
         update={
           u
             ? {
@@ -54,6 +59,7 @@ export default async function StaffWorkUpdatesPage({ searchParams }: { searchPar
                 links: Array.isArray(u.links) ? u.links.filter((l): l is string => typeof l === "string") : [],
                 reviewNote: u.review_note,
                 attachments: u.work_update_attachments.map((a) => ({ id: a.id, fileName: a.file_name, inDrive: !!a.drive_file_id })),
+                taskIds: u.work_update_tasks.map((l) => l.task_id),
               }
             : null
         }

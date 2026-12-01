@@ -118,6 +118,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await db.from("work_updates").delete().eq("employee_id", userId);
+  await db.from("tasks").delete().eq("assignee_employee_id", userId);
   await db.from("drive_folders").delete().like("path", `${ROOT}:%`);
   await db.from("employees").delete().eq("id", userId);
   await db.from("app_users").delete().eq("id", userId);
@@ -231,5 +232,32 @@ describe("Drive sync", () => {
     expect(att!.drive_file_id).toBeTruthy();
     const { data: left } = await db.storage.from("work-update-staging").list(path.slice(0, path.lastIndexOf("/")));
     expect(left).toHaveLength(0);
+  });
+});
+
+describe("work update task links", () => {
+  it("survive a resave that leaves the picker untouched, and go to Drive by title", async () => {
+    const { data: task, error } = await db.from("tasks").insert({ title: `Linked ${tag}`, assignee_employee_id: userId }).select("id").single();
+    if (error) throw error;
+    const links = async () => (await db.from("work_update_tasks").select("task_id").eq("work_update_id", wuId)).data!.map((l) => l.task_id);
+    const saveWith = async (taskIds?: string[]) => {
+      const res = await client.rpc("save_work_update", { p_work_date: today, p_summary: "Linked work", p_links: [], p_task_ids: taskIds, p_submit: false });
+      if (res.error) throw res.error;
+    };
+
+    await saveWith([task.id]);
+    expect(await links()).toEqual([task.id]);
+    await saveWith(); // the untouched picker sends nothing
+    expect(await links()).toEqual([task.id]);
+    const { data: rev } = await db.from("work_update_revisions").select("task_ids").eq("work_update_id", wuId).order("created_at", { ascending: false }).limit(1).single();
+    expect(rev!.task_ids).toEqual([task.id]);
+
+    await db.from("work_updates").update({ drive_summary_file_id: null }).eq("id", wuId);
+    const drive = new FakeDrive();
+    expect(await sync(drive)).toBe("synced");
+    expect([...drive.files.values()].find((f) => f.startsWith("work-update.md"))).toContain(`## Tasks\n\n- Linked ${tag}`);
+
+    await saveWith([]); // cleared on purpose
+    expect(await links()).toEqual([]);
   });
 });

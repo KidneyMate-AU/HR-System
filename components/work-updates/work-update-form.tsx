@@ -11,6 +11,8 @@ import { StatusBadge, SyncBadge } from "./history";
 
 type Props = {
   workDate: string;
+  /** Tasks that can be linked: the user's visible, not-completed tasks plus any already linked. */
+  tasks: { id: string; title: string }[];
   update: {
     id: string;
     status: string;
@@ -19,14 +21,20 @@ type Props = {
     links: string[];
     reviewNote: string | null;
     attachments: { id: string; fileName: string; inDrive: boolean }[];
+    taskIds: string[];
   } | null;
 };
 
-export function WorkUpdateForm({ workDate, update }: Props) {
+const MAX_TASKS = 20;
+
+export function WorkUpdateForm({ workDate, tasks, update }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [summary, setSummary] = useState(update?.summary ?? "");
   const [links, setLinks] = useState((update?.links ?? []).join("\n"));
+  const [taskIds, setTaskIds] = useState<string[]>(update?.taskIds ?? []);
+  // Untouched, the saved links are left alone rather than replaced.
+  const [tasksTouched, setTasksTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const locked = update?.status === "reviewed";
 
@@ -34,7 +42,7 @@ export function WorkUpdateForm({ workDate, update }: Props) {
     if (submit && !summary.trim()) return setError("Write a summary before submitting.");
     setError(null);
     start(async () => {
-      const res = await saveWorkUpdate({ workDate, summary, links: links.split("\n"), submit });
+      const res = await saveWorkUpdate({ workDate, summary, links: links.split("\n"), submit, taskIds: tasksTouched ? taskIds : undefined });
       if (!res.ok) return setError(res.error);
       toast.success(submit ? "Update submitted" : "Draft saved");
       router.refresh();
@@ -75,6 +83,28 @@ export function WorkUpdateForm({ workDate, update }: Props) {
           className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
         />
       </div>
+      {tasks.length ? (
+        <fieldset className="grid gap-1.5" disabled={locked || pending}>
+          <legend className="mb-1.5 text-sm font-medium">Tasks worked on (up to {MAX_TASKS})</legend>
+          {tasks.map((t) => {
+            const checked = taskIds.includes(t.id);
+            return (
+              <label key={t.id} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={!checked && taskIds.length >= MAX_TASKS}
+                  onChange={() => {
+                    setTasksTouched(true);
+                    setTaskIds(checked ? taskIds.filter((id) => id !== t.id) : [...taskIds, t.id]);
+                  }}
+                />
+                {t.title}
+              </label>
+            );
+          })}
+        </fieldset>
+      ) : null}
       {update ? (
         <>
           <ul className="text-sm">
