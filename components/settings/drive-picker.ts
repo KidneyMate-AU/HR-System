@@ -8,6 +8,7 @@ type PickerApi = {
       addView(v: unknown): unknown;
       setOAuthToken(t: string): unknown;
       setDeveloperKey(k: string): unknown;
+      setAppId(id: string): unknown;
       setCallback(cb: (d: { action: string; docs?: { id: string }[] }) => void): unknown;
       build(): { setVisible(v: boolean): void };
     };
@@ -33,7 +34,7 @@ function loadPicker(): Promise<PickerApi> {
 export async function pickDriveFolder(): Promise<{ ok: true; id?: string } | { ok: false; error: string }> {
   try {
     const t = await getPickerToken();
-    if (!t.ok || !t.token || !t.apiKey) return { ok: false, error: t.ok ? "Picker unavailable" : t.error };
+    if (!t.ok || !t.token || !t.apiKey || !t.appId) return { ok: false, error: t.ok ? "Picker unavailable" : t.error };
     const g = await loadPicker();
     const view = new g.picker.DocsView(g.picker.ViewId.FOLDERS);
     view.setIncludeFolders(true);
@@ -44,6 +45,8 @@ export async function pickDriveFolder(): Promise<{ ok: true; id?: string } | { o
       b.addView(view);
       b.setOAuthToken(t.token!);
       b.setDeveloperKey(t.apiKey!);
+      // Without the app id, picking a folder doesn't grant this app (drive.file) access to it.
+      b.setAppId(t.appId!);
       b.setCallback((d) => {
         if (d.action === "picked") resolve({ ok: true, id: d.docs?.[0]?.id });
         else if (d.action === "cancel") resolve({ ok: true });

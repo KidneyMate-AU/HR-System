@@ -28,11 +28,13 @@ export async function saveDriveFolder(folderId: string): Promise<ActionResult> {
   return { ok: true };
 }
 
-export async function getPickerToken(): Promise<ActionResult & { token?: string; apiKey?: string }> {
+export async function getPickerToken(): Promise<ActionResult & { token?: string; apiKey?: string; appId?: string }> {
   await requireAdmin();
   const apiKey = process.env.GOOGLE_PICKER_API_KEY;
-  const token = apiKey ? await pickerAccessToken().catch(() => null) : null;
-  return token && apiKey ? { ok: true, token, apiKey } : { ok: false, error: "The folder picker isn't available." };
+  // The Cloud project number prefixes the OAuth client id; the Picker needs it to grant drive.file access.
+  const appId = process.env.GOOGLE_CLIENT_ID?.split("-")[0];
+  const token = apiKey && appId ? await pickerAccessToken().catch(() => null) : null;
+  return token && apiKey && appId ? { ok: true, token, apiKey, appId } : { ok: false, error: "The folder picker isn't available." };
 }
 
 const RestrictedInput = z.object({ code: z.enum(["01", "03", "05"]), folderId: z.string().regex(/^[\w-]{10,100}$/), confirmed: z.boolean() });
