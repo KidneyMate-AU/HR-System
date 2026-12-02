@@ -116,3 +116,30 @@ describe("renderEmail", () => {
     vi.doUnmock("@/lib/supabase/admin");
   });
 });
+
+describe("renderEmail branding", () => {
+  it("turns a link-only paragraph into a labelled button and keeps the plain link", async () => {
+    vi.resetModules();
+    vi.doMock("@/lib/supabase/admin", () => ({
+      createAdminSupabase: () => ({
+        from: () => ({
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: { subject: "s", body_md: "Hi\n\n{{activation_link}}", org_name: "KidneyMate", brand_accent: "#123456" },
+                error: null,
+              }),
+            }),
+          }),
+        }),
+      }),
+    }));
+    const { renderEmail } = await import("@/lib/email/templates");
+    const out = await renderEmail("account_activation", { activation_link: "https://x.test/a" });
+    vi.doUnmock("@/lib/supabase/admin");
+    expect(out.html).toContain('href="https://x.test/a" style="display:inline-block;background:#123456');
+    expect(out.html).toContain(">Activate account</a>");
+    expect(out.html).toContain("Or copy this link:");
+    expect(out.text).toBe("Hi\n\nhttps://x.test/a");
+  });
+});
