@@ -1804,6 +1804,77 @@ export type Database = {
           },
         ]
       }
+      offer_signatures: {
+        Row: {
+          id: string
+          ip: string | null
+          offer_id: string
+          original_checksum: string | null
+          signature_png: string
+          signed_at: string
+          signed_document_version_id: string | null
+          signer_id: string
+          typed_name: string
+          user_agent: string | null
+          version_id: string
+        }
+        Insert: {
+          id?: string
+          ip?: string | null
+          offer_id: string
+          original_checksum?: string | null
+          signature_png: string
+          signed_at?: string
+          signed_document_version_id?: string | null
+          signer_id: string
+          typed_name: string
+          user_agent?: string | null
+          version_id: string
+        }
+        Update: {
+          id?: string
+          ip?: string | null
+          offer_id?: string
+          original_checksum?: string | null
+          signature_png?: string
+          signed_at?: string
+          signed_document_version_id?: string | null
+          signer_id?: string
+          typed_name?: string
+          user_agent?: string | null
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "offer_signatures_offer_id_fkey"
+            columns: ["offer_id"]
+            isOneToOne: false
+            referencedRelation: "offer_letters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "offer_signatures_signed_document_version_id_fkey"
+            columns: ["signed_document_version_id"]
+            isOneToOne: false
+            referencedRelation: "employee_document_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "offer_signatures_signer_id_fkey"
+            columns: ["signer_id"]
+            isOneToOne: false
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "offer_signatures_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: true
+            referencedRelation: "offer_letter_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       org_compliance_assessments: {
         Row: {
           evidence_document_version_id: string | null
@@ -3002,6 +3073,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      link_signed_document: {
+        Args: { p_signature: string; p_version: string }
+        Returns: undefined
+      }
       mark_attendance_day: {
         Args: { p_employee: string; p_date: string }
         Returns: undefined
@@ -3284,6 +3359,17 @@ export type Database = {
           p_comment?: string
         }
         Returns: undefined
+      }
+      sign_offer: {
+        Args: {
+          p_offer: string
+          p_version: string
+          p_typed_name: string
+          p_signature_png: string
+          p_ip: string
+          p_user_agent: string
+        }
+        Returns: string
       }
       submit_availability: {
         Args: {

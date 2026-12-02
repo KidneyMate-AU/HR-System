@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { clientIpFrom } from "@/lib/auth/client-ip";
 import { z } from "zod";
 import type { ActionResult } from "@/lib/auth/actions";
 import { getCurrentAppUser, requireAdmin, requireEmployee } from "@/lib/auth/guards";
@@ -15,6 +17,7 @@ import { activeAdminIds, notifyEach } from "@/lib/notifications/events";
 import {
   attachSignedCopyWith,
   createOfferDraftWith,
+  generateSignedCopyWith,
   GENERIC_ERROR,
   issueOfferWith,
   offerValuesFor,
@@ -23,6 +26,7 @@ import {
   saveOfferDraftWith,
   saveOfferTemplateWith,
   setDefaultOfferTemplateWith,
+  signAndAcceptWith,
 } from "./service";
 import { getLogoDataUrl } from "@/lib/settings/logo";
 
@@ -134,6 +138,48 @@ export async function respondToOffer(offerId: string, versionId: string, accept:
   }
   revalidatePath("/", "layout");
   return res;
+}
+
+/** Sign to accept: the typed name and drawn signature are the employee's electronic signature. */
+export async function signAndAcceptOffer(offerId: string, versionId: string, typedName: string, signatureDataUrl: string): Promise<ActionResult> {
+  const me = await requireEmployee();
+  if (!uuid.safeParse(offerId).success || !uuid.safeParse(versionId).success || typeof typedName !== "string" || typeof signatureDataUrl !== "string") {
+    return { ok: false, error: GENERIC_ERROR };
+  }
+  const h = await headers();
+  const ip = clientIpFrom(h);
+  const res = await signAndAcceptWith(
+    { user: await createServerSupabase(), service: createAdminSupabase(), ip: ip === "unknown" ? null : ip, userAgent: h.get("user-agent") },
+    { id: me.id, role: me.role, status: me.status },
+    offerId,
+    versionId,
+    typedName,
+    signatureDataUrl,
+  );
+  if (res.ok) {
+    await notifyEach(await activeAdminIds(), {
+      kind: "agreement_accepted",
+      title: "Agreement accepted",
+      link: `/employees/${me.id}?tab=offers`,
+      dedupeKey: `agreement:${versionId}:accepted`,
+    });
+  }
+  revalidatePath("/", "layout");
+  return res.ok ? { ok: true } : res;
+}
+
+/** Admin retry: makes the signed PDF from the stored signature when it was never created. */
+export async function generateSignedCopy(signatureId: string): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  if (!uuid.safeParse(signatureId).success) return { ok: false, error: GENERIC_ERROR };
+  try {
+    const res = await generateSignedCopyWith(createAdminSupabase(), { id: admin.id, role: admin.role, status: admin.status }, signatureId);
+    if (res.ok) revalidatePath("/", "layout");
+    return res;
+  } catch (e) {
+    console.error("Could not make the signed copy:", e instanceof Error ? e.message : e);
+    return { ok: false, error: GENERIC_ERROR };
+  }
 }
 
 /** Links an already-uploaded signed copy (type signed_agreement) to the agreement. Owner or admin only. */

@@ -17,7 +17,8 @@ export function deleteOffers(offerIds: string[]): void {
       DB_URL,
       "-q",
       "-c",
-      `with v as (delete from public.offer_letter_versions where offer_id = any(${ids})),
+      `with s as (delete from public.offer_signatures where offer_id = any(${ids})),
+            v as (delete from public.offer_letter_versions where offer_id = any(${ids})),
             d as (delete from public.offer_letter_drafts where offer_id = any(${ids}))
        delete from public.offer_letters where id = any(${ids})`,
     ],

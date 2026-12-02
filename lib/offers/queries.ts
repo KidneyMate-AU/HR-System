@@ -29,6 +29,8 @@ export type OfferRow = {
   issuedAt: string | null;
   respondedAt: string | null;
   respondedVersionNo: number | null;
+  /** Who signed it and when. Never carries the drawn image. */
+  signature: { id: string; signerName: string; signedAt: string; signedDocumentVersionId: string | null } | null;
   /** Newest first. */
   versions: OfferVersion[];
 };
@@ -53,7 +55,14 @@ export async function listOffersWith(client: SupabaseClient<Database>, employeeI
     .order("version_no", { ascending: false });
   if (vError) throw new Error(`Could not load offer versions: ${vError.message}`);
 
+  const { data: sigs, error: gError } = await client
+    .from("offer_signatures")
+    .select("id, offer_id, typed_name, signed_at, signed_document_version_id")
+    .in("offer_id", offers.map((o) => o.id));
+  if (gError) throw new Error(`Could not load signatures: ${gError.message}`);
+
   return offers.map((o) => {
+    const sig = sigs.find((g) => g.offer_id === o.id);
     const list: OfferVersion[] = versions
       .filter((v) => v.offer_id === o.id)
       .map((v) => ({ id: v.id, versionNo: v.version_no, issuedAt: v.issued_at, documentVersionId: v.document_version_id, checksum: v.checksum }));
@@ -75,6 +84,7 @@ export async function listOffersWith(client: SupabaseClient<Database>, employeeI
       issuedAt: current?.issuedAt ?? null,
       respondedAt: o.responded_at,
       respondedVersionNo: responded?.versionNo ?? null,
+      signature: sig ? { id: sig.id, signerName: sig.typed_name, signedAt: sig.signed_at, signedDocumentVersionId: sig.signed_document_version_id } : null,
       versions: list,
     };
   });

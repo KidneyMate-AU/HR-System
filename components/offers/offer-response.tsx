@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { formatDate } from "@/components/documents/format";
-import { UploadDialog } from "@/components/documents/upload-dialog";
 import { formatDateTime } from "@/components/offers/format";
 import { OfferStatusBadge } from "@/components/offers/offer-status-badge";
 import {
@@ -18,11 +17,10 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import type { respondToOffer, uploadSignedCopy } from "@/lib/offers/actions";
+import { SignDialog } from "@/components/offers/sign-dialog";
+import type { respondToOffer, signAndAcceptOffer } from "@/lib/offers/actions";
 import type { OfferRow } from "@/lib/offers/queries";
 import { AGREEMENT_TYPE_LABELS } from "@/lib/offers/types";
-
-export const NOT_E_SIGNATURE = "Accepting records your acknowledgement in KidneyMate. It is not a certified electronic signature.";
 
 const linkClass = "rounded-md px-2 py-1 text-sm underline-offset-4 hover:underline";
 
@@ -30,13 +28,13 @@ type Props = {
   offer: OfferRow;
   displayTz: string;
   respondAction: typeof respondToOffer;
-  /** Needed for "Upload signed copy". */
-  employeeId?: string;
-  signedCopyAction?: typeof uploadSignedCopy;
+  signAction: typeof signAndAcceptOffer;
+  /** The name the employee must type to sign. */
+  legalName: string;
 };
 
 /** The employee's view of their offer: the latest PDF, its status, and Accept or Decline while it's open. */
-export function OfferResponse({ offer, displayTz, respondAction, employeeId, signedCopyAction }: Props) {
+export function OfferResponse({ offer, displayTz, respondAction, signAction, legalName }: Props) {
   const router = useRouter();
   const [dialog, setDialog] = useState<"accept" | "decline" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +44,21 @@ export function OfferResponse({ offer, displayTz, respondAction, employeeId, sig
   const noun = isOffer ? "offer" : "agreement";
   const title = offer.title ?? AGREEMENT_TYPE_LABELS[offer.agreementType];
   const checksum = offer.currentChecksum;
+
+  function sign(typedName: string, signatureDataUrl: string) {
+    setError(null);
+    startTransition(async () => {
+      if (!offer.currentVersionId) return;
+      const res = await signAction(offer.id, offer.currentVersionId, typedName, signatureDataUrl);
+      if (res.ok) {
+        setDialog(null);
+        toast.success(`${isOffer ? "Offer" : "Agreement"} signed and accepted`);
+      } else {
+        setError(res.error);
+      }
+      router.refresh();
+    });
+  }
 
   function respond(accept: boolean) {
     setError(null);
@@ -102,12 +115,16 @@ export function OfferResponse({ offer, displayTz, respondAction, employeeId, sig
       ) : null}
 
       {offer.status === "accepted" && offer.respondedAt ? (
-        <p className="text-sm">You accepted this {noun} on {formatDate(offer.respondedAt, displayTz)}.</p>
+        <p className="text-sm">
+          {offer.signature
+            ? `Signed on ${formatDate(offer.signature.signedAt, displayTz)}.`
+            : `You accepted this ${noun} on ${formatDate(offer.respondedAt, displayTz)}.`}
+        </p>
       ) : null}
       {offer.status === "declined" && offer.respondedAt ? (
         <p className="text-sm">You declined this {noun} on {formatDate(offer.respondedAt, displayTz)}.</p>
       ) : null}
-      {error ? (
+      {error && dialog !== "accept" ? (
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
@@ -115,7 +132,7 @@ export function OfferResponse({ offer, displayTz, respondAction, employeeId, sig
 
       {offer.status === "issued" ? (
         <div className="flex flex-wrap gap-2">
-          <Button type="button" onClick={() => setDialog("accept")} disabled={pending}>
+          <Button type="button" onClick={() => { setError(null); setDialog("accept"); }} disabled={pending}>
             Accept {noun}
           </Button>
           <Button type="button" variant="outline" onClick={() => setDialog("decline")} disabled={pending}>
@@ -123,41 +140,36 @@ export function OfferResponse({ offer, displayTz, respondAction, employeeId, sig
           </Button>
         </div>
       ) : null}
-      {offer.status === "issued" ? <p className="text-xs text-muted-foreground">{NOT_E_SIGNATURE}</p> : null}
 
       {offer.signedDocumentVersionId ? (
         <a className={linkClass} href={`/api/documents/${offer.signedDocumentVersionId}?disposition=inline`} target="_blank" rel="noreferrer">
-          View signed copy
+          View signed PDF
         </a>
-      ) : null}
-      {employeeId && signedCopyAction && (offer.status === "issued" || offer.status === "accepted") ? (
-        <div>
-          <UploadDialog
-            employeeId={employeeId}
-            triggerLabel={offer.signedDocumentVersionId ? "Replace signed copy" : "Upload signed copy"}
-            triggerVariant="outline"
-            allowedTypes={["signed_agreement"]}
-            onUploaded={(versionId) => signedCopyAction(offer.id, versionId)}
-          />
-        </div>
+      ) : offer.signature ? (
+        <p className="text-xs text-muted-foreground">Your signed PDF is being prepared.</p>
       ) : null}
 
-      <AlertDialog open={dialog !== null} onOpenChange={(open) => !open && setDialog(null)}>
+      <SignDialog
+        open={dialog === "accept"}
+        onOpenChange={(open) => !open && setDialog(null)}
+        legalName={legalName}
+        noun={noun}
+        pending={pending}
+        error={error}
+        onSign={sign}
+      />
+
+      <AlertDialog open={dialog === "decline"} onOpenChange={(open) => !open && setDialog(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{dialog === "decline" ? "Decline" : "Accept"} {noun}</AlertDialogTitle>
+            <AlertDialogTitle>Decline {noun}</AlertDialogTitle>
             <AlertDialogDescription>
-              {dialog === "decline"
-                ? "You are declining version "
-                : "You are accepting version "}
-              {offer.currentVersionNo} of this {noun}. This can&apos;t be changed afterwards. {NOT_E_SIGNATURE}
+              You are declining version {offer.currentVersionNo} of this {noun}. This can&apos;t be changed afterwards.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => respond(dialog === "accept")}>
-              {dialog === "decline" ? "Decline" : "Accept"} {noun}
-            </AlertDialogAction>
+            <AlertDialogAction onClick={() => respond(false)}>Decline {noun}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
