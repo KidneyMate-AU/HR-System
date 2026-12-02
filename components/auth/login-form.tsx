@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/auth/submit-button";
+import { useRedirectingAction } from "@/components/auth/use-redirect";
 import type { ActionResult } from "@/lib/auth/actions";
 
 type LoginFormProps = {
@@ -13,7 +14,7 @@ type LoginFormProps = {
 };
 
 export function LoginForm({ variant, action, notice }: LoginFormProps) {
-  const [state, formAction, pending] = useActionState(action, null);
+  const [state, formAction, pending] = useRedirectingAction(action);
   // Controlled so the identifier survives the form reset after a failed attempt.
   const [identifier, setIdentifier] = useState("");
 

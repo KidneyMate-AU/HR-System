@@ -1,7 +1,6 @@
 "use server";
 
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import type { ActionResult } from "@/lib/auth/actions";
 import {
   completeActivation,
@@ -27,8 +26,8 @@ function field(form: FormData, name: string): string {
 
 /**
  * Rate-limits by client IP, runs the token-authorised change, then signs this browser
- * in with the new password. Returns null on success so the caller redirects outside
- * the try (Next's redirect throws). Never logs the token, password or email.
+ * in with the new password. Returns null on success so the caller returns the
+ * destination for the client to navigate to. Never logs the token, password or email.
  */
 async function completeAndSignIn(
   label: string,
@@ -73,7 +72,7 @@ export async function activateAccount(_prev: ActionResult | null, form: FormData
   );
   if (outcome) return outcome;
 
-  redirect("/onboarding");
+  return { ok: true, redirectTo: "/onboarding" };
 }
 
 export async function resetPassword(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
@@ -87,5 +86,5 @@ export async function resetPassword(_prev: ActionResult | null, form: FormData):
   );
   if (outcome) return outcome;
 
-  redirect("/");
+  return { ok: true, redirectTo: "/" };
 }

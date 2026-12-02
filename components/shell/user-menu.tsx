@@ -12,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { navigateTo } from "@/components/auth/use-redirect";
 import { signOut } from "@/lib/auth/actions";
 
 function initialsOf(name: string): string {
@@ -51,7 +52,8 @@ export function UserMenu({ name, email }: { name: string; email: string }) {
           disabled={pending}
           onClick={() =>
             startTransition(async () => {
-              await signOut();
+              const res = await signOut();
+              if (res.ok && res.redirectTo) navigateTo(res.redirectTo);
             })
           }
         >

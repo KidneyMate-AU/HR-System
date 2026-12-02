@@ -1,6 +1,5 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { ActionResult } from "@/lib/auth/actions";
 import { getCurrentAppUser } from "@/lib/auth/guards";
@@ -13,7 +12,7 @@ export type MfaState =
   | { kind: "challenge"; factorId: string };
 
 /** What the MFA panel loads: a state to show, or an infrastructure failure to offer a retry for. */
-export type MfaLoadResult = MfaState | { kind: "error"; error: string };
+export type MfaLoadResult = MfaState | { kind: "error"; error: string } | { kind: "redirect"; redirectTo: string };
 
 const CODE_FAILED = "That code didn't work. Check your authenticator app and try again.";
 
@@ -25,7 +24,7 @@ const verifySchema = z.object({
 /**
  * Every MFA action runs only for a signed-in, active admin; anyone else goes back to sign-in.
  * Returns null for "not allowed" and throws on an infrastructure failure, so callers can
- * catch the failure and still redirect outside their try.
+ * catch the failure and still return a destination.
  */
 async function signedInAdminId(): Promise<string | null> {
   const user = await getCurrentAppUser();
@@ -63,7 +62,7 @@ export async function getMfaState(): Promise<MfaLoadResult> {
     console.error("getMfaState failed", err);
     return { kind: "error", error: SIGN_IN_UNAVAILABLE };
   }
-  if (!userId) redirect("/login");
+  if (!userId) return { kind: "redirect", redirectTo: "/login" };
 
   try {
     return await loadMfaState();
@@ -111,7 +110,7 @@ export async function verifyMfa(_prev: ActionResult | null, form: FormData): Pro
     console.error("verifyMfa failed", err);
     return { ok: false, error: SIGN_IN_UNAVAILABLE };
   }
-  if (!userId) redirect("/login");
+  if (!userId) return { ok: true, redirectTo: "/login" };
 
   let outcome: ActionResult | null;
   try {
@@ -122,7 +121,7 @@ export async function verifyMfa(_prev: ActionResult | null, form: FormData): Pro
   }
   if (outcome) return outcome;
 
-  redirect("/");
+  return { ok: true, redirectTo: "/" };
 }
 
 /** Null when the code was accepted (the session is now aal2). */

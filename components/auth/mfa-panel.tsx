@@ -1,16 +1,21 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SubmitButton } from "@/components/auth/submit-button";
+import { navigateTo, useRedirectingAction } from "@/components/auth/use-redirect";
 import { getMfaState, verifyMfa, type MfaState } from "@/lib/auth/mfa-actions";
 
 /** Loads the state once; an infrastructure failure (returned or thrown) offers a retry. */
 function loadMfaState(onState: (state: MfaState) => void, onFail: () => void) {
-  getMfaState().then((result) => (result.kind === "error" ? onFail() : onState(result)), onFail);
+  getMfaState().then((result) => {
+    if (result.kind === "redirect") navigateTo(result.redirectTo);
+    else if (result.kind === "error") onFail();
+    else onState(result);
+  }, onFail);
 }
 
 /**
@@ -62,7 +67,7 @@ export function MfaPanel({ initial }: { initial: MfaState | null }) {
 }
 
 function MfaForm({ state }: { state: MfaState }) {
-  const [result, formAction, pending] = useActionState(verifyMfa, null);
+  const [result, formAction, pending] = useRedirectingAction(verifyMfa);
   const error = result && !result.ok ? result.error : null;
 
   return (
