@@ -1,5 +1,5 @@
 import { Text, View } from "@react-pdf/renderer";
-import { BrandedDocument, renderBranded, styles as base, type OfferBranding } from "@/lib/offers/pdf";
+import { BrandedDocument, formatDateAu, renderBranded, styles as base, TitleBlock, type OfferBranding } from "@/lib/offers/pdf";
 import { formatMoney } from "./fees";
 import { s, trim4 } from "./invoice-pdf";
 import type { Statement } from "./statement";
@@ -21,11 +21,10 @@ export function StatementDocument({
 }) {
   const money = (a: string) => (st.currency ? formatMoney(a, st.currency) : a);
   return (
-    <BrandedDocument title={`Service-hours statement ${heading.invoiceNumber}`} branding={branding} logoDataUrl={logoDataUrl}>
-      <Text style={base.h1}>Service-hours statement</Text>
+    <BrandedDocument title={`Service-hours statement ${heading.invoiceNumber}`} branding={branding} logoDataUrl={logoDataUrl} reference={heading.invoiceNumber}>
+      <TitleBlock title="Service-hours statement" meta={[`Invoice ${heading.invoiceNumber}`]} />
       <Text>{heading.contractor}</Text>
-      <Text>Billing period: {st.period.start} to {st.period.end}</Text>
-      <Text style={base.paragraph}>Invoice: {heading.invoiceNumber}</Text>
+      <Text style={base.paragraph}>Billing period: {formatDateAu(st.period.start)} to {formatDateAu(st.period.end)}</Text>
 
       <Text style={base.h3}>Hours</Text>
       <Text style={base.paragraph}>
@@ -42,7 +41,7 @@ export function StatementDocument({
       </View>
       {st.days.map((d) => (
         <View key={d.work_date} style={s.row} wrap={false}>
-          <Text style={s.desc}>{d.work_date}</Text>
+          <Text style={s.desc}>{formatDateAu(d.work_date)}</Text>
           <Text style={s.amt}>{d.status.replaceAll("_", " ")}</Text>
           <Text style={s.num}>{hrs(d.net_min)}</Text>
           <Text style={s.num}>{hrs(d.break_min)}</Text>
@@ -50,7 +49,7 @@ export function StatementDocument({
       ))}
       {st.exceptions.length > 0 ? (
         <Text style={[s.small, { marginTop: 6 }]}>
-          Not included (not approved): {st.exceptions.map((e) => `${e.work_date} ${e.status.replaceAll("_", " ")}`).join(", ")}
+          Not included (not approved): {st.exceptions.map((e) => `${formatDateAu(e.work_date)} ${e.status.replaceAll("_", " ")}`).join(", ")}
         </Text>
       ) : null}
 
@@ -63,7 +62,7 @@ export function StatementDocument({
           <Text style={s.amt}>{money(l.amount)}</Text>
         </View>
       ))}
-      <View style={[s.row, s.head]}>
+      <View style={[s.row, s.total]}>
         <Text style={s.desc}>Statement total</Text>
         <Text style={s.amt}>{money(st.total)}</Text>
       </View>

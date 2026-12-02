@@ -1,7 +1,8 @@
 import { Text, View } from "@react-pdf/renderer";
-import { BrandedDocument, renderBranded, styles as base, type OfferBranding } from "@/lib/offers/pdf";
+import { BrandedDocument, formatDateAu, renderBranded, TitleBlock, type OfferBranding } from "@/lib/offers/pdf";
 import { formatMoney } from "./fees";
 import { s } from "./invoice-pdf";
+import { formatAbn } from "@/lib/offers/merge-values";
 import { METHOD_LABELS, type PaymentMethod } from "./payments";
 
 export type ConfirmationData = {
@@ -36,27 +37,27 @@ export function ConfirmationDocument({ c, branding, logoDataUrl }: { c: Confirma
   const money = (a: string) => formatMoney(a, c.currency);
   const e = c.entity;
   return (
-    <BrandedDocument title={`Payment Confirmation ${c.confirmation_no}`} branding={branding} logoDataUrl={logoDataUrl}>
-      <Text style={base.h1}>Payment Confirmation</Text>
+    <BrandedDocument title={`Payment Confirmation ${c.confirmation_no}`} branding={branding} logoDataUrl={logoDataUrl} reference={c.confirmation_no}>
+      <TitleBlock title="Payment Confirmation" meta={[`Confirmation ${c.confirmation_no}`, `Issued ${formatDateAu(c.issued_on)}`]} />
       <Row label="Confirmation number" value={c.confirmation_no} />
       <Row label="Invoice" value={c.invoice_number} />
       <Row label="Contractor" value={`${c.contractor.name} (${c.contractor.code})`} />
-      <Row label="Billing period" value={`${c.period_start} to ${c.period_end}`} />
+      <Row label="Billing period" value={`${formatDateAu(c.period_start)} to ${formatDateAu(c.period_end)}`} />
       <Row label="Service" value={c.contractor.service_title ?? "Contracted services"} />
       <Row label="Invoice amount (amount due)" value={money(c.amount_due)} />
       <Row label="Payment amount" value={`${money(c.amount_sent)} (${c.currency})`} />
       <Row label="Outstanding after this payment" value={money(c.outstanding_after)} />
-      <Row label="Payment date" value={c.paid_on} />
+      <Row label="Payment date" value={formatDateAu(c.paid_on)} />
       <Row label="Method" value={METHOD_LABELS[c.method]} />
       {c.transaction_ref ? <Row label="Transaction reference" value={c.transaction_ref} /> : null}
       <View style={{ marginTop: 14 }}>
         <Text style={s.label}>Paid by</Text>
-        {[e.legal_name || e.trading_name, e.registered_address, e.registered_country, e.abn ? `ABN ${e.abn}` : null, e.acn ? `ACN ${e.acn}` : null]
+        {[e.legal_name || e.trading_name, e.registered_address, e.registered_country, e.abn ? `ABN ${formatAbn(e.abn)}` : null, e.acn ? `ACN ${e.acn}` : null]
           .filter((l): l is string => !!l)
           .map((l, i) => <Text key={i}>{l}</Text>)}
       </View>
       <View style={{ marginTop: 14 }}>
-        <Text>Authorised by {c.authorised_by} on {c.issued_on}.</Text>
+        <Text>Authorised by {c.authorised_by} on {formatDateAu(c.issued_on)}.</Text>
         <Text style={[s.small, { marginTop: 6 }]}>
           {c.receipt_ref ? `Transfer evidence held by KidneyMate (ref ${c.receipt_ref}).` : "No transfer evidence was attached when this confirmation was issued."}
         </Text>
