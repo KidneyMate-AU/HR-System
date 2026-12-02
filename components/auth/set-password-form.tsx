@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/auth/submit-button";
+import { useRedirectingAction } from "@/components/auth/use-redirect";
 import type { ActionResult } from "@/lib/auth/actions";
 import { PASSWORD_MIN_LENGTH } from "@/lib/auth/password-policy";
 
@@ -27,7 +28,7 @@ export function SetPasswordForm({
   pendingLabel,
   finalErrors,
 }: SetPasswordFormProps) {
-  const [state, formAction, pending] = useActionState(action, null);
+  const [state, formAction, pending] = useRedirectingAction(action);
   // Controlled so the username survives the form reset after a failed attempt.
   const [username, setUsername] = useState("");
 
@@ -56,7 +57,7 @@ export function SetPasswordForm({
 
       <FieldGroup className="gap-4">
         {withUsername ? (
-          <Field>
+          <Field data-invalid={fieldErrors.username ? true : undefined}>
             <FieldLabel htmlFor="username">Username</FieldLabel>
             <Input
               id="username"
@@ -70,7 +71,10 @@ export function SetPasswordForm({
               autoFocus
               value={username}
               onChange={(e) => setUsername(e.target.value)}
+              aria-invalid={fieldErrors.username ? true : undefined}
+              aria-describedby={fieldErrors.username ? "username-error" : undefined}
             />
+            <FieldError id="username-error">{fieldErrors.username}</FieldError>
           </Field>
         ) : null}
         <Field data-invalid={fieldErrors.password ? true : undefined}>

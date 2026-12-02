@@ -148,7 +148,7 @@ test("the wrong username is refused and the link still works afterwards", async 
 
   await page.goto(link);
   await fillActivation(page, "SomebodyElse");
-  await expect(page.getByText(INVALID_LINK)).toBeVisible();
+  await expect(page.getByText("That username doesn't match this invitation.").first()).toBeVisible();
   await expect(page).toHaveURL(/\/activate\?token=/);
 
   await fillActivation(page, employee.username);

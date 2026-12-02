@@ -3,12 +3,13 @@
 import { useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { navigateTo } from "@/components/auth/use-redirect";
 import type { ActionResult } from "@/lib/auth/actions";
 
 type Props = {
   linked: boolean;
   enabled: boolean;
-  connectAction: () => Promise<void>;
+  connectAction: () => Promise<ActionResult>;
   disconnectAction: () => Promise<ActionResult>;
   notice?: string;
 };
@@ -43,12 +44,22 @@ export function DiscordCard({ linked, enabled, connectAction, disconnectAction, 
           </Button>
         </div>
       ) : (
-        <form action={connectAction} className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           <span className="text-muted-foreground">Not connected.</span>
-          <Button type="submit" variant="outline">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending}
+            onClick={() =>
+              startTransition(async () => {
+                const res = await connectAction();
+                if (res.ok && res.redirectTo) navigateTo(res.redirectTo);
+              })
+            }
+          >
             Connect Discord
           </Button>
-        </form>
+        </div>
       )}
     </div>
   );

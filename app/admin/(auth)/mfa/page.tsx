@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Button } from "@/components/ui/button";
 import { MfaPanel } from "@/components/auth/mfa-panel";
-import { signOut } from "@/lib/auth/actions";
+import { SwitchAccountButton } from "@/components/shell/sign-out-button";
 import { getCurrentAppUser } from "@/lib/auth/guards";
 import type { MfaState } from "@/lib/auth/mfa-actions";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -28,11 +27,9 @@ export default async function MfaPage() {
         {initial ? "Two-step verification" : "Set up two-step verification"}
       </h1>
       <MfaPanel initial={initial} />
-      <form action={signOut} className="mt-4 flex justify-center">
-        <Button type="submit" variant="link" size="sm" className="text-muted-foreground">
-          Sign in with a different account
-        </Button>
-      </form>
+      <div className="mt-4 flex justify-center">
+        <SwitchAccountButton />
+      </div>
     </>
   );
 }

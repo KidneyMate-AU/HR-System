@@ -1,7 +1,6 @@
 "use server";
 
 import { cookies, headers } from "next/headers";
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import { clientIpFrom } from "@/lib/auth/client-ip";
 import { isAuthServiceError, RATE_LIMIT_MESSAGE, SIGN_IN_UNAVAILABLE } from "@/lib/auth/messages";
@@ -13,7 +12,7 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { fieldErrorsOf } from "@/lib/validation";
 
 export type ActionResult =
-  | { ok: true }
+  | { ok: true; redirectTo?: string }
   | { ok: false; error: string; fieldErrors?: Record<string, string> };
 
 const WINDOW_S = 900;
@@ -40,7 +39,7 @@ async function overLimit(identifierKey: string): Promise<boolean> {
 /**
  * Runs a sign-in attempt and turns an infrastructure failure (database, rate limiter,
  * Supabase unreachable) into the "try again shortly" message. The attempt returns null
- * on success; the caller then redirects outside the try, so Next's redirect is never caught.
+ * on success; the caller then returns the destination, which the client navigates to (a server-side redirect() makes Next fetch the target internally, which loops on Netlify).
  */
 async function attempt(label: string, run: () => Promise<ActionResult | null>): Promise<ActionResult | null> {
   try {
@@ -80,7 +79,7 @@ export async function signInStaff(
   });
   if (outcome) return outcome;
 
-  redirect("/");
+  return { ok: true, redirectTo: "/" };
 }
 
 export async function signInAdmin(
@@ -123,12 +122,12 @@ export async function signInAdmin(
   });
   if (outcome) return outcome;
 
-  redirect("/mfa");
+  return { ok: true, redirectTo: "/mfa" };
 }
 
 /** Signs this device out. Local scope clears the cookies even when Supabase is unreachable. */
-export async function signOut(): Promise<void> {
+export async function signOut(): Promise<ActionResult> {
   const supabase = await createServerSupabase();
   await supabase.auth.signOut({ scope: "local" });
-  redirect("/login");
+  return { ok: true, redirectTo: "/login" };
 }

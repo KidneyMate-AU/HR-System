@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/auth/login-form";
 import { noticeForReason } from "@/components/auth/auth-layout";
-import { Button } from "@/components/ui/button";
 import { signInStaff } from "@/lib/auth/actions";
-import { signInWithDiscord } from "@/lib/discord/actions";
+import { DiscordSignInButton } from "@/components/auth/discord-sign-in-button";
 import { DISCORD_DENIED_MESSAGE } from "@/lib/discord/identity";
 import { getCurrentAppUser } from "@/lib/auth/guards";
 
@@ -30,11 +29,7 @@ export default async function StaffLoginPage({
       <h1 className="mb-5 text-lg">Sign in</h1>
       <LoginForm variant="staff" action={signInStaff} notice={notice} />
       {process.env.NEXT_PUBLIC_DISCORD_LOGIN_ENABLED === "true" ? (
-        <form action={signInWithDiscord} className="mt-3">
-          <Button type="submit" variant="outline" size="lg" className="w-full">
-            Sign in with Discord
-          </Button>
-        </form>
+        <DiscordSignInButton />
       ) : null}
     </>
   );
