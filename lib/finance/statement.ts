@@ -22,7 +22,7 @@ export type Statement = {
     reimbursements_allowed: boolean;
     payment_terms_days: number | null;
   }>;
-  target_hours: string;
+  target_hours: string | null;
   minutes: { recorded: number; approved: number; pending: number; disputed: number; breaks: number };
   approved_hours: string;
   additional_hours: string;

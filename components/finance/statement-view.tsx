@@ -52,10 +52,15 @@ export function StatementView({ data }: { data: StatementWithWork }) {
     <div className="flex flex-col gap-4" data-testid="statement">
       <Box title={`Billing period ${s.period.start} to ${s.period.end}`}>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
-          <div><dt className="text-muted-foreground">Contracted hours</dt><dd className="font-medium">{trim(s.target_hours)} h</dd></div>
+          <div><dt className="text-muted-foreground">Contracted hours</dt><dd className="font-medium">{s.target_hours ? `${trim(s.target_hours)} h` : "Not set"}</dd></div>
           <div><dt className="text-muted-foreground">Approved hours</dt><dd className="font-medium" data-testid="approved-hours">{hrs(s.minutes.approved)} h</dd></div>
           <div><dt className="text-muted-foreground">Estimated fee</dt><dd className="font-medium" data-testid="estimated-total">{money(s.total)}</dd></div>
         </dl>
+        {s.terms.length === 0 ? (
+          <p className="text-sm text-muted-foreground" data-testid="no-fee-terms">
+            No service fee is set up for this period yet, so no amount can be calculated. Your administrator sets it under People → Service fees.
+          </p>
+        ) : null}
         {s.terms.map((t) => (
           <p key={t.id} className="text-sm text-muted-foreground">
             From {t.effective_from}: {FEE_METHOD_LABELS[t.method as keyof typeof FEE_METHOD_LABELS] ?? t.method}
@@ -122,7 +127,7 @@ export function StatementView({ data }: { data: StatementWithWork }) {
                 {s.lines.map((l, i) => (
                   <TableRow key={i}>
                     <TableCell>{l.description}</TableCell>
-                    <TableCell className="text-right">{trim(l.hours)}</TableCell>
+                    <TableCell className="text-right">{l.hours ? trim(l.hours) : "—"}</TableCell>
                     <TableCell className="text-right">{l.rate ? money(trim(l.rate)) : "—"}</TableCell>
                     <TableCell className="text-right">{money(l.amount)}</TableCell>
                   </TableRow>
