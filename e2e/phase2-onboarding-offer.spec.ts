@@ -175,9 +175,20 @@ test("an issued offer is accepted by the employee and shows Accepted to the admi
   const section = page.locator("[data-agreement]").first();
   await expect(section.getByText("Offer letter", { exact: false }).first()).toBeVisible();
   await expect(section.locator('[data-status="issued"]')).toBeVisible();
-  await section.getByRole("button", { name: "Accept offer" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Accept offer" }).click();
-  await expect(section.getByText(/You accepted this offer on/)).toBeVisible({ timeout: 20_000 });
+  await section.getByRole("button", { name: /^Accept/ }).click();
+  // Accepting means signing: type the name shown, draw a signature, give consent.
+  const dialog = page.getByRole("dialog");
+  const legalName = (await dialog.getByText("Your full legal name:").locator("strong").textContent())!.trim();
+  await dialog.getByLabel("Type your full legal name").fill(legalName);
+  const box = (await dialog.getByTestId("signature-canvas").boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.6);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.3, { steps: 8 });
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.7, { steps: 8 });
+  await page.mouse.up();
+  await dialog.getByLabel(/I agree to sign this document electronically/).check();
+  await dialog.getByRole("button", { name: "Sign and accept" }).click();
+  await expect(section.getByText(/Signed on/)).toBeVisible({ timeout: 30_000 });
 
   await adminPage.goto(`${ADMIN_ORIGIN}/employees/${employeeId}?tab=offers`);
   await expect(adminPage.locator('[data-status="accepted"]').first()).toHaveText("Accepted");

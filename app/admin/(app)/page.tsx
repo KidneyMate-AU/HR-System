@@ -3,6 +3,8 @@ import Link from "next/link";
 import { CheckCircle2Icon, CircleDashedIcon, ClockIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { isEmailConfigured } from "@/lib/email/send";
+import { configuredPurposes } from "@/lib/discord/webhooks";
+import { connectionStatus } from "@/lib/drive/connect";
 import { requireAdmin } from "@/lib/auth/guards";
 import { getOverviewCounts } from "@/lib/attendance/admin-queries";
 import { getActionCounts } from "@/lib/onboarding/queries";
@@ -12,16 +14,25 @@ export const metadata: Metadata = { title: "Overview" };
 
 type Row = { label: string; href?: string; detail: string; state: "done" | "todo" | "waiting" };
 
+const integration = (label: string, detail: string | null, state: Row["state"] = "done"): Row => ({
+  label,
+  href: "/settings?tab=integrations",
+  detail: detail ?? "Awaiting configuration",
+  state: detail ? state : "waiting",
+});
+
 export default async function AdminOverviewPage() {
   await requireAdmin();
   const supabase = await createServerSupabase();
-  const [actions, live, [org, depts]] = await Promise.all([
+  const [actions, live, [org, depts], drive, discord] = await Promise.all([
     getActionCounts().catch(() => null),
     getOverviewCounts().catch(() => null),
     Promise.all([
     supabase.from("org_settings").select("legal_name, signatory_name").maybeSingle(),
     supabase.from("departments").select("id", { count: "exact", head: true }).is("archived_at", null),
     ]),
+    connectionStatus().catch(() => null),
+    configuredPurposes().catch(() => null),
   ]);
   const actionRows = actions && live
     ? [
@@ -48,11 +59,11 @@ export default async function AdminOverviewPage() {
       detail: deptCount > 0 ? `${deptCount} active` : "Add at least one department",
       state: deptCount > 0 ? "done" : "todo",
     },
-    ...["Google Drive", "Resend", "Discord"].map<Row>((label) =>
-      label === "Resend" && isEmailConfigured()
-        ? { label, href: "/settings?tab=integrations", detail: "Configured", state: "done" }
-        : { label, detail: "Awaiting configuration", state: "waiting" },
-    ),
+    drive?.connected
+      ? integration("Google Drive", "Connected")
+      : integration("Google Drive", drive?.configured ? "Connect a Google account" : null, "todo"),
+    integration("Resend", isEmailConfigured() ? "Configured" : null),
+    integration("Discord", discord?.length ? `${discord.length} of 4 channels set` : null),
   ];
 
   return (

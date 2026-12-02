@@ -65,6 +65,26 @@ export async function createOfferDraft(
   return res;
 }
 
+/** Delete an offer or agreement that was never issued. Issued ones are kept as records. */
+export async function deleteOfferDraft(offerId: string): Promise<ActionResult> {
+  const { deps } = await adminDeps();
+  if (!uuid.safeParse(offerId).success) return { ok: false, error: GENERIC_ERROR };
+  const db = deps.service;
+  const { data: offer } = await db.from("offer_letters").select("status, current_version_id").eq("id", offerId).maybeSingle();
+  if (!offer || offer.status !== "draft" || offer.current_version_id) {
+    return { ok: false, error: "Only drafts that were never issued can be deleted." };
+  }
+  const { error: draftError } = await db.from("offer_letter_drafts").delete().eq("offer_id", offerId);
+  const { error } = draftError ? { error: draftError } : await db.from("offer_letters").delete().eq("id", offerId).eq("status", "draft");
+  if (error) {
+    return error.code === "23503"
+      ? { ok: false, error: "This draft is linked to fee terms or another agreement, so it can't be deleted." }
+      : { ok: false, error: GENERIC_ERROR };
+  }
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
 export async function saveOfferDraft(offerId: string, bodyMd: string): Promise<ActionResult> {
   const { actor, deps } = await adminDeps();
   if (!uuid.safeParse(offerId).success || typeof bodyMd !== "string") return { ok: false, error: GENERIC_ERROR };

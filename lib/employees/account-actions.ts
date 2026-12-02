@@ -47,3 +47,28 @@ export async function setAccountStatus(
   revalidatePath("/admin", "layout");
   return res.ok ? { ok: true } : { ok: false, error: res.error };
 }
+
+const emailSchema = z.email().max(254);
+
+/**
+ * Change a staff member's sign-in email (admins only). The address lives only in Supabase Auth.
+ * Audited without the addresses themselves.
+ */
+export async function changeEmployeeEmail(employeeId: string, email: string): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const next = typeof email === "string" ? email.trim().toLowerCase() : "";
+  if (!employeeIdSchema.safeParse(employeeId).success) return { ok: false, error: GENERIC_ERROR };
+  if (!emailSchema.safeParse(next).success) return { ok: false, error: "Enter a valid email address." };
+  const db = createAdminSupabase();
+  const { data: account } = await db.from("app_users").select("role").eq("id", employeeId).maybeSingle();
+  if (account?.role !== "employee") return { ok: false, error: GENERIC_ERROR };
+  const { error } = await db.auth.admin.updateUserById(employeeId, { email: next, email_confirm: true });
+  if (error) {
+    return error.code === "email_exists"
+      ? { ok: false, error: "Another account already uses that email." }
+      : { ok: false, error: GENERIC_ERROR };
+  }
+  await db.from("audit_log").insert({ actor_id: admin.id, action: "employee.email_changed", entity_type: "app_users", entity_id: employeeId, changes: {} });
+  revalidatePath("/admin", "layout");
+  return { ok: true };
+}

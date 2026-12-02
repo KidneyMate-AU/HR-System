@@ -5,6 +5,7 @@ import { DocumentList } from "@/components/documents/document-list";
 import { UploadDialog } from "@/components/documents/upload-dialog";
 import { removeDiscordLink } from "@/lib/discord/actions";
 import { AccountPanel } from "@/components/employees/account-panel";
+import { ChangeEmailForm } from "@/components/employees/change-email-form";
 import { BankDetailsPanel } from "@/components/employees/bank-details-panel";
 import { ContractorDetails } from "@/components/employees/contractor-details";
 import { PaymentHistory } from "@/components/finance/payment-history";
@@ -27,12 +28,12 @@ import { formatDate } from "@/components/documents/format";
 import { listDocuments } from "@/lib/documents/queries";
 import { TRACKING_ONLY } from "@/lib/compliance/types";
 import { requireAdmin } from "@/lib/auth/guards";
-import { resendActivation, sendPasswordReset, setAccountStatus } from "@/lib/employees/account-actions";
+import { changeEmployeeEmail, resendActivation, sendPasswordReset, setAccountStatus } from "@/lib/employees/account-actions";
 import { updateContractorDetails, updateEmploymentDetails, updatePersonalDetailsAsAdmin } from "@/lib/employees/actions";
 import { getEmployeeProfile } from "@/lib/employees/queries";
 import { decideBankChange, revealBankDetails } from "@/lib/finance/bank-actions";
 import { createFeeTerms, setMonthTarget } from "@/lib/finance/fee-actions";
-import { createOfferDraft, generateSignedCopy } from "@/lib/offers/actions";
+import { createOfferDraft, deleteOfferDraft, generateSignedCopy } from "@/lib/offers/actions";
 import { listOffersWith } from "@/lib/offers/queries";
 import { requestOnboardingCorrections } from "@/lib/onboarding/actions";
 import { fromDraft } from "@/lib/onboarding/schema";
@@ -252,6 +253,7 @@ export default async function EmployeeProfilePage({
             displayTz={admin.displayTz}
             createAction={createOfferDraft}
             generateCopyAction={generateSignedCopy}
+            deleteDraftAction={deleteOfferDraft}
             heading={terms(employee.engagement_type).offerPlural}
             defaultType={employee.engagement_type === "contractor" ? "independent_contractor_agreement" : "offer_letter"}
           />
@@ -288,6 +290,9 @@ export default async function EmployeeProfilePage({
             resendActivationAction={resendActivation}
             sendPasswordResetAction={sendPasswordReset}
           />
+          <div className="mt-6">
+            <ChangeEmailForm employeeId={employee.id} email={employee.email} action={changeEmployeeEmail} />
+          </div>
         </TabsContent>
         {onboarding ? (
           <TabsContent value="onboarding" className="pt-2">

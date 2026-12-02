@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { OfferStatusBadge } from "@/components/offers/offer-status-badge";
 import { formatDateTime } from "@/components/offers/format";
 import { Button } from "@/components/ui/button";
-import type { createOfferDraft, generateSignedCopy } from "@/lib/offers/actions";
+import type { createOfferDraft, deleteOfferDraft, generateSignedCopy } from "@/lib/offers/actions";
 import type { OfferRow } from "@/lib/offers/queries";
 import { AGREEMENT_TYPE_LABELS, type AgreementType } from "@/lib/offers/types";
 
@@ -17,12 +17,13 @@ type Props = {
   displayTz: string;
   createAction: typeof createOfferDraft;
   generateCopyAction?: typeof generateSignedCopy;
+  deleteDraftAction?: typeof deleteOfferDraft;
   heading?: string;
   /** Contractors start from the contractor agreement, everyone else from an offer letter. */
   defaultType?: AgreementType;
 };
 
-export function OfferList({ employeeId, offers, displayTz, createAction, generateCopyAction, heading = "Offer letters", defaultType = "offer_letter" }: Props) {
+export function OfferList({ employeeId, offers, displayTz, createAction, generateCopyAction, deleteDraftAction, heading = "Offer letters", defaultType = "offer_letter" }: Props) {
   const [type, setType] = useState<AgreementType>(defaultType);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -116,6 +117,25 @@ export function OfferList({ employeeId, offers, displayTz, createAction, generat
               >
                 {o.status === "draft" ? "Edit" : o.status === "issued" ? "Edit or re-issue" : "View"}
               </Link>
+              {o.status === "draft" && deleteDraftAction ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="text-destructive"
+                  disabled={pending}
+                  onClick={() => {
+                    if (!window.confirm("Delete this draft? This can't be undone.")) return;
+                    startTransition(async () => {
+                      const res = await deleteDraftAction(o.id);
+                      if (res.ok) toast.success("Draft deleted");
+                      else toast.error(res.error);
+                    });
+                  }}
+                >
+                  Delete
+                </Button>
+              ) : null}
             </li>
           ))}
         </ul>
