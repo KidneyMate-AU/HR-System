@@ -764,6 +764,27 @@ export type Database = {
         }
         Relationships: []
       }
+      discord_channels: {
+        Row: {
+          ciphertext: string
+          purpose: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          ciphertext: string
+          purpose: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          ciphertext?: string
+          purpose?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       drive_folders: {
         Row: {
           folder_id: string
@@ -3304,6 +3325,10 @@ export type Database = {
       verify_payment: {
         Args: { p_id: string }
         Returns: undefined
+      }
+      work_update_reminders: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
     }
     Enums: {

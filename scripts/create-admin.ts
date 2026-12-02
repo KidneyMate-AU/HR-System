@@ -35,11 +35,26 @@ function ask(question: string, hidden = false): Promise<string> {
   });
 }
 
+// An anon/publishable key fails later with a misleading "permission denied", so reject it up front.
+function isServiceKey(key: string): boolean {
+  if (key.startsWith("sb_secret_")) return true;
+  try {
+    return JSON.parse(Buffer.from(key.split(".")[1] ?? "", "base64url").toString())?.role === "service_role";
+  } catch {
+    return false;
+  }
+}
+
 async function main() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) {
     throw new Error("NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set.");
+  }
+  if (!isServiceKey(key.trim())) {
+    throw new Error(
+      "That is not the service_role key. In Supabase open Project Settings → API Keys and copy the secret key (sb_secret_…) or the legacy service_role key — not the anon or publishable key.",
+    );
   }
   const email = (await ask("Email: ")).trim();
   const fullName = (await ask("Full name: ")).trim();
