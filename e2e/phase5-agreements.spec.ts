@@ -73,13 +73,27 @@ test("an admin issues an independent contractor agreement; the contractor accept
     await mobile.goto(`${STAFF_ORIGIN}/agreements`);
     const card = mobile.locator("[data-agreement]").first();
     await expect(card.getByText(ICA)).toBeVisible();
-    await expect(card.getByText(/Accepting records your acknowledgement in KidneyMate\. It is not a certified electronic signature\./)).toBeVisible();
-    await expect(card.getByRole("button", { name: "Upload signed copy" })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Upload signed copy" })).toHaveCount(0);
     await expect(card.locator("code")).toHaveText(/^[0-9a-f]{12}$/);
 
     await card.getByRole("button", { name: "Accept agreement" }).click();
-    await mobile.getByRole("alertdialog").getByRole("button", { name: "Accept agreement" }).click();
-    await expect(card.getByText(/You accepted this agreement on/)).toBeVisible({ timeout: 20_000 });
+    const dialog = mobile.getByRole("dialog");
+    const signButton = dialog.getByRole("button", { name: "Sign and accept" });
+    await expect(signButton).toBeDisabled();
+    await dialog.getByLabel("Type your full legal name").fill(`E2E Agreement ${tag}`);
+    const canvas = dialog.getByTestId("signature-canvas");
+    await canvas.scrollIntoViewIfNeeded();
+    const box = (await canvas.boundingBox())!;
+    await mobile.mouse.move(box.x + box.width * 0.15, box.y + box.height * 0.6);
+    await mobile.mouse.down();
+    await mobile.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.25, { steps: 8 });
+    await mobile.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.7, { steps: 8 });
+    await mobile.mouse.up();
+    await dialog.getByLabel(/I agree to sign this document electronically/).check();
+    await expect(signButton).toBeEnabled();
+    await signButton.click();
+    await expect(card.getByText(/Signed on/)).toBeVisible({ timeout: 30_000 });
+    await expect(card.getByRole("link", { name: "View signed PDF" })).toBeVisible({ timeout: 30_000 });
     await expect(card.locator("code")).toHaveText(/^[0-9a-f]{12}$/);
   } finally {
     await mobile.context().close();

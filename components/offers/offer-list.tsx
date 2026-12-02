@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { OfferStatusBadge } from "@/components/offers/offer-status-badge";
 import { formatDateTime } from "@/components/offers/format";
 import { Button } from "@/components/ui/button";
-import type { createOfferDraft } from "@/lib/offers/actions";
+import type { createOfferDraft, generateSignedCopy } from "@/lib/offers/actions";
 import type { OfferRow } from "@/lib/offers/queries";
 import { AGREEMENT_TYPE_LABELS, type AgreementType } from "@/lib/offers/types";
 
@@ -16,12 +16,13 @@ type Props = {
   offers: OfferRow[];
   displayTz: string;
   createAction: typeof createOfferDraft;
+  generateCopyAction?: typeof generateSignedCopy;
   heading?: string;
   /** Contractors start from the contractor agreement, everyone else from an offer letter. */
   defaultType?: AgreementType;
 };
 
-export function OfferList({ employeeId, offers, displayTz, createAction, heading = "Offer letters", defaultType = "offer_letter" }: Props) {
+export function OfferList({ employeeId, offers, displayTz, createAction, generateCopyAction, heading = "Offer letters", defaultType = "offer_letter" }: Props) {
   const [type, setType] = useState<AgreementType>(defaultType);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -31,6 +32,16 @@ export function OfferList({ employeeId, offers, displayTz, createAction, heading
       const res = await createAction(employeeId, undefined, type);
       if (res.ok && res.offerId) router.push(`/employees/${employeeId}/offers/${res.offerId}`);
       else if (!res.ok) toast.error(res.error);
+    });
+  }
+
+  function generate(signatureId: string) {
+    startTransition(async () => {
+      const res = await generateCopyAction?.(signatureId);
+      if (res?.ok) {
+        toast.success("Signed copy generated");
+        router.refresh();
+      } else if (res) toast.error(res.error);
     });
   }
 
@@ -79,6 +90,25 @@ export function OfferList({ employeeId, offers, displayTz, createAction, heading
                       }`
                     : ""}
                 </span>
+                {o.signature ? (
+                  <span className="flex flex-wrap items-center gap-2 text-xs">
+                    Signed by {o.signature.signerName} on {formatDateTime(o.signature.signedAt, displayTz)}
+                    {o.signedDocumentVersionId ? (
+                      <a
+                        className="underline-offset-4 hover:underline"
+                        href={`/api/documents/${o.signedDocumentVersionId}?disposition=inline`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Signed PDF
+                      </a>
+                    ) : generateCopyAction ? (
+                      <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => generate(o.signature!.id)}>
+                        Generate signed copy
+                      </Button>
+                    ) : null}
+                  </span>
+                ) : null}
               </div>
               <Link
                 href={`/employees/${employeeId}/offers/${o.id}`}

@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { runAttendanceSweep } from "@/lib/attendance/sweep";
 import { drainDriveJobs } from "@/lib/drive/sync";
 import { runInvoiceSweep } from "@/lib/finance/invoice-service";
+import { retrySignedCopiesWith } from "@/lib/offers/service";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { drainOutbox } from "@/lib/outbox/drain";
 
@@ -49,7 +50,13 @@ async function tick(req: NextRequest) {
   } catch (e) {
     console.error("Invoice sweep failed:", (e as Error).message);
   }
-  return NextResponse.json({ outbox, drive, attendance, invoices });
+  let signedCopies: unknown = { error: true };
+  try {
+    signedCopies = { made: await retrySignedCopiesWith(createAdminSupabase(), 5) };
+  } catch (e) {
+    console.error("Signed copy retry failed:", (e as Error).message);
+  }
+  return NextResponse.json({ outbox, drive, attendance, invoices, signedCopies });
 }
 
 export const GET = tick;

@@ -1,7 +1,8 @@
 import { StyleSheet, Text, View } from "@react-pdf/renderer";
-import { BrandedDocument, renderBranded, styles as base, type OfferBranding } from "@/lib/offers/pdf";
+import { BrandedDocument, formatDateAu, renderBranded, styles as base, TitleBlock, type OfferBranding } from "@/lib/offers/pdf";
 import { formatMoney } from "./fees";
 import { NO_TAX_NOTE } from "./invoices";
+import { formatAbn } from "@/lib/offers/merge-values";
 
 /** The frozen invoice as stored at submission. Every amount, rate and hour is an SQL decimal string. */
 export type FrozenInvoice = {
@@ -40,12 +41,14 @@ export type FrozenInvoice = {
 };
 
 export const s = StyleSheet.create({
-  row: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: "#d4d4d4", paddingVertical: 4 },
-  head: { fontFamily: "Helvetica-Bold" },
+  row: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: "#d4d4d4", paddingVertical: 5, paddingHorizontal: 6 },
+  head: { fontFamily: "Helvetica-Bold", backgroundColor: "#eef0f2", borderBottomColor: "#bdbdbd" },
+  total: { fontFamily: "Helvetica-Bold", borderTopWidth: 1, borderTopColor: "#1a1a1a", borderBottomWidth: 0, marginTop: 2 },
   desc: { flex: 1, paddingRight: 6 },
   num: { width: 70, textAlign: "right" },
   amt: { width: 90, textAlign: "right" },
   cols: { flexDirection: "row", marginBottom: 14 },
+  stack: { flexDirection: "column", marginBottom: 14 },
   col: { flex: 1, paddingRight: 12 },
   label: { fontFamily: "Helvetica-Bold", marginBottom: 2 },
   small: { fontSize: 9, color: "#444" },
@@ -70,16 +73,17 @@ export function InvoiceDocument({ inv, branding, logoDataUrl }: { inv: FrozenInv
   const e = inv.entity_snapshot;
   const money = (a: string) => formatMoney(a, inv.currency);
   return (
-    <BrandedDocument title={`Service Invoice ${inv.number}`} branding={branding} logoDataUrl={logoDataUrl}>
-      <Text style={base.h1}>{inv.kind === "supplementary" ? "Supplementary Service Invoice" : "Service Invoice"}</Text>
+    <BrandedDocument title={`Service Invoice ${inv.number}`} branding={branding} logoDataUrl={logoDataUrl} reference={inv.number}>
+      <TitleBlock
+        title={inv.kind === "supplementary" ? "Supplementary Service Invoice" : "Service Invoice"}
+        meta={[`Invoice ${inv.number}`, `Issued ${formatDateAu(c.issue_date)}`]}
+      />
       <View style={s.cols}>
         <Party
           title="Invoice"
           lines={[
-            `Number: ${inv.number}`,
-            `Issue date: ${c.issue_date}`,
-            `Billing period: ${inv.period_start} to ${inv.period_end}`,
-            `Due date: ${inv.due_date}`,
+            `Billing period: ${formatDateAu(inv.period_start)} to ${formatDateAu(inv.period_end)}`,
+            `Due date: ${formatDateAu(inv.due_date)}`,
           ]}
         />
       </View>
@@ -101,7 +105,7 @@ export function InvoiceDocument({ inv, branding, logoDataUrl }: { inv: FrozenInv
             e.legal_name && e.legal_name !== e.trading_name ? `Trading as ${e.trading_name}` : null,
             e.registered_address,
             e.registered_country,
-            e.abn ? `ABN ${e.abn}` : null,
+            e.abn ? `ABN ${formatAbn(e.abn)}` : null,
             e.acn ? `ACN ${e.acn}` : null,
           ]}
         />
@@ -126,7 +130,7 @@ export function InvoiceDocument({ inv, branding, logoDataUrl }: { inv: FrozenInv
           <Text style={s.amt}>{money(l.amount)}</Text>
         </View>
       ))}
-      <View style={[s.row, s.head]}>
+      <View style={[s.row, s.total]}>
         <Text style={s.desc}>Total payable</Text>
         <Text style={s.amt}>{money(inv.total)}</Text>
       </View>

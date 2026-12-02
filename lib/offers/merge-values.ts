@@ -87,10 +87,17 @@ function longDate(date: Date, timeZone: string): string {
 }
 
 /** Company name and contact lines shared by the merge fields and the PDF footer. */
+/** "12 345 678 901" for an 11-digit ABN; anything else is shown as typed, and blank renders nothing. */
+export function formatAbn(abn: string | null | undefined): string {
+  const t = abn?.trim() ?? "";
+  const d = t.replace(/\s+/g, "");
+  return /^\d{11}$/.test(d) ? `${d.slice(0, 2)} ${d.slice(2, 5)} ${d.slice(5, 8)} ${d.slice(8)}` : t;
+}
+
 export function companyDetailsLines(org: OrgSettingsRow): string[] {
   const lines: (string | null)[] = [
     org.legal_name?.trim() || org.org_name,
-    org.abn?.trim() ? `ABN ${org.abn.trim()}` : null,
+    org.abn?.trim() ? `ABN ${formatAbn(org.abn)}` : null,
     org.company_address?.trim() || null,
     org.company_email?.trim() || null,
     org.company_phone?.trim() || null,
@@ -101,7 +108,7 @@ export function companyDetailsLines(org: OrgSettingsRow): string[] {
 
 /** Header lines from a frozen invoice entity_snapshot, so re-renders never pick up later settings edits. */
 export function snapshotDetailsLines(e: { trading_name?: string | null; legal_name?: string | null; abn?: string | null; registered_address?: string | null }): string[] {
-  return [e.legal_name?.trim() || e.trading_name || "", e.abn?.trim() ? `ABN ${e.abn.trim()}` : "", e.registered_address?.trim() ?? ""].filter(Boolean);
+  return [e.legal_name?.trim() || e.trading_name || "", e.abn?.trim() ? `ABN ${formatAbn(e.abn)}` : "", e.registered_address?.trim() ?? ""].filter(Boolean);
 }
 
 export type OfferProfile = Partial<
@@ -183,7 +190,7 @@ export function offerMergeValues(
     ...feeValues(fees),
     trading_name: org.org_name,
     entity_legal_name: org.legal_name?.trim() || org.org_name,
-    abn: org.abn?.trim() ? `ABN ${org.abn.trim()}` : "",
+    abn: org.abn?.trim() ? `ABN ${formatAbn(org.abn)}` : "",
     acn: org.acn?.trim() ? `ACN ${org.acn.trim()}` : "",
     registered_address: org.company_address?.trim() ?? "",
     registered_country: org.registered_country?.trim() ?? "",

@@ -32,7 +32,7 @@ import { updateContractorDetails, updateEmploymentDetails, updatePersonalDetails
 import { getEmployeeProfile } from "@/lib/employees/queries";
 import { decideBankChange, revealBankDetails } from "@/lib/finance/bank-actions";
 import { createFeeTerms, setMonthTarget } from "@/lib/finance/fee-actions";
-import { createOfferDraft } from "@/lib/offers/actions";
+import { createOfferDraft, generateSignedCopy } from "@/lib/offers/actions";
 import { listOffersWith } from "@/lib/offers/queries";
 import { requestOnboardingCorrections } from "@/lib/onboarding/actions";
 import { fromDraft } from "@/lib/onboarding/schema";
@@ -251,6 +251,7 @@ export default async function EmployeeProfilePage({
             offers={offers}
             displayTz={admin.displayTz}
             createAction={createOfferDraft}
+            generateCopyAction={generateSignedCopy}
             heading={terms(employee.engagement_type).offerPlural}
             defaultType={employee.engagement_type === "contractor" ? "independent_contractor_agreement" : "offer_letter"}
           />
