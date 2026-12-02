@@ -7,6 +7,7 @@ import {
   isActivationLinkUsable,
   isResetLinkUsable,
   PASSWORDS_DONT_MATCH,
+  USERNAME_MISMATCH,
 } from "@/lib/auth/activation-service";
 import { changeAccountStatus, createEmployeeRecord } from "@/lib/employees/account-service";
 import { checkToken, INVALID_LINK_MESSAGE, issueToken } from "@/lib/tokens/tokens";
@@ -124,7 +125,7 @@ describe("completeActivation", () => {
       password: GOOD_PASSWORD,
       confirmPassword: GOOD_PASSWORD,
     });
-    expect(res).toEqual(INVALID);
+    expect(res).toEqual({ ok: false, error: USERNAME_MISMATCH, fieldErrors: { username: USERNAME_MISMATCH } });
     expect((await checkToken(token, "activation")).ok).toBe(true);
     expect(await accountOf(emp.id)).toEqual({ status: "invited", self_password_changes_used: 0 });
     expect(await canSignIn(emp.email, GOOD_PASSWORD)).toBe(false);

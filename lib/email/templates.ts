@@ -27,8 +27,8 @@ export const SYSTEM_EMAILS: Record<SystemEmailKey, { subject: string; body_md: s
 };
 
 export const EMAIL_TEMPLATE_FIELDS: Record<EmailTemplateKey, string[]> = {
-  account_activation: ["employee_name", "org_name", "activation_link", "expires_in"],
-  password_reset: ["employee_name", "org_name", "reset_link", "expires_in"],
+  account_activation: ["employee_name", "username", "org_name", "activation_link", "expires_in"],
+  password_reset: ["employee_name", "username", "org_name", "reset_link", "expires_in"],
   offer_letter_issued: ["employee_name", "org_name", "job_title", "offer_link"],
   agreement_issued: ["employee_name", "org_name", "title", "agreement_link"],
 };
@@ -37,7 +37,7 @@ export const DEFAULT_EMAIL_TEMPLATES: Record<EmailTemplateKey, { subject: string
   account_activation: {
     subject: "Activate your {{org_name}} account",
     body_md:
-      "Hi {{employee_name}},\n\nYour {{org_name}} staff account is ready. Activate it within {{expires_in}}:\n\n{{activation_link}}\n\nIf you weren't expecting this, you can ignore this email.",
+      "Hi {{employee_name}},\n\nYour {{org_name}} staff account is ready. Your username is: {{username}}\n\nActivate it within {{expires_in}}. You'll confirm your username and choose a password:\n\n{{activation_link}}\n\nIf you weren't expecting this, you can ignore this email.",
   },
   password_reset: {
     subject: "Reset your {{org_name}} password",

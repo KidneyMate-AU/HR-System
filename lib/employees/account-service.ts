@@ -76,7 +76,7 @@ function violates(error: PostgrestError | null, constraint: string): boolean {
  */
 async function deliverLink(
   kind: TokenKind,
-  user: { id: string; email: string; fullName: string },
+  user: { id: string; email: string; fullName: string; username: string },
   createdBy: string,
   origin: string,
 ): Promise<{ ok: true; delivery: LinkDelivery } | { ok: false; reason: "token" }> {
@@ -95,6 +95,7 @@ async function deliverLink(
     const { orgName } = await getBranding();
     const email = await renderEmail(spec.template, {
       employee_name: user.fullName,
+      username: user.username,
       org_name: orgName,
       [spec.field]: link,
       expires_in: spec.expiresIn,
@@ -219,7 +220,7 @@ export async function createEmployeeRecord(
 
   const delivered = await deliverLink(
     "activation",
-    { id: userId, email: v.email, fullName: v.fullName },
+    { id: userId, email: v.email, fullName: v.fullName, username },
     createdBy,
     origin,
   );
@@ -233,6 +234,7 @@ export async function createEmployeeRecord(
 type EmployeeAccount = {
   id: string;
   fullName: string;
+  username: string;
   status: AccountStatus;
   statusBeforeSuspension: AccountStatus | null;
   onboardingSubmittedAt: string | null;
@@ -242,7 +244,7 @@ type EmployeeAccount = {
 async function loadEmployeeAccount(client: ServiceClient, employeeId: string): Promise<EmployeeAccount | null> {
   const { data, error } = await client
     .from("app_users")
-    .select("id, full_name, status, status_before_suspension, role, employees(onboarding_submitted_at)")
+    .select("id, full_name, username, status, status_before_suspension, role, employees(onboarding_submitted_at)")
     .eq("id", employeeId)
     .eq("role", "employee")
     .maybeSingle();
@@ -252,6 +254,7 @@ async function loadEmployeeAccount(client: ServiceClient, employeeId: string): P
   return {
     id: data.id,
     fullName: data.full_name,
+    username: data.username,
     status: data.status,
     statusBeforeSuspension: data.status_before_suspension,
     onboardingSubmittedAt: employee?.onboarding_submitted_at ?? null,
@@ -282,7 +285,7 @@ async function sendLink(
 
   const delivered = await deliverLink(
     kind,
-    { id: account.id, email: data.user.email, fullName: account.fullName },
+    { id: account.id, email: data.user.email, fullName: account.fullName, username: account.username },
     createdBy,
     origin,
   );

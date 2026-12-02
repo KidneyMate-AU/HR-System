@@ -23,6 +23,10 @@ export type CompletionResult = { ok: true; email: string } | Failure;
 
 export const PASSWORDS_DONT_MATCH = "Passwords don't match.";
 /** The link is spent but the change didn't finish; only a new link can continue. */
+export const USERNAME_MISMATCH =
+  "That username doesn't match this invitation. Use the username from your invitation email.";
+export const WEAK_PASSWORD_REJECTED = "That password was rejected as too weak. Choose a longer or less common one.";
+const GENERIC_RETRY = "Something went wrong. Please try again.";
 export const LINK_SPENT_ERROR = "Something went wrong. Ask your administrator for a new link.";
 export const RESET_SIGN_OUT_ERROR =
   "Your password was changed, but signing out your other devices didn't finish. Ask your administrator for a new link.";
@@ -103,13 +107,16 @@ export async function completeActivation(input: {
 }): Promise<CompletionResult> {
   const db = createAdminSupabase();
   const link = await linkAccount(db, input.token, "activation");
-  if (!link || input.username.trim().toLowerCase() !== link.username.toLowerCase()) return INVALID;
+  if (!link) return INVALID;
+  // The link itself is the secret; a mismatch here is a typo, so say so and keep the link usable.
+  if (input.username.trim().toLowerCase() !== link.username.toLowerCase()) {
+    return { ok: false, error: USERNAME_MISMATCH, fieldErrors: { username: USERNAME_MISMATCH } };
+  }
 
   const weak = passwordFailure(input.password, input.confirmPassword, link.username);
   if (weak) return weak;
 
-  if (!(await consumeToken(link.tokenId))) return INVALID;
-
+  // Set the password before spending the link, so a password Supabase rejects doesn't burn it.
   const { data: updated, error: authError } = await db.auth.admin.updateUserById(link.userId, {
     password: input.password,
     ban_duration: "none",
@@ -117,8 +124,12 @@ export async function completeActivation(input: {
   if (authError || !updated.user?.email) {
     console.error("Setting the activation password failed", link.userId, authError?.code ?? "no email");
     await reBan(db, link.userId);
-    return { ok: false, error: LINK_SPENT_ERROR };
+    return authError?.code === "weak_password"
+      ? { ok: false, error: WEAK_PASSWORD_REJECTED, fieldErrors: { password: WEAK_PASSWORD_REJECTED } }
+      : { ok: false, error: GENERIC_RETRY };
   }
+  // Lost a same-person race (double submit): the winner finishes activation, so never re-ban here.
+  if (!(await consumeToken(link.tokenId))) return INVALID;
 
   // Guarded on invited, so an account archived or suspended meanwhile stays that way.
   const { data: rows, error: statusError } = await db
