@@ -30,6 +30,7 @@ type Props = {
   onboardingSubmitted: boolean;
   discordLinked: boolean;
   setStatusAction: typeof setAccountStatus;
+  removeDiscordAction: (employeeId: string) => Promise<{ ok: boolean; error?: string }>;
   resendActivationAction: typeof resendActivation;
   sendPasswordResetAction: typeof sendPasswordReset;
 };
@@ -49,6 +50,7 @@ export function AccountPanel({
   onboardingSubmitted,
   discordLinked,
   setStatusAction,
+  removeDiscordAction,
   resendActivationAction,
   sendPasswordResetAction,
 }: Props) {
@@ -107,7 +109,26 @@ export function AccountPanel({
           <StatusBadge status={status} />
         </dd>
         <dt className="text-muted-foreground">Discord</dt>
-        <dd>{discordLinked ? "Linked" : "Not linked"}</dd>
+        <dd className="flex items-center gap-3">
+          {discordLinked ? "Linked" : "Not linked"}
+          {discordLinked ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={pending}
+              onClick={() =>
+                startTransition(async () => {
+                  const result = await removeDiscordAction(employeeId);
+                  if (result.ok) toast.success("Discord link removed");
+                  else toast.error(result.error ?? "Could not remove the Discord link.");
+                })
+              }
+            >
+              Remove Discord link
+            </Button>
+          ) : null}
+        </dd>
       </dl>
 
       {status === "invited" || status === "onboarding" || status === "active" ? (

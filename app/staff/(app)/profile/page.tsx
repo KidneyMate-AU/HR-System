@@ -10,6 +10,8 @@ import { AccessRegister } from "@/components/compliance/access-register";
 import { Checklist } from "@/components/compliance/checklist";
 import { IpRegister, type IpPrefill } from "@/components/compliance/ip-register";
 import { loadAccessRegister, loadChecklist, loadIpRegister } from "@/lib/compliance/queries";
+import { DiscordCard } from "@/components/discord/discord-card";
+import { disconnectDiscord, startDiscordLink } from "@/lib/discord/actions";
 import { requireEmployee } from "@/lib/auth/guards";
 import { terms } from "@/lib/terms";
 import { listDocuments } from "@/lib/documents/queries";
@@ -17,9 +19,15 @@ import { updateMyPersonalDetails } from "@/lib/employees/profile-actions";
 import { embeddedDepartmentName } from "@/lib/settings/department-name";
 import { createServerSupabase } from "@/lib/supabase/server";
 
+const DISCORD_NOTICES: Record<string, string> = {
+  "discord-linked": "Discord connected.",
+  "discord-taken": "This Discord account is linked to someone else.",
+  "discord-failed": "Could not connect Discord. Try again.",
+};
+
 export const metadata: Metadata = { title: "Profile" };
 
-export default async function StaffProfilePage({ searchParams }: { searchParams: Promise<{ ip?: string }> }) {
+export default async function StaffProfilePage({ searchParams }: { searchParams: Promise<{ ip?: string; notice?: string }> }) {
   const user = await requireEmployee();
   const supabase = await createServerSupabase();
   const { data: emp, error } = await supabase
@@ -40,7 +48,8 @@ export default async function StaffProfilePage({ searchParams }: { searchParams:
     ? await Promise.all([loadChecklist(user.id), loadIpRegister(user.id), loadAccessRegister(user.id)])
     : [[], [], []];
   // "Add to IP register" from a work update: pre-fill the date, summary and task link so nothing is typed twice.
-  const { ip } = await searchParams;
+  const { ip, notice } = await searchParams;
+  const { data: discord } = await supabase.from("app_users").select("discord_linked_at").eq("id", user.id).maybeSingle();
   let prefill: IpPrefill | undefined;
   if (contractor && ip && /^[0-9a-f-]{36}$/.test(ip)) {
     const { data: wu } = await supabase
@@ -124,6 +133,18 @@ export default async function StaffProfilePage({ searchParams }: { searchParams:
           <AccessRegister employeeId={user.id} rows={accessRows} mode="staff" />
         </section>
       ) : null}
+      <section aria-labelledby="profile-discord" className="flex flex-col gap-2">
+        <h2 id="profile-discord" className="text-sm font-medium">
+          Discord
+        </h2>
+        <DiscordCard
+          linked={!!discord?.discord_linked_at}
+          enabled={process.env.NEXT_PUBLIC_DISCORD_LOGIN_ENABLED === "true"}
+          connectAction={startDiscordLink}
+          disconnectAction={disconnectDiscord}
+          notice={DISCORD_NOTICES[notice ?? ""]}
+        />
+      </section>
       <section aria-labelledby="profile-documents" className="flex flex-col gap-2">
         <h2 id="profile-documents" className="text-sm font-medium">
           Documents

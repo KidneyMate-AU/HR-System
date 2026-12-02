@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DocumentList } from "@/components/documents/document-list";
 import { UploadDialog } from "@/components/documents/upload-dialog";
+import { removeDiscordLink } from "@/lib/discord/actions";
 import { AccountPanel } from "@/components/employees/account-panel";
 import { BankDetailsPanel } from "@/components/employees/bank-details-panel";
 import { ContractorDetails } from "@/components/employees/contractor-details";
@@ -282,6 +283,7 @@ export default async function EmployeeProfilePage({
             onboardingSubmitted={!!employee.onboarding_submitted_at}
             discordLinked={employee.discordLinked}
             setStatusAction={setAccountStatus}
+            removeDiscordAction={removeDiscordLink}
             resendActivationAction={resendActivation}
             sendPasswordResetAction={sendPasswordReset}
           />

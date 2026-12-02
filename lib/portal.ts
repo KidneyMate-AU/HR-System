@@ -43,7 +43,7 @@ export function portalFromHeaders(headers: { get(name: string): string | null })
 export type RewriteResult = { kind: "rewrite"; path: string } | { kind: "not_found" };
 
 /** Pages reached from an emailed link: staff portal only, and open to signed-out visitors. */
-const STAFF_LINK_PATHS = new Set(["/activate", "/reset-password"]);
+const STAFF_LINK_PATHS = new Set(["/activate", "/reset-password", "/auth/callback"]);
 
 export function rewritePath(portal: Portal, pathname: string): RewriteResult {
   if (/^\/(admin|staff)(\/|$)/.test(pathname)) return { kind: "not_found" };

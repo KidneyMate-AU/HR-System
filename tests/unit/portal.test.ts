@@ -57,6 +57,8 @@ describe("rewritePath", () => {
   it("serves the account link pages on the staff portal only", () => {
     expect(rewritePath("staff", "/activate")).toEqual({ kind: "rewrite", path: "/staff/activate" });
     expect(rewritePath("staff", "/reset-password")).toEqual({ kind: "rewrite", path: "/staff/reset-password" });
+    expect(rewritePath("staff", "/auth/callback")).toEqual({ kind: "rewrite", path: "/staff/auth/callback" });
+    expect(rewritePath("admin", "/auth/callback")).toEqual({ kind: "not_found" });
     expect(rewritePath("admin", "/activate")).toEqual({ kind: "not_found" });
     expect(rewritePath("admin", "/reset-password")).toEqual({ kind: "not_found" });
   });
