@@ -12,6 +12,8 @@ import { loadAssessments } from "@/lib/compliance/queries";
 import { TemplatesTab, type EmailTemplateView } from "@/components/settings/templates-tab";
 import { RetentionSection } from "@/components/settings/retention-section";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { clearDiscordWebhook, saveDiscordWebhook, sendDiscordTest } from "@/lib/discord/channel-actions";
+import { configuredPurposes } from "@/lib/discord/webhooks";
 import { connectionStatus } from "@/lib/drive/connect";
 import { requireAdmin } from "@/lib/auth/guards";
 import { DEFAULT_EMAIL_TEMPLATES, EMAIL_TEMPLATE_FIELDS, type EmailTemplateKey } from "@/lib/email/templates";
@@ -145,6 +147,7 @@ export default async function AdminSettingsPage({
           <IntegrationsTab
             emailConfigured={isEmailConfigured()}
             sendTestAction={sendTestEmail}
+            discord={{ configured: await configuredPurposes(), saveAction: saveDiscordWebhook, clearAction: clearDiscordWebhook, testAction: sendDiscordTest }}
             drive={{
               ...driveStatus,
               notice:

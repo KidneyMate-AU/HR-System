@@ -210,6 +210,14 @@ Agreements (01), invoices and payments (03) and security records (05) archive to
 
 Compliance items and organisation assessments are a **tracking tool only**: KidneyMate does not determine legal compliance. Have them reviewed by an adviser. Retention policies are seeded (financial records 5 years, agreements and IP records kept indefinitely, legal holds respected); records past retention are flagged in Settings and never deleted automatically.
 
+## Discord
+
+Optional. Password sign-in is unchanged and nothing breaks when Discord is off.
+
+- **Supabase dashboard:** Authentication, Providers, Discord on (client id and secret from the Discord developer portal); Authentication, Sign In / Providers, "Allow manual linking" on; keep sign-ups disabled; add `https://staff.kidneymate.com.au/auth/callback` to the redirect URLs. In the Discord application, add the Supabase callback URL as a redirect.
+- **Sign-in:** set `NEXT_PUBLIC_DISCORD_LOGIN_ENABLED=true` (staff portal only). Staff connect Discord from Profile; only a linked, active employee can sign in with it. Admins can remove a link from the employee's Account tab.
+- **Notifications:** Settings, Integrations, Discord: paste a channel webhook for Tasks, Availability, Attendance and Work updates. Messages hold a fixed label, a mention and a link, never HR or finance text. Webhooks are stored encrypted and never shown again. Delivery runs from `/api/cron/tick`; `work_update_reminders()` is scheduled daily at 12:00 UTC (pg_cron) when available.
+
 ## Creating an administrator
 
 ```bash
