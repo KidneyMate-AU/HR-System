@@ -4,7 +4,7 @@ import { dirname, resolve, relative } from "node:path";
 import { stripTypeScriptTypes } from "node:module";
 import { spawnSync } from "node:child_process";
 
-for (const path of ["next.config.mjs", "postcss.config.mjs"]) {
+for (const path of ["next.config.mjs", "next.config.hostinger.compat.mjs", "postcss.config.mjs", "tsconfig.hostinger.json"]) {
   try {
     await access(path);
     throw new Error("Refusing to overwrite existing " + path);
@@ -39,7 +39,17 @@ async function convertConfig(input, output) {
   await writeFile(output, source, { flag: "wx" });
   return output;
 }
-await convertConfig(resolve("next.config.ts"), resolve("next.config.mjs"));
+await convertConfig(resolve("next.config.ts"), resolve("next.config.hostinger.compat.mjs"));
+await writeFile("tsconfig.hostinger.json", JSON.stringify({
+  extends: "./tsconfig.json", exclude: ["node_modules", "tests", "e2e"]
+}, null, 2) + "\n", { flag: "wx" });
+await writeFile("next.config.mjs", [
+  'import original from "./next.config.hostinger.compat.mjs";',
+  'export default async function config(phase, context) {',
+  '  const base = typeof original === "function" ? await original(phase, context) : await original;',
+  '  return { ...base, typescript: { ...base.typescript, tsconfigPath: "tsconfig.hostinger.json" } };',
+  '}', ''
+].join("\n"), { flag: "wx" });
 await writeFile("postcss.config.mjs",
   'export default { plugins: { "@tailwindcss/postcss": {} } };\n', { flag: "wx" });
 function run(command, args) {
