@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/hostinger-build.mjs",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
@@ -14,7 +14,8 @@
     "test:db": "supabase test db",
     "test:e2e": "playwright test",
     "admin:create": "tsx scripts/create-admin.ts",
-    "db:types": "supabase gen types typescript --local > lib/database.types.ts"
+    "db:types": "supabase gen types typescript --local > lib/database.types.ts",
+    "build:standard": "next build"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
