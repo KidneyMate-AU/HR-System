@@ -4,7 +4,7 @@ import { dirname, resolve, relative } from "node:path";
 import { stripTypeScriptTypes } from "node:module";
 import { spawnSync } from "node:child_process";
 
-for (const path of ["next.config.mjs", ".babelrc.json", "postcss.config.mjs"]) {
+for (const path of ["next.config.mjs", "postcss.config.mjs"]) {
   try {
     await access(path);
     throw new Error("Refusing to overwrite existing " + path);
@@ -40,7 +40,6 @@ async function convertConfig(input, output) {
   return output;
 }
 await convertConfig(resolve("next.config.ts"), resolve("next.config.mjs"));
-await writeFile(".babelrc.json", JSON.stringify({ presets: ["next/babel"] }) + "\n", { flag: "wx" });
 await writeFile("postcss.config.mjs",
   'export default { plugins: { "@tailwindcss/postcss": {} } };\n', { flag: "wx" });
 function run(command, args) {
